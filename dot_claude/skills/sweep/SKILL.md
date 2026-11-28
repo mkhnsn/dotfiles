@@ -123,7 +123,15 @@ asks.
    `gh issue list -R <owner>/<repo> --json number,assignees`; `gh issue edit <n> -R <owner>/<repo> --add-assignee @me` for issues you take), apply
    existing labels (`gh label list -R <owner>/<repo>`), set milestones per phase, comment progress and link the
    PR, and edit the issue body when scope changes. Close a duplicate only if the user opened it
-   or this run did; otherwise comment the link and list it in Checkpoint B.
+   or this run did; otherwise comment the link and list it in Checkpoint B. Every issue the
+   run files (from notes or mid-run) and every issue a worker takes that has none, in an
+   `unstable-studios` repo without the `client-work` topic (the board's repos; see
+   Checkpoint B), gets one priority label, which the tracker copies to the board's Priority
+   field: `priority: urgent` (broken now, or a deadline inside a week), `priority: high` (in
+   the current milestone, or a blocker), `priority: medium` (wanted, no date) or
+   `priority: low` (nice to have). Never change a priority someone else set. echo-core's
+   `infra/tracker/setup.sh` creates the labels in every board repo; in a repo that lacks
+   them, skip the priority and say so in Checkpoint B rather than creating them.
 
 ## Phase 0 — Preflight (one pass, no work yet)
 
@@ -154,7 +162,7 @@ For each repo, in parallel (Explore subagents are fine):
 Draft only; nothing is filed until Checkpoint A.
 - Each idea note → one draft issue in the right repo (or a comment on an existing issue if it's
   a duplicate). Title states what changes; body keeps the note's substance plus acceptance
-  criteria; proposed labels and milestone.
+  criteria; proposed labels, priority and milestone.
 - Ambiguous notes (unclear repo, unclear intent) go into Checkpoint A as questions.
 
 ## Phase 3 — Plan
@@ -170,7 +178,7 @@ the repo's known pitfalls (from recent review comments) up front.
 ### Checkpoint A (the one up-front ask)
 
 One message, push-notified:
-- The plan per repo and the draft issues from notes.
+- The plan per repo and the draft issues from notes, each with its proposed priority.
 - New labels or milestones the run will create, including `needs-input` in run repos that
   lack it (Checkpoint B labels held items).
 - The run's limits (see Budget and oversight).
