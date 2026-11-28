@@ -1,8 +1,12 @@
 # Cloudflare API MCP server, read-only (#119)
 
-Status: in use, at user scope on the workstation Macs and echo-turbine (decided 2026-11-22: the planned
-per-repo trial was in `unstable-studios/dashboard`, which isn't launched yet, and the token is
-what keeps it read-only, so a repo boundary added little). Nothing with write access is added.
+Status: in use on the workstation Macs and echo-turbine. Since #194 the server comes from the
+`unst` plugin (`plugin:unst:cloudflare`, in
+[unstable-studios/claude-plugins](https://github.com/unstable-studios/claude-plugins)), which the
+dotfiles install everywhere; before that, the dotfiles registered it at user scope (decided
+2026-11-22: the planned per-repo trial was in `unstable-studios/dashboard`, which isn't launched
+yet, and the token is what keeps it read-only, so a repo boundary added little). Nothing with
+write access is added.
 
 ## What it is
 
@@ -38,42 +42,43 @@ Read** so the server can find the account; tokens with client IP filtering aren'
    account-level Read permission (141 groups), and zone Read (47 groups) for all 28 zones in
    the account. That includes Billing, Audit Logs and the Zero Trust PII reads; narrow it in
    the dashboard if that's more than Claude should see.
-2. **Header helper** in the dotfiles, built like `ha-mcp`: `cf-mcp-headers` prints
-   `{"Authorization": "Bearer <token>"}` from a token stored once by `cf-mcp-headers --store-token`:
+2. **Header helper** in the plugin: `scripts/cf-mcp-headers` prints
+   `{"Authorization": "Bearer <token>"}` from a token stored once per machine by
+   `cf-mcp-headers --store-token`:
    - macOS: the login Keychain (service `cf-mcp`, account `cloudflare-readonly`), copied from
-     1Password by the `mac-setup` step `cf_mcp`.
+     1Password by the `mac-setup` step `cf_mcp`, which runs the installed plugin version's
+     helper from `~/.claude/plugins/cache/unstable-studios/unst/<version>/`.
    - Linux: `~/.config/cf-mcp/token`, mode 0600, since there's no Keychain. On echo-turbine
      1Password is only reachable from its desktop session, not over SSH, so the token is piped
      from a Mac's Keychain instead (`--store-token -` reads stdin; the token is never shown or
-     in an argument):
+     in an argument). `claude plugin list --json` gives the plugin's `installPath`:
 
      ```bash
      security find-generic-password -s cf-mcp -a cloudflare-readonly -w |
-       ssh echo-turbine '~/.local/bin/cf-mcp-headers --store-token -'
+       ssh echo-turbine '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
      ```
 
    Not `op read` at runtime: Claude Code gives a `headersHelper` 10 seconds and runs it on every
    connect and reconnect (and again when a tool call gets a 401/403), so a locked 1Password would
    fail it ([code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)). The token never
-   lands in a repo file or the shell environment.
-3. **User scope**: `run_onchange_after_claude-setup.sh.tmpl` registers `cloudflare` with
-   `claude mcp add-json --scope user` on every machine where `cf-mcp-headers` finds a token, and
-   removes it where it doesn't (so sessions there don't carry a server that can't connect):
+   lands in a repo file or the shell environment. It comes from this per-machine store rather
+   than a plugin `userConfig` value because a `headersHelper` gets no `userConfig` values
+   ([plugins reference](https://code.claude.com/docs/en/plugins-reference#user-configuration)).
+3. **Plugin server**: the plugin's `.mcp.json` defines `cloudflare`, so every session where
+   `unst` is enabled has it as `plugin:unst:cloudflare`:
 
    ```json
    {
      "type": "http",
      "url": "https://mcp.cloudflare.com/mcp",
      "headers": { "Authorization": "Bearer missing" },
-     "headersHelper": "~/.local/bin/cf-mcp-headers"
+     "headersHelper": "\"${CLAUDE_PLUGIN_ROOT}/scripts/cf-mcp-headers\""
    }
    ```
 
-   It checks that the token exists without reading it (on macOS, a Keychain lookup with no
-   `-w`), so a locked Keychain, such as during an apply over SSH, leaves the registration as it
-   is instead of removing it. The script re-runs on the next `chezmoi apply` after the token is
-   stored, so on a new Linux machine it's: apply (installs the helper), store the token, apply
-   again.
+   `run_onchange_after_claude-setup.sh.tmpl` installs the plugin and removes the user-scope
+   `cloudflare` server older dotfiles registered, so sessions don't connect twice. On a machine
+   with no token, the helper fails and the server is listed but can't connect.
 4. **Check that a write fails** before relying on it: ask it to add a DNS TXT record and expect
    a 403.
 
@@ -82,9 +87,8 @@ of this.
 
 ## Open questions
 
-- The helper is named as `~/.local/bin/cf-mcp-headers`: Claude Code runs it in a shell, so `~`
-  expands, and it doesn't depend on whether an app launched from the Dock has `~/.local/bin` on
-  its `PATH`.
+- The helper is named by `${CLAUDE_PLUGIN_ROOT}`, an absolute path, so it doesn't depend on
+  whether an app launched from the Dock has `~/.local/bin` on its `PATH`.
 - Without a token (or if the helper fails), Claude Code connects with the static `headers`
   alone, and a server that gets no `Authorization` offers an OAuth sign-in from `/mcp`, which can
   grant write access. So the definition also sets a static `Authorization: Bearer missing`: the

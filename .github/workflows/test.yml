@@ -42,9 +42,6 @@ jobs:
       - name: claude-sync tests
         run: bash tests/claude-sync.test.sh
 
-      - name: cf-mcp-headers tests
-        run: bash tests/cf-mcp-headers.test.sh
-
       - name: Install zsh (for the shell PATH tests)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
 

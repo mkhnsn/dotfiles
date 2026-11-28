@@ -1162,7 +1162,7 @@ test_claude_ha_steps() {
   assert_open "Claude Code reports sessions to Home Assistant"
   assert_open "Home Assistant MCP server in Claude Code"
   assert_open "Cloudflare read-only token in the Keychain"
-  # The Keychain item the step checks is the one cf-mcp-headers stores.
+  # The Keychain item the step checks is the one the unst plugin's cf-mcp-headers stores.
   stub security '[ "$*" = "find-generic-password -s cf-mcp -a cloudflare-readonly" ] || exit 44'
   run "$SCRIPT" --status
   assert_done "Cloudflare read-only token in the Keychain"
@@ -1170,6 +1170,24 @@ test_claude_ha_steps() {
   run "$SCRIPT_SERVER" --status
   assert_lacks "Claude Code reports sessions to Home Assistant"
   assert_lacks "Cloudflare read-only token in the Keychain"
+}
+
+# The token is stored by the cf-mcp-headers in the installed unst plugin version, never by an
+# orphaned one an update left behind.
+test_cf_mcp_uses_the_plugins_helper() {
+  stub security '[ "$*" = "find-generic-password -s cf-mcp -a cloudflare-readonly" ] && exit 44; exit 0'
+  local c="$HOME/.claude/plugins/cache/unstable-studios/unst"
+  mkdir -p "$c/0.1.1/scripts" "$c/0.1.2/scripts"; touch "$c/0.1.1/.orphaned_at"
+  printf '#!/bin/sh\necho "old helper $*"\n' > "$c/0.1.1/scripts/cf-mcp-headers"
+  printf '#!/bin/sh\necho "0.1.2 helper $*"\n' > "$c/0.1.2/scripts/cf-mcp-headers"
+  chmod +x "$c/0.1.1/scripts/cf-mcp-headers" "$c/0.1.2/scripts/cf-mcp-headers"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "0.1.2 helper --store-token"; assert_lacks "old helper"
+  rm -rf "$c"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "The unst plugin isn't installed; run chezmoi apply, then try again."
 }
 
 test_claude_memory_step() {
