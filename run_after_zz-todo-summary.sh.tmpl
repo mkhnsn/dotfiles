@@ -64,10 +64,12 @@ done
 
 # Targets a newer dotfiles version renamed or stopped deploying; chezmoi leaves
 # the old copy behind, so flag it.
-# The unst plugin replaced the skills and agents under .claude (left there, they'd load twice).
+# The unst plugin replaced the skills, agents and hook scripts under .claude (left there,
+# the skills and agents would load twice).
 for f in .claude/skills/doctor \
   .claude/skills/{apple-app,coding-rules,deck-copy,new-repo,next,pr,reviews,sweep,ui-copy} \
   .claude/agents/{architect,debugger,docs,refactorer,reviewer,security,tester,ux-reviewer}.md \
+  .claude/scripts/{guard-main-branch,nudge-speckit,nudge-echo-libs,post-edit-lint}.sh \
   .local/bin/__pycache__ .local/bin/mode .local/state/mode .local/state/mode.json .local/state/mode.lock{{ if not (dig "dev_openshift" false .) }} .local/bin/crc-hosts .config/shell/openshift.zsh{{ end }}; do
   if [[ -e "$HOME/$f" ]]; then
     items+=("Stale ~/$f from an older dotfiles version (renamed or no longer deployed); remove it: rm -r ~/$f")

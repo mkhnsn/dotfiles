@@ -15,40 +15,12 @@ if [ -z "$existing" ]; then
 fi
 
 # ---- hooks ----
+# Personal hooks only; the studio ones (guard-main-branch, nudges, post-edit-lint,
+# conventions) come from the unst plugin's hooks/hooks.json.
 # ha-session.sh reports each session's state to Home Assistant (desk panel, phone alerts).
 # claude-memory pulls memories other machines saved at session start and syncs in the
 # background at session end (docs/claude-memory-sync.md); both do nothing without its clone.
 hooks='{
-  "PreToolUse": [{
-    "matcher": "Bash",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/guard-main-branch.sh",
-      "timeout": 5
-    }]
-  },
-  {
-    "matcher": "Edit|Write",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/nudge-speckit.sh",
-      "timeout": 3
-    },
-    {
-      "type": "command",
-      "command": "bash ~/.claude/scripts/nudge-echo-libs.sh",
-      "timeout": 3
-    }]
-  }],
-  "PostToolUse": [{
-    "matcher": "Edit|Write",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/post-edit-lint.sh",
-      "timeout": 10,
-      "async": true
-    }]
-  }],
   "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "bash ~/.claude/scripts/ha-session.sh", "timeout": 5, "async": true}]},
     {"matcher": "startup|resume", "hooks": [{"type": "command", "command": "[ -x ~/.local/bin/claude-memory ] && ~/.local/bin/claude-memory hook-start || true", "timeout": 6}]}],
   "UserPromptSubmit": [{"matcher": "", "hooks": [{"type": "command", "command": "bash ~/.claude/scripts/ha-session.sh", "timeout": 5, "async": true}]}],
