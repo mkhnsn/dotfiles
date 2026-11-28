@@ -57,8 +57,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- -b ~/.local/bin init --apply mkhnsn/dotf
 ```
 
 This installs chezmoi to `~/.local/bin` and applies dotfiles without interactive secret setup.
-Secret-backed files (`~/.ntfy.yml` from Doppler, `~/.ssh/authorized_keys` from 1Password) are skipped
-and left as they are.
+`~/.ntfy.yml` (from Doppler) and `~/.ssh/authorized_keys` are skipped and left as they are.
 For the full experience (Homebrew packages, 1Password, etc.), use option 2 instead.
 
 ---
@@ -341,8 +340,8 @@ On Macs chezmoi also writes:
   (`ssh mikebook-pro`) expanded to MagicDNS, tailnet hosts' keys trusted on first use, and
   agent forwarding to tailnet hosts only. The tailnet's domain is read from Tailscale at
   apply time (it isn't in this public repo), so apply again once Tailscale is connected.
-- `~/.ssh/authorized_keys`: from 1Password (Unstable Studios > Automation > "Mac SSH
-  authorized keys"): the Echo-Net Admin key and Blink Shell's keys on the iPad and iPhone.
+- `~/.ssh/authorized_keys`: the public keys committed in `private_dot_ssh/private_authorized_keys.tmpl`
+  (no secret manager): the Echo-Net Admin key and Blink Shell's keys on the iPad and iPhone.
 
 Incoming SSH needs Remote Login, which `mac-setup` turns on for your user only. Tailscale
 SSH isn't used: the app build on workstations can't run its SSH server, and servers
