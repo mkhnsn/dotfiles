@@ -53,9 +53,9 @@ claude mcp remove --scope user cloudflare >/dev/null 2>&1 || true
 # can't install from a marketplace that isn't on disk. Adding and installing them here puts
 # them on disk for the first session and for `claude -p` runs on the build hosts. While unst
 # isn't installed, the line below carries a timestamp, so the script re-runs on every apply.
-# unst installed: {{ output "sh" "-c" "grep -q '\"unst@unstable-studios\"' \"$HOME/.claude/plugins/installed_plugins.json\" 2>/dev/null && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
+# unst installed: {{ output "sh" "-c" "command -v claude >/dev/null || { echo 'no (no claude CLI)'; exit 0; }; grep -q '\"unst@unstable-studios\"' \"$HOME/.claude/plugins/installed_plugins.json\" 2>/dev/null && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
 for m in claude-plugins-official=anthropics/claude-plugins-official unstable-studios=unstable-studios/claude-plugins; do
-  claude plugin marketplace list 2>/dev/null | grep -q "${m%%=*}" ||
+  claude plugin marketplace list --json 2>/dev/null | grep -q "\"name\": \"${m%%=*}\"" ||
     claude plugin marketplace add "${m#*=}" >/dev/null 2>&1 ||
     todo "Claude Code: couldn't add the ${m%%=*} plugin marketplace (claude plugin marketplace add ${m#*=})"
 done

@@ -76,6 +76,7 @@ plugins='{
 
 # Marketplaces besides the official one. Declared here so a session also fetches it if the
 # CLI install in claude-setup failed; `claude plugin marketplace add` writes the same entry.
+# Merged recursively, so keys added to an entry elsewhere (autoUpdate from /plugin) are kept.
 marketplaces='{
   "unstable-studios": {"source": {"source": "github", "repo": "unstable-studios/claude-plugins"}}
 }'
@@ -102,7 +103,7 @@ echo "$existing" | jq \
     .skipAutoPermissionPrompt = true |
     del(.skipDangerousModePermissionPrompt) |
     .enabledPlugins = ((.enabledPlugins // {}) + $plugins) |
-    .extraKnownMarketplaces = ((.extraKnownMarketplaces // {}) + $marketplaces) |
+    .extraKnownMarketplaces = ((.extraKnownMarketplaces // {}) * $marketplaces) |
     .remoteControlAtStartup = true |
     .attribution = {"commit": "", "pr": ""} |
     (.env // {} | del(.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS)) as $env |

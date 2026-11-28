@@ -55,7 +55,7 @@ Read** so the server can find the account; tokens with client IP filtering aren'
 
      ```bash
      security find-generic-password -s cf-mcp -a cloudflare-readonly -w |
-       ssh echo-turbine '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
+       ssh echo-turbine '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\" and .scope == \"user\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
      ```
 
    Not `op read` at runtime: Claude Code gives a `headersHelper` 10 seconds and runs it on every

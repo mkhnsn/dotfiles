@@ -1177,13 +1177,14 @@ test_claude_ha_steps() {
 test_cf_mcp_uses_the_plugins_helper() {
   stub security '[ "$*" = "find-generic-password -s cf-mcp -a cloudflare-readonly" ] && exit 44; exit 0'
   local c="$HOME/.claude/plugins/cache/unstable-studios/unst"
-  mkdir -p "$c/0.1.1/scripts" "$c/0.1.2/scripts"; touch "$c/0.1.1/.orphaned_at"
-  printf '#!/bin/sh\necho "old helper $*"\n' > "$c/0.1.1/scripts/cf-mcp-headers"
-  printf '#!/bin/sh\necho "0.1.2 helper $*"\n' > "$c/0.1.2/scripts/cf-mcp-headers"
+  # The orphaned version sorts last, so only the .orphaned_at check keeps it from being picked.
+  mkdir -p "$c/0.1.1/scripts" "$c/0.1.2/scripts"; touch "$c/0.1.2/.orphaned_at"
+  printf '#!/bin/sh\necho "0.1.1 helper $*"\n' > "$c/0.1.1/scripts/cf-mcp-headers"
+  printf '#!/bin/sh\necho "old helper $*"\n' > "$c/0.1.2/scripts/cf-mcp-headers"
   chmod +x "$c/0.1.1/scripts/cf-mcp-headers" "$c/0.1.2/scripts/cf-mcp-headers"
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
-  assert_has "0.1.2 helper --store-token"; assert_lacks "old helper"
+  assert_has "0.1.1 helper --store-token"; assert_lacks "old helper"
   rm -rf "$c"
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
