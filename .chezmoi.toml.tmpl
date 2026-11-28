@@ -40,6 +40,16 @@
 {{-   end -}}
 {{- end }}
 
+{{- /* Doppler config for the machine secrets (project "dotfiles"): "wsl" on WSL, which holds
+       only the ntfy keys, "base" (all of them) elsewhere. Env var seeds on first init, then
+       persists; set doppler_config in ~/.config/chezmoi/chezmoi.toml to change it. Templates
+       name the project and config in each doppler call rather than through a [doppler]
+       section, so they work before `chezmoi init` writes the new config. */ -}}
+{{- $dopplerConfig := includeTemplate "doppler-config" . -}}
+{{- if and (not (hasKey . "doppler_config")) (env "DOTFILES_DOPPLER_CONFIG") -}}
+{{-   $dopplerConfig = env "DOTFILES_DOPPLER_CONFIG" -}}
+{{- end }}
+
 {{- /* 1Password auth mode: "service" uses OP_SERVICE_ACCOUNT_TOKEN (headless/WSL,
        no desktop app); "account" uses desktop-app integration. A token in the env
        is authoritative, so re-running `chezmoi init` with it set flips a machine to
@@ -98,6 +108,7 @@
   full_setup = {{ $fullSetup }}
   ntfy_title = {{ $ntfyTitle | quote }}
   op_mode = {{ $opMode | quote }}
+  doppler_config = {{ $dopplerConfig | quote }}
   dev_openshift = {{ $devOpenshift }}
   work_git_name = {{ $workGitName | quote }}
   work_git_email = {{ $workGitEmail | quote }}
@@ -111,7 +122,8 @@ pager = "delta"
 
 {{- if $fullSetup }}
 
-# Install the 1Password CLI before templates are rendered (they call onepasswordRead).
+# Install the 1Password CLI before templates are rendered, for those that still call
+# onepasswordRead (such as the JFrog one on dev_openshift machines).
 [hooks.read-source-state.pre]
 command = {{ joinPath .chezmoi.sourceDir ".install-password-manager.sh" | quote }}
 
