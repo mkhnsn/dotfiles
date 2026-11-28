@@ -57,7 +57,8 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- -b ~/.local/bin init --apply mkhnsn/dotf
 ```
 
 This installs chezmoi to `~/.local/bin` and applies dotfiles without interactive secret setup.
-Files read from 1Password (`~/.ssh/authorized_keys`, `~/.ntfy.yml`) are skipped and left as they are.
+Secret-backed files (`~/.ntfy.yml` from Doppler, `~/.ssh/authorized_keys` from 1Password) are skipped
+and left as they are.
 For the full experience (Homebrew packages, 1Password, etc.), use option 2 instead.
 
 ---
@@ -69,9 +70,13 @@ CLI can't use desktop-app integration. Use a **1Password service-account token**
 
 **One-time provisioning (in 1Password):**
 
-1. Create a custom vault named `Automation` and move the ntfy Pushover item into it
-   (the built-in `Private` vault can't be shared with service accounts).
+1. Create a custom vault named `Automation` for the items templates read (the built-in
+   `Private` vault can't be shared with service accounts).
 2. Create a service account with read access to `Automation`; copy its token.
+
+The ntfy keys come from Doppler, not 1Password (see [Doppler](#doppler)). On WSL,
+`chezmoi init` picks the `wsl` config, which holds only those keys; give the machine a
+read-only service token for `dotfiles/wsl`, set at scope `/` (`doppler configure set token=… --scope /`).
 
 **Install:**
 
@@ -684,6 +689,23 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
   app list.
 
 `mac-setup` walks through all three.
+
+## Doppler
+
+The machine secrets templates read come from Doppler, project `dotfiles`, through chezmoi's
+[`doppler`](https://www.chezmoi.io/reference/templates/doppler-functions/doppler/) function:
+one `doppler secrets download` per apply, run from the home folder. Today that's `~/.ntfy.yml`
+(`NTFY_USER_KEY`, `NTFY_API_TOKEN`).
+
+- The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
+  and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
+  `wsl`, for the Enfuse laptop, only the ntfy keys.
+- The Macs and echo-turbine use Mike's `doppler login`; echo-macaroni a read-only service
+  token for `dotfiles/base` at scope `~`; the WSL laptop one for `dotfiles/wsl` at scope `/`.
+- A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
+  end-of-apply summary says so), or where the machine's config doesn't hold its keys
+  (`.chezmoiignore.tmpl` lists which config holds which).
+- With the CLI there but not signed in or offline, the apply stops within seconds with what to run.
 
 ## 1Password Integration
 
