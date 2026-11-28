@@ -74,11 +74,14 @@ plugins='{
   "unst@unstable-studios": true
 }'
 
-# Marketplaces besides the official one. Declared here so a session also fetches it if the
-# CLI install in claude-setup failed; `claude plugin marketplace add` writes the same entry.
-# Merged recursively, so keys added to an entry elsewhere (autoUpdate from /plugin) are kept.
+# Both marketplaces, with auto-update on: an extraKnownMarketplaces entry's autoUpdate wins
+# over known_marketplaces.json and the default (off for third-party marketplaces), and a
+# session then updates their plugins in the background. Declared here so a session also
+# fetches them if the CLI install in claude-setup failed. source and autoUpdate are set whole
+# on every apply; other keys in an entry are kept.
 marketplaces='{
-  "unstable-studios": {"source": {"source": "github", "repo": "unstable-studios/claude-plugins"}}
+  "claude-plugins-official": {"source": {"source": "github", "repo": "anthropics/claude-plugins-official"}, "autoUpdate": true},
+  "unstable-studios": {"source": {"source": "github", "repo": "unstable-studios/claude-plugins"}, "autoUpdate": true}
 }'
 
 # The allow list older versions merged in. Read-only commands are built in and auto mode
@@ -103,7 +106,8 @@ echo "$existing" | jq \
     .skipAutoPermissionPrompt = true |
     del(.skipDangerousModePermissionPrompt) |
     .enabledPlugins = ((.enabledPlugins // {}) + $plugins) |
-    .extraKnownMarketplaces = ((.extraKnownMarketplaces // {}) * $marketplaces) |
+    .extraKnownMarketplaces = (reduce ($marketplaces | to_entries[]) as $m
+      (.extraKnownMarketplaces // {}; .[$m.key] = ((.[$m.key] // {}) + $m.value))) |
     .remoteControlAtStartup = true |
     .attribution = {"commit": "", "pr": ""} |
     (.env // {} | del(.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS)) as $env |

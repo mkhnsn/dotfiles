@@ -245,7 +245,8 @@ chezmoi apply -R
 - `dot_claude/` — personal Claude Code settings, instructions, rules and hooks. The studio's
   skills, agents, hooks and conventions come from the `unst` plugin
   ([unstable-studios/claude-plugins](https://github.com/unstable-studios/claude-plugins)),
-  which `chezmoi apply` installs (`/unst:pr`, the `unst:reviewer` agent and so on)
+  which `chezmoi apply` installs (`/unst:pr`, the `unst:reviewer` agent and so on). Both plugin
+  marketplaces have auto-update on, so plugins update in the background in interactive sessions
 
 This structure keeps base configuration portable while allowing platform-specific behavior.
 
