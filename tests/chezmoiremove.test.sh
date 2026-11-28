@@ -38,8 +38,16 @@ for keep in .claude/skills/dotfiles-doctor .claude/skills/dotfiles-doctor/SKILL.
   if printf '%s\n' "$got" | grep -qxF "$keep"; then echo "FAIL removes kept $keep"; FAIL=1; fi
 done
 [ "$FAIL" -eq 0 ] && echo "ok   kept paths not listed"
+# None of them is still deployed. source-path renders .chezmoiignore.tmpl, so it needs the
+# data that template reads; only "not managed" / "not in source state" counts as a pass.
+dest="$(mktemp -d)"; trap 'rm -rf "$dest"' EXIT
 while read -r t; do
-  src="$(chezmoi source-path --source "$ROOT" "$HOME/$t" 2>/dev/null)" &&
-    { echo "FAIL $t is still in the source state ($src)"; FAIL=1; }
+  if out="$(chezmoi source-path --source "$ROOT" --destination "$dest" \
+    --override-data '{"full_setup":true,"op_mode":"account"}' "$dest/$t" 2>&1)"; then
+    echo "FAIL $t is still in the source state ($out)"; FAIL=1
+  elif ! printf '%s' "$out" | grep -qE 'not managed|not in source state'; then
+    echo "FAIL source-path for $t: $out"; FAIL=1
+  fi
 done <<< "$got"
+[ "$FAIL" -eq 0 ] && echo "ok   none still in the source state"
 exit "$FAIL"
