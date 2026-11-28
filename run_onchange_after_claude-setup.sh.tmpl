@@ -42,37 +42,39 @@ else
 fi
 {{ end -}}
 
-# Cloudflare's API server, read-only (docs/cloudflare-mcp.md), on every machine that has the
-# token: cf-mcp-headers reads it from the Keychain on macOS (mac-setup stores it) or from
-# ~/.config/cf-mcp/token on Linux. Where it's definitely absent the server is removed, so
-# sessions don't carry one that can't connect. With no token at connect time, the static
-# "Bearer missing" is sent: the server rejects it, so Claude Code never falls back to an OAuth
-# sign-in, which could grant write access. The lines below change when the token is stored or
-# the server goes missing, so the script re-runs then.
-{{- /* Whether the token exists, without reading it: no Keychain ACL prompt, and a locked
-       Keychain (apply over SSH) gives "unknown", which leaves the registration alone.
-       find-generic-password exits 44 only when the item isn't there. */}}
-{{- $cfToken := "no" }}
-{{- if eq .chezmoi.os "darwin" }}
-{{- $cfToken = output "sh" "-c" "security find-generic-password -s cf-mcp -a cloudflare-readonly >/dev/null 2>&1; case $? in 0) echo yes ;; 44) echo no ;; *) echo unknown ;; esac" | trim }}
-{{- else if stat (joinPath .chezmoi.homeDir ".config/cf-mcp/token") }}
-{{- $cfToken = "yes" }}
-{{- end }}
-# Token stored: {{ $cfToken }}
-{{- if eq $cfToken "yes" }}
-# Registered: {{ output "sh" "-c" "command -v jq >/dev/null || { echo unknown; exit 0; }; jq -e '.mcpServers.cloudflare' \"$HOME/.claude.json\" >/dev/null 2>&1 && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
-mcp cloudflare '{"type":"http","url":"https://mcp.cloudflare.com/mcp","headers":{"Authorization":"Bearer missing"},"headersHelper":"~/.local/bin/cf-mcp-headers"}'
-{{- else if eq $cfToken "no" }}
+# Cloudflare's API server comes from the unst plugin (plugin:unst:cloudflare,
+# docs/cloudflare-mcp.md). Remove the user-scope copy older versions registered, so sessions
+# don't connect twice.
 claude mcp remove --scope user cloudflare >/dev/null 2>&1 || true
-{{- end }}
 
-# ---- Plugins (official marketplace) ----
-claude plugin marketplace list 2>/dev/null | grep -q claude-plugins-official ||
-  claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 ||
-  todo "Claude Code: couldn't add the official plugin marketplace"
-for p in playwright frontend-design security-guidance context7 microsoft-docs; do
-  claude plugin list 2>/dev/null | grep -q "$p@claude-plugins-official" ||
-    claude plugin install --scope user "$p@claude-plugins-official" >/dev/null 2>&1 ||
-    todo "Claude Code: couldn't install the $p plugin (claude plugin install $p@claude-plugins-official)"
+# ---- Plugins ----
+# modify_settings.json enables them and declares both marketplaces with autoUpdate, but a
+# session only fetches a declared marketplace in the background after it starts, and the CLI
+# can't install from a marketplace that isn't on disk. Adding and installing them here puts
+# them on disk for the first session and for `claude -p` runs on the build hosts. While unst
+# isn't installed, the line below carries a timestamp, so the script re-runs on every apply.
+# unst installed: {{ output "sh" "-c" "command -v claude >/dev/null || { echo 'no (no claude CLI)'; exit 0; }; grep -q '\"unst@unstable-studios\"' \"$HOME/.claude/plugins/installed_plugins.json\" 2>/dev/null && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
+settings="$HOME/.claude/settings.json"
+for m in claude-plugins-official=anthropics/claude-plugins-official unstable-studios=unstable-studios/claude-plugins; do
+  n="${m%%=*}" tmp=""
+  claude plugin marketplace list --json 2>/dev/null | grep -q "\"name\": \"$n\"" && continue
+  if claude plugin marketplace add "${m#*=}" >/dev/null 2>&1; then
+    # `marketplace add` rewrites the entry modify_settings.json declared, without autoUpdate;
+    # put it back now rather than at the next apply. The temp file is a copy (same directory,
+    # same mode), so the mv is atomic and keeps the mode; the next apply sets it anyway.
+    tmp="$(mktemp "$settings.XXXXXX")" && cp -p "$settings" "$tmp" &&
+      jq --arg n "$n" '.extraKnownMarketplaces[$n].autoUpdate = true' "$settings" > "$tmp" 2>/dev/null &&
+      mv "$tmp" "$settings"
+    [ -z "$tmp" ] || rm -f "$tmp"
+  else
+    todo "Claude Code: couldn't add the $n plugin marketplace (claude plugin marketplace add ${m#*=})"
+  fi
+done
+for p in playwright@claude-plugins-official frontend-design@claude-plugins-official \
+  security-guidance@claude-plugins-official context7@claude-plugins-official \
+  microsoft-docs@claude-plugins-official unst@unstable-studios; do
+  claude plugin list 2>/dev/null | grep -q "$p" ||
+    claude plugin install --scope user "$p" >/dev/null 2>&1 ||
+    todo "Claude Code: couldn't install the ${p%@*} plugin (claude plugin install $p)"
 done
 exit 0

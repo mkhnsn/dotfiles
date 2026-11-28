@@ -15,40 +15,12 @@ if [ -z "$existing" ]; then
 fi
 
 # ---- hooks ----
+# Personal hooks only; the studio ones (guard-main-branch, nudges, post-edit-lint,
+# conventions) come from the unst plugin's hooks/hooks.json.
 # ha-session.sh reports each session's state to Home Assistant (desk panel, phone alerts).
 # claude-memory pulls memories other machines saved at session start and syncs in the
 # background at session end (docs/claude-memory-sync.md); both do nothing without its clone.
 hooks='{
-  "PreToolUse": [{
-    "matcher": "Bash",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/guard-main-branch.sh",
-      "timeout": 5
-    }]
-  },
-  {
-    "matcher": "Edit|Write",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/nudge-speckit.sh",
-      "timeout": 3
-    },
-    {
-      "type": "command",
-      "command": "bash ~/.claude/scripts/nudge-echo-libs.sh",
-      "timeout": 3
-    }]
-  }],
-  "PostToolUse": [{
-    "matcher": "Edit|Write",
-    "hooks": [{
-      "type": "command",
-      "command": "bash ~/.claude/scripts/post-edit-lint.sh",
-      "timeout": 10,
-      "async": true
-    }]
-  }],
   "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "bash ~/.claude/scripts/ha-session.sh", "timeout": 5, "async": true}]},
     {"matcher": "startup|resume", "hooks": [{"type": "command", "command": "[ -x ~/.local/bin/claude-memory ] && ~/.local/bin/claude-memory hook-start || true", "timeout": 6}]}],
   "UserPromptSubmit": [{"matcher": "", "hooks": [{"type": "command", "command": "bash ~/.claude/scripts/ha-session.sh", "timeout": 5, "async": true}]}],
@@ -89,14 +61,27 @@ automode='{
   ]
 }'
 
-# Plugins from the official marketplace; installed by run_onchange_after_claude-setup.
-# context7: live library docs; microsoft-docs: Microsoft Learn (Graph, Entra, Intune).
+# Plugins, installed by run_onchange_after_claude-setup. From the official marketplace:
+# context7: live library docs; microsoft-docs: Microsoft Learn (Graph, Entra, Intune). From
+# the Unstable Studios marketplace: unst, the studio's skills, agents, hooks, conventions and
+# Cloudflare MCP server (github.com/unstable-studios/claude-plugins).
 plugins='{
   "playwright@claude-plugins-official": true,
   "frontend-design@claude-plugins-official": true,
   "security-guidance@claude-plugins-official": true,
   "context7@claude-plugins-official": true,
-  "microsoft-docs@claude-plugins-official": true
+  "microsoft-docs@claude-plugins-official": true,
+  "unst@unstable-studios": true
+}'
+
+# Both marketplaces, with auto-update on: an extraKnownMarketplaces entry's autoUpdate wins
+# over known_marketplaces.json and the default (off for third-party marketplaces), and a
+# session then updates their plugins in the background. Declared here so a session also
+# fetches them if the CLI install in claude-setup failed. source and autoUpdate are set whole
+# on every apply; other keys in an entry are kept.
+marketplaces='{
+  "claude-plugins-official": {"source": {"source": "github", "repo": "anthropics/claude-plugins-official"}, "autoUpdate": true},
+  "unstable-studios": {"source": {"source": "github", "repo": "unstable-studios/claude-plugins"}, "autoUpdate": true}
 }'
 
 # The allow list older versions merged in. Read-only commands are built in and auto mode
@@ -109,6 +94,7 @@ echo "$existing" | jq \
   --argjson statusline "$statusline" \
   --argjson automode "$automode" \
   --argjson plugins "$plugins" \
+  --argjson marketplaces "$marketplaces" \
   --argjson oldbase "$old_base" \
   '
     .hooks = $hooks |
@@ -120,6 +106,8 @@ echo "$existing" | jq \
     .skipAutoPermissionPrompt = true |
     del(.skipDangerousModePermissionPrompt) |
     .enabledPlugins = ((.enabledPlugins // {}) + $plugins) |
+    .extraKnownMarketplaces = (reduce ($marketplaces | to_entries[]) as $m
+      (.extraKnownMarketplaces // {}; .[$m.key] = ((.[$m.key] // {}) + $m.value))) |
     .remoteControlAtStartup = true |
     .attribution = {"commit": "", "pr": ""} |
     (.env // {} | del(.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS)) as $env |

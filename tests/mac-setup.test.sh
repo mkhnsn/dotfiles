@@ -1162,7 +1162,7 @@ test_claude_ha_steps() {
   assert_open "Claude Code reports sessions to Home Assistant"
   assert_open "Home Assistant MCP server in Claude Code"
   assert_open "Cloudflare read-only token in the Keychain"
-  # The Keychain item the step checks is the one cf-mcp-headers stores.
+  # The Keychain item the step checks is the one the unst plugin's cf-mcp-headers stores.
   stub security '[ "$*" = "find-generic-password -s cf-mcp -a cloudflare-readonly" ] || exit 44'
   run "$SCRIPT" --status
   assert_done "Cloudflare read-only token in the Keychain"
@@ -1170,6 +1170,55 @@ test_claude_ha_steps() {
   run "$SCRIPT_SERVER" --status
   assert_lacks "Claude Code reports sessions to Home Assistant"
   assert_lacks "Cloudflare read-only token in the Keychain"
+}
+
+# The token is stored by the cf-mcp-headers in the user-scope unst install that
+# `claude plugin list --json` reports, not a project-scope one or another plugin's.
+test_cf_mcp_uses_the_plugins_helper() {
+  stub security '[ "$*" = "find-generic-password -s cf-mcp -a cloudflare-readonly" ] && exit 44; exit 0'
+  local c="$T/plugins"
+  for v in other project user; do
+    mkdir -p "$c/$v/scripts"; printf '#!/bin/sh\necho "%s helper $*"\n' "$v" > "$c/$v/scripts/cf-mcp-headers"
+    chmod +x "$c/$v/scripts/cf-mcp-headers"
+  done
+  cat > "$T/plugins.json" <<JSON
+[
+  {
+    "id": "other@somewhere",
+    "version": "1.0.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "$c/other"
+  },
+  {
+    "id": "unst@unstable-studios",
+    "version": "0.1.1",
+    "scope": "project",
+    "enabled": true,
+    "installPath": "$c/project"
+  },
+  {
+    "id": "unst@unstable-studios",
+    "version": "0.1.2",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "$c/user",
+    "mcpServers": {
+      "cloudflare": {
+        "type": "http"
+      }
+    }
+  }
+]
+JSON
+  stub claude "[ \"\$*\" = 'plugin list --json' ] && cat '$T/plugins.json'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "user helper --store-token"; assert_lacks "project helper"; assert_lacks "other helper"
+  stub claude 'echo "[]"'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "The unst plugin isn't installed; run chezmoi apply, then try again."
 }
 
 test_claude_memory_step() {
