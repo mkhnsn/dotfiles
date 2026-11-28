@@ -56,14 +56,16 @@ claude mcp remove --scope user cloudflare >/dev/null 2>&1 || true
 # unst installed: {{ output "sh" "-c" "command -v claude >/dev/null || { echo 'no (no claude CLI)'; exit 0; }; grep -q '\"unst@unstable-studios\"' \"$HOME/.claude/plugins/installed_plugins.json\" 2>/dev/null && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
 settings="$HOME/.claude/settings.json"
 for m in claude-plugins-official=anthropics/claude-plugins-official unstable-studios=unstable-studios/claude-plugins; do
-  n="${m%%=*}"
+  n="${m%%=*}" tmp=""
   claude plugin marketplace list --json 2>/dev/null | grep -q "\"name\": \"$n\"" && continue
   if claude plugin marketplace add "${m#*=}" >/dev/null 2>&1; then
     # `marketplace add` rewrites the entry modify_settings.json declared, without autoUpdate;
-    # put it back now rather than at the next apply.
-    jq --arg n "$n" '.extraKnownMarketplaces[$n].autoUpdate = true' "$settings" > "$settings.tmp" &&
-      cat "$settings.tmp" > "$settings"
-    rm -f "$settings.tmp"
+    # put it back now rather than at the next apply. The temp file is a copy (same directory,
+    # same mode), so the mv is atomic and keeps the mode; the next apply sets it anyway.
+    tmp="$(mktemp "$settings.XXXXXX")" && cp -p "$settings" "$tmp" &&
+      jq --arg n "$n" '.extraKnownMarketplaces[$n].autoUpdate = true' "$settings" > "$tmp" 2>/dev/null &&
+      mv "$tmp" "$settings"
+    [ -z "$tmp" ] || rm -f "$tmp"
   else
     todo "Claude Code: couldn't add the $n plugin marketplace (claude plugin marketplace add ${m#*=})"
   fi
