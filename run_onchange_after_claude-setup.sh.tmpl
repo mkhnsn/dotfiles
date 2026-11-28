@@ -66,13 +66,23 @@ mcp cloudflare '{"type":"http","url":"https://mcp.cloudflare.com/mcp","headers":
 claude mcp remove --scope user cloudflare >/dev/null 2>&1 || true
 {{- end }}
 
-# ---- Plugins (official marketplace) ----
-claude plugin marketplace list 2>/dev/null | grep -q claude-plugins-official ||
-  claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 ||
-  todo "Claude Code: couldn't add the official plugin marketplace"
-for p in playwright frontend-design security-guidance context7 microsoft-docs; do
-  claude plugin list 2>/dev/null | grep -q "$p@claude-plugins-official" ||
-    claude plugin install --scope user "$p@claude-plugins-official" >/dev/null 2>&1 ||
-    todo "Claude Code: couldn't install the $p plugin (claude plugin install $p@claude-plugins-official)"
+# ---- Plugins ----
+# modify_settings.json enables them and declares the unstable-studios marketplace, but a
+# session only fetches a declared marketplace in the background after it starts, and the CLI
+# can't install from a marketplace that isn't on disk. Adding and installing them here puts
+# them on disk for the first session and for `claude -p` runs on the build hosts. While unst
+# isn't installed, the line below carries a timestamp, so the script re-runs on every apply.
+# unst installed: {{ output "sh" "-c" "grep -q '\"unst@unstable-studios\"' \"$HOME/.claude/plugins/installed_plugins.json\" 2>/dev/null && echo yes || echo \"no (retry $(date +%s))\"" | trim }}
+for m in claude-plugins-official=anthropics/claude-plugins-official unstable-studios=unstable-studios/claude-plugins; do
+  claude plugin marketplace list 2>/dev/null | grep -q "${m%%=*}" ||
+    claude plugin marketplace add "${m#*=}" >/dev/null 2>&1 ||
+    todo "Claude Code: couldn't add the ${m%%=*} plugin marketplace (claude plugin marketplace add ${m#*=})"
+done
+for p in playwright@claude-plugins-official frontend-design@claude-plugins-official \
+  security-guidance@claude-plugins-official context7@claude-plugins-official \
+  microsoft-docs@claude-plugins-official unst@unstable-studios; do
+  claude plugin list 2>/dev/null | grep -q "$p" ||
+    claude plugin install --scope user "$p" >/dev/null 2>&1 ||
+    todo "Claude Code: couldn't install the ${p%@*} plugin (claude plugin install $p)"
 done
 exit 0

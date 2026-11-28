@@ -89,14 +89,23 @@ automode='{
   ]
 }'
 
-# Plugins from the official marketplace; installed by run_onchange_after_claude-setup.
-# context7: live library docs; microsoft-docs: Microsoft Learn (Graph, Entra, Intune).
+# Plugins, installed by run_onchange_after_claude-setup. From the official marketplace:
+# context7: live library docs; microsoft-docs: Microsoft Learn (Graph, Entra, Intune). From
+# the Unstable Studios marketplace: unst, the studio's skills, agents, hooks, conventions and
+# Cloudflare MCP server (github.com/unstable-studios/claude-plugins).
 plugins='{
   "playwright@claude-plugins-official": true,
   "frontend-design@claude-plugins-official": true,
   "security-guidance@claude-plugins-official": true,
   "context7@claude-plugins-official": true,
-  "microsoft-docs@claude-plugins-official": true
+  "microsoft-docs@claude-plugins-official": true,
+  "unst@unstable-studios": true
+}'
+
+# Marketplaces besides the official one. Declared here so a session also fetches it if the
+# CLI install in claude-setup failed; `claude plugin marketplace add` writes the same entry.
+marketplaces='{
+  "unstable-studios": {"source": {"source": "github", "repo": "unstable-studios/claude-plugins"}}
 }'
 
 # The allow list older versions merged in. Read-only commands are built in and auto mode
@@ -109,6 +118,7 @@ echo "$existing" | jq \
   --argjson statusline "$statusline" \
   --argjson automode "$automode" \
   --argjson plugins "$plugins" \
+  --argjson marketplaces "$marketplaces" \
   --argjson oldbase "$old_base" \
   '
     .hooks = $hooks |
@@ -120,6 +130,7 @@ echo "$existing" | jq \
     .skipAutoPermissionPrompt = true |
     del(.skipDangerousModePermissionPrompt) |
     .enabledPlugins = ((.enabledPlugins // {}) + $plugins) |
+    .extraKnownMarketplaces = ((.extraKnownMarketplaces // {}) + $marketplaces) |
     .remoteControlAtStartup = true |
     .attribution = {"commit": "", "pr": ""} |
     (.env // {} | del(.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS)) as $env |
