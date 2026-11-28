@@ -1,6 +1,8 @@
-# Targets older versions deployed that moved to the unst plugin (unstable-studios/claude-plugins).
-# chezmoi apply removes them, so the plugin's skills and agents don't load twice. Exact paths,
-# relative to $HOME; tests/chezmoiremove.test.sh checks the list.
+# Targets older versions deployed that this one doesn't: the skill renamed to dotfiles-doctor,
+# and what moved to the unst plugin (unstable-studios/claude-plugins), so the plugin's skills
+# and agents don't load twice. chezmoi apply removes them. Exact paths, relative to $HOME;
+# tests/chezmoiremove.test.sh checks the list.
+.claude/skills/doctor
 .claude/skills/apple-app
 .claude/skills/coding-rules
 .claude/skills/deck-copy

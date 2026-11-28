@@ -5,7 +5,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FAIL=0
 got="$(chezmoi execute-template --source "$ROOT" < "$ROOT/.chezmoiremove" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$')"
-want=".claude/skills/apple-app
+want=".claude/skills/doctor
+.claude/skills/apple-app
 .claude/skills/coding-rules
 .claude/skills/deck-copy
 .claude/skills/new-repo
