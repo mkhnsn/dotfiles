@@ -18,7 +18,7 @@ rules (frontend, Node, Cloudflare, CI) live in `~/.claude/rules/` and load with 
 - Fetch live docs for any API, spec or datasheet the work depends on; don't rely on recollection. Cite the URL.
 - No backwards compatibility: when renaming or replacing something, change every caller and delete the old one. No aliases, shims or re-exports.
 - Fix build, lint and runtime warnings when they appear, including major-version bumps for deprecations.
-- Plan multi-step work as GitHub issues (one per step, a milestone per phase); PRs say `Closes #N`.
+- Plan multi-step work as GitHub issues (one per step, a milestone per phase); PRs say `Closes #N`. In `unstable-studios` repos, give each issue you file one priority label (`priority: urgent`, `high`, `medium` or `low`); the org board's Priority field follows it. Not in `client-work` repos.
 - Update every doc that mentions a changed thing (README, CLAUDE.md, runbooks) in the same change; skip docs for self-explanatory code.
 - Remote hosts: reuse one SSH connection (ControlMaster) and poll no faster than every 15–20 s; some hosts rate-limit port 22.
 
