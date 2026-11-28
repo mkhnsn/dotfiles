@@ -22,7 +22,8 @@ doesn't settle, stop before coding that part and list the question.
 
 For each issue:
 1. Comment on the issue that work started; assign it with `gh issue edit <n> -R <owner>/<repo> --add-assignee @me` if that's the repo's
-   habit; apply labels and milestone if missing.
+   habit; apply labels and milestone if missing, and a priority label (rule 8 in SKILL.md) if
+   the issue has none and the repo has the labels.
 2. Make a worktree for the branch, never work in the main checkout:
    `git -C <path> worktree add ~/.cache/sweep/<repo>/<branch> -b <type>/<short-description> <base>`,
    where `<base>` is `origin/main` or the parent branch for a stacked PR. In the main checkout

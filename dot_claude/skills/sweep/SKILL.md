@@ -124,11 +124,14 @@ asks.
    existing labels (`gh label list -R <owner>/<repo>`), set milestones per phase, comment progress and link the
    PR, and edit the issue body when scope changes. Close a duplicate only if the user opened it
    or this run did; otherwise comment the link and list it in Checkpoint B. Every issue the
-   run files in an org repo that's on the board gets one priority label, which the tracker
-   copies to the board's Priority field: `priority: urgent` (broken now, or a deadline inside
-   a week), `priority: high` (this cycle's planned work, or a blocker), `priority: medium`
-   (wanted, no date) or `priority: low` (nice to have). Never change a priority someone
-   else set.
+   run files (from notes or mid-run) and every issue a worker takes that has none, in an
+   `unstable-studios` repo without the `client-work` topic (the board's repos; see
+   Checkpoint B), gets one priority label, which the tracker copies to the board's Priority
+   field: `priority: urgent` (broken now, or a deadline inside a week), `priority: high` (in
+   the current milestone, or a blocker), `priority: medium` (wanted, no date) or
+   `priority: low` (nice to have). Never change a priority someone else set. echo-core's
+   `infra/tracker/setup.sh` creates the labels in every board repo; in a repo that lacks
+   them, skip the priority and say so in Checkpoint B rather than creating them.
 
 ## Phase 0 — Preflight (one pass, no work yet)
 
