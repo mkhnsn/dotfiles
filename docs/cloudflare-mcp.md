@@ -46,8 +46,8 @@ Read** so the server can find the account; tokens with client IP filtering aren'
    `{"Authorization": "Bearer <token>"}` from a token stored once per machine by
    `cf-mcp-headers --store-token`:
    - macOS: the login Keychain (service `cf-mcp`, account `cloudflare-readonly`), copied from
-     1Password by the `mac-setup` step `cf_mcp`, which runs the installed plugin version's
-     helper from `~/.claude/plugins/cache/unstable-studios/unst/<version>/`.
+     1Password by the `mac-setup` step `cf_mcp`, which runs the helper in the user-scope
+     install's `installPath` from `claude plugin list --json`.
    - Linux: `~/.config/cf-mcp/token`, mode 0600, since there's no Keychain. On echo-turbine
      1Password is only reachable from its desktop session, not over SSH, so the token is piped
      from a Mac's Keychain instead (`--store-token -` reads stdin; the token is never shown or

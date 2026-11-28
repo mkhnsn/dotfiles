@@ -577,13 +577,16 @@ act_ha_mcp()       {
   grep -q '"homeassistant"' "$HOME/.claude.json" 2>/dev/null ||
     claude mcp add --scope user homeassistant -- "$HOME/.local/bin/ha-mcp" </dev/null
 }
-# cf-mcp-headers ships in the unst plugin: the installed version's cache directory, not one an
-# update marked .orphaned_at (kept 14 days for running sessions).
-unst_cf_helper()   { local d; for d in "$HOME"/.claude/plugins/cache/unstable-studios/unst/*/; do
-                       [ -e "$d.orphaned_at" ] || [ ! -x "${d}scripts/cf-mcp-headers" ] || echo "${d}scripts/cf-mcp-headers"
-                     done | tail -n 1; }
+# cf-mcp-headers ships in the unst plugin. `claude plugin list --json` gives the user-scope
+# install's installPath (the CLI prints one key per line; awk, since macOS before 15 has no jq).
+unst_cf_helper()   { command -v claude >/dev/null 2>&1 || return 0
+                     claude plugin list --json </dev/null 2>/dev/null | awk -F'"' '
+                       /^  [{]/ { id = ""; scope = ""; path = "" }
+                       $2 == "id" { id = $4 } $2 == "scope" { scope = $4 } $2 == "installPath" { path = $4 }
+                       /^  [}]/ { if (id == "unst@unstable-studios" && scope == "user" && path != "") print path "/scripts/cf-mcp-headers" }' |
+                       head -n 1; }
 act_cf_mcp()       { local h; h="$(unst_cf_helper)"
-                     [ -n "$h" ] || { echo "    The unst plugin isn't installed; run chezmoi apply, then try again."; return 1; }
+                     [ -n "$h" ] && [ -x "$h" ] || { echo "    The unst plugin isn't installed; run chezmoi apply, then try again."; return 1; }
                      "$h" --store-token; }
 act_op_browser()   { case "$1" in chrome) open -a "Google Chrome" ;; autofill) open -b com.apple.systempreferences ;; *) open -a 1Password ;; esac; }
 act_license()      { open -a "$(license_field "$1" 2)" 2>/dev/null || echo "    $1 isn't installed yet."; }
