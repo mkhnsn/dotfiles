@@ -27,6 +27,7 @@ want=".claude/skills/doctor
 .claude/scripts/nudge-speckit.sh
 .claude/scripts/nudge-echo-libs.sh
 .claude/scripts/post-edit-lint.sh
+.claude/scripts/guard-destructive.sh
 .local/bin/cf-mcp-headers"
 if [ "$got" = "$want" ]; then echo "ok   exact list"; else echo "FAIL list differs:"; diff <(echo "$want") <(echo "$got"); FAIL=1; fi
 # Exact paths only: a glob could reach a kept file.
