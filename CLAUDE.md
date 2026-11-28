@@ -70,48 +70,19 @@ Defined in `.chezmoiexternal.toml`:
 
 ## Claude Code Integration
 
-This repo manages Claude Code configuration via `dot_claude/`. User-wide instructions loaded in every session live in `dot_claude/CLAUDE.md` (→ `~/.claude/CLAUDE.md`); keep it short since it adds context everywhere. The repo's own `CLAUDE.md` and `Brewfile` are excluded from `$HOME` via `.chezmoiignore.tmpl`. Settings are merged at apply time by `dot_claude/modify_settings.json` (a chezmoi modify script: the keys it sets are replaced, everything else is kept). Prefer Claude Code's defaults: set a key only for a real preference, and drop pins once a default covers them. It sets auto mode as the default permission mode, the `autoMode` rules (user scope is the only place they're read), the plugins, Remote Control at startup and no attribution. File-specific rules live in `dot_claude/rules/` (→ `~/.claude/rules/`, `paths:` frontmatter, loaded with matching files). `run_onchange_after_claude-setup.sh.tmpl` registers the user-scope MCP servers (fusion, btt, homeassistant on workstation Macs, listed in `.chezmoitemplates/claude-mcp-servers`; StreamDeck once Stream Deck 8 is installed; while any of them is missing from `~/.claude.json` the script re-runs on every apply; Raycast registers its own from its settings, and the end-of-apply summary checks it; Cloudflare's API server at user scope on every machine where `cf-mcp-headers` finds its read-only token (Keychain on macOS, `~/.config/cf-mcp/token` on Linux), with a static `Bearer missing` header so it never falls back to OAuth: `docs/cloudflare-mcp.md`) and installs the plugins with the `claude` CLI, since `~/.claude.json` can't be deployed as a file. The desktop app's Code tab reads all of `~/.claude` like the CLI. Claude Desktop's chat and Cowork read MCP servers only from `~/Library/Application Support/Claude/claude_desktop_config.json`; `Library/Application Support/private_Claude/modify_claude_desktop_config.json.tmpl` sets the stdio servers there (homeassistant, StreamDeck once installed) and keeps the rest of the file. The Code tab loads that file too and connects once to a server defined in both. Cowork's skills come from the claude.ai account, not `~/.claude/skills`. Memories stay in sync across machines with `claude-memory` (private repo `mkhnsn/claude-memory` in `~/.local/share/claude-memory`; `autoMemoryDirectory` in each checkout's `.claude/settings.local.json`; SessionStart/SessionEnd hooks and a 30-minute launchd agent; echo-turbine's cron job comes from echo-core's Ansible; `docs/claude-memory-sync.md`). Prompt history, and memories of projects outside the home folder, move between Macs with `claude-sync export`/`import` (OneDrive > Mac app exports > Claude Code); mac-setup runs the import.
+This repo manages Claude Code configuration via `dot_claude/`. User-wide instructions loaded in every session live in `dot_claude/CLAUDE.md` (→ `~/.claude/CLAUDE.md`); keep it short since it adds context everywhere. The repo's own `CLAUDE.md` and `Brewfile` are excluded from `$HOME` via `.chezmoiignore.tmpl`. Settings are merged at apply time by `dot_claude/modify_settings.json` (a chezmoi modify script: the keys it sets are replaced, everything else is kept). Prefer Claude Code's defaults: set a key only for a real preference, and drop pins once a default covers them. It sets auto mode as the default permission mode, the `autoMode` rules (user scope is the only place they're read), the plugins and the `unstable-studios` marketplace, Remote Control at startup and no attribution. The studio's skills, agents, hooks, working conventions and the Cloudflare MCP server come from the `unst` plugin (`unst@unstable-studios`, repo [unstable-studios/claude-plugins](https://github.com/unstable-studios/claude-plugins)); everything in it is namespaced `unst:` (`/unst:pr`, the `unst:reviewer` agent, `plugin:unst:cloudflare`), and changes to those go there, not here. `dot_claude/CLAUDE.md` keeps only Mike's personal lines. File-specific rules live in `dot_claude/rules/` (→ `~/.claude/rules/`, `paths:` frontmatter, loaded with matching files); they stay here because plugins have no rules component. `run_onchange_after_claude-setup.sh.tmpl` registers the user-scope MCP servers (fusion, btt, homeassistant on workstation Macs, listed in `.chezmoitemplates/claude-mcp-servers`; StreamDeck once Stream Deck 8 is installed; while any of them is missing from `~/.claude.json` the script re-runs on every apply; Raycast registers its own from its settings, and the end-of-apply summary checks it; it removes the user-scope `cloudflare` server older versions registered, since `unst` carries it now: `docs/cloudflare-mcp.md`) and adds the marketplaces and installs the plugins with the `claude` CLI, since `~/.claude.json` can't be deployed as a file and a settings-declared marketplace is only fetched after a session starts (while `unst` isn't installed, the script re-runs on every apply). The desktop app's Code tab reads all of `~/.claude` like the CLI. Claude Desktop's chat and Cowork read MCP servers only from `~/Library/Application Support/Claude/claude_desktop_config.json`; `Library/Application Support/private_Claude/modify_claude_desktop_config.json.tmpl` sets the stdio servers there (homeassistant, StreamDeck once installed) and keeps the rest of the file. The Code tab loads that file too and connects once to a server defined in both. Cowork's skills come from the claude.ai account, not `~/.claude/skills`. Memories stay in sync across machines with `claude-memory` (private repo `mkhnsn/claude-memory` in `~/.local/share/claude-memory`; `autoMemoryDirectory` in each checkout's `.claude/settings.local.json`; SessionStart/SessionEnd hooks and a 30-minute launchd agent; echo-turbine's cron job comes from echo-core's Ansible; `docs/claude-memory-sync.md`). Prompt history, and memories of projects outside the home folder, move between Macs with `claude-sync export`/`import` (OneDrive > Mac app exports > Claude Code); mac-setup runs the import.
 
 ### Hooks
 
-Defined in `modify_settings.json`, applied to `~/.claude/settings.json`:
-
-| Event | Script | Behavior |
-|-------|--------|----------|
-| `PreToolUse` | `scripts/guard-main-branch.sh` | Asks before a commit or push on main/master. Auto mode's own rules cover destructive commands. |
-| `PreToolUse` | `scripts/nudge-speckit.sh` | On Edit/Write, nudges to use spec-kit. Silent if specs exist or `.specifyignore` is present at repo root. Advisory only. Spec-kit commands are spelled `/speckit-<name>` (1.4 skills); repos still on `.claude/commands/speckit.*.md` move with `specify integration upgrade claude --force`. |
-| `PreToolUse` | `scripts/nudge-echo-libs.sh` | On Edit/Write of files importing `@unstable-studios/*`, reminds Claude to read those packages' READMEs from `node_modules`. Advisory only. |
-| `PostToolUse` | `scripts/post-edit-lint.sh` | Auto-lints after Edit/Write: eslint (JS/TS), ruff (Python), rustfmt (Rust), gofmt (Go), shfmt (shell). Async, advisory only. |
+Defined in `modify_settings.json`, applied to `~/.claude/settings.json`: `ha-session.sh` (session state to Home Assistant) and the `claude-memory` start and end hooks. The studio hooks (`guard-main-branch`, `nudge-speckit`, `nudge-echo-libs`, `post-edit-lint` and the conventions at session start) are the `unst` plugin's.
 
 ### Skills (slash commands)
 
 | Skill | File | Usage |
 |-------|------|-------|
 | `/dotfiles-doctor` | `skills/dotfiles-doctor/SKILL.md` | Runs `doctor.sh` diagnostics and interprets the output (Claude Code has its own `/doctor`) |
-| `/pr` | `skills/pr/SKILL.md` | Commits pending work, pushes, opens the PR and runs a reviewer agent on it; doesn't merge |
-| `/new-repo` | `skills/new-repo/SKILL.md` | Scaffolds a new GitHub repo with README, license, CLAUDE.md |
-| `/coding-rules` | `skills/coding-rules/SKILL.md` | Git workflow and conventional commit conventions |
-| `/next` | `skills/next/SKILL.md` | Wrap up current work, clean stale branches, plan next task from GitHub issues |
-| `/sweep` | `skills/sweep/SKILL.md` | Orchestrates agents through open issues and Rabbithole notes across named repos: plan checkpoint, PRs, independent review, merge gate, budget, permission log in `~/src/sweep-logs/`; worker and reviewer briefs in `references/` |
-| `/reviews` | `skills/reviews/SKILL.md` | Check open PRs you authored for review comments, approvals, and requested changes |
-| `/ui-copy` | `skills/ui-copy/SKILL.md` | Rules for UI text; topic files in `references/` (add new topics there and index them in SKILL.md) |
-| `/deck-copy` | `skills/deck-copy/SKILL.md` | Rules for slide text and speaker notes; AI tells and rewrites in `references/` |
-| `/apple-app` | `skills/apple-app/SKILL.md` | Adding a native iOS and Mac app to an Unstable Studios project: design, scaffold, Auth0, offline sync, account deletion, TestFlight; one topic per file in `references/` |
 
-### Custom Agents
-
-Defined in `dot_claude/agents/`. Use with `--agent <name>`:
-
-| Agent | Purpose |
-|-------|---------|
-| `architect` | System design, architecture analysis, and trade-off evaluation |
-| `debugger` | Investigate and fix bugs with root cause analysis |
-| `docs` | Technical writing (READMEs, API docs, code documentation) |
-| `refactorer` | Improve code structure without changing behavior |
-| `reviewer` | Code review focused on bugs, security, and breaking changes |
-| `security` | Security audit (secrets, injection, auth, deps, config) |
-| `tester` | Write and run tests, find coverage gaps |
-| `ux-reviewer` | Frontend/UI audit for accessibility, usability, and consistency |
+The studio skills are the `unst` plugin's: `/unst:pr`, `/unst:next`, `/unst:sweep`, `/unst:reviews`, `/unst:new-repo`, `/unst:apple-app`, and `unst:coding-rules`, `unst:ui-copy`, `unst:deck-copy`. Its agents are `unst:architect`, `unst:debugger`, `unst:docs`, `unst:refactorer`, `unst:reviewer`, `unst:security`, `unst:tester` and `unst:ux-reviewer`. The plugin's README lists what each does.
 
 ### Permissions
 
