@@ -1,0 +1,25 @@
+# Targets older versions deployed that moved to the unst plugin (unstable-studios/claude-plugins).
+# chezmoi apply removes them, so the plugin's skills and agents don't load twice. Exact paths,
+# relative to $HOME; tests/chezmoiremove.test.sh checks the list.
+.claude/skills/apple-app
+.claude/skills/coding-rules
+.claude/skills/deck-copy
+.claude/skills/new-repo
+.claude/skills/next
+.claude/skills/pr
+.claude/skills/reviews
+.claude/skills/sweep
+.claude/skills/ui-copy
+.claude/agents/architect.md
+.claude/agents/debugger.md
+.claude/agents/docs.md
+.claude/agents/refactorer.md
+.claude/agents/reviewer.md
+.claude/agents/security.md
+.claude/agents/tester.md
+.claude/agents/ux-reviewer.md
+.claude/scripts/guard-main-branch.sh
+.claude/scripts/nudge-speckit.sh
+.claude/scripts/nudge-echo-libs.sh
+.claude/scripts/post-edit-lint.sh
+.local/bin/cf-mcp-headers

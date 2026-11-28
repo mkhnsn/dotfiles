@@ -14,6 +14,7 @@ test:
 	@shellcheck -S warning -s bash tests/*.sh install.sh
 	@/bin/bash tests/mac-setup.test.sh
 	@/bin/bash tests/chezmoiignore.test.sh
+	@/bin/bash tests/chezmoiremove.test.sh
 	@/bin/bash tests/op-service-token.test.sh
 	@/bin/bash tests/claude-sync.test.sh
 	@/bin/bash tests/shell-path.test.sh
