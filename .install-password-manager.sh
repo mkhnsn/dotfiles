@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the 1Password CLI before chezmoi reads the source state.
 #
-# chezmoi renders every template (private_dot_ntfy.yml.tmpl calls onepasswordRead)
+# chezmoi renders every template (some call onepasswordRead)
 # before it runs any run_ script, so a run_ script can't install `op` in time.
 # .chezmoi.toml.tmpl wires this in as hooks.read-source-state.pre on full_setup
 # machines. It runs before every chezmoi command, so it exits at once when `op`

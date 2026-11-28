@@ -78,26 +78,37 @@ Library/Application Support/Claude/**
 .duti
 {{- end -}}
 
-{{- /* ntfy config needs a working 1Password backend. Skip it when secrets can't
-       be resolved: not a full setup, service mode with no token in the env yet,
-       or account mode over SSH (the desktop app isn't reachable from an SSH
-       session), so `chezmoi apply` degrades gracefully instead of hard-failing
-       on op read. Ignored files are left as they are on disk. */ -}}
+{{- /* Machine secrets from Doppler (project "dotfiles", config from .chezmoitemplates/doppler-config). A file is
+       skipped, not failed, where it can't be rendered: not a full setup, no Doppler CLI yet
+       (a new machine installs it in run_install-packages; the end-of-apply summary says so),
+       or a config that doesn't hold its keys. Which config holds which keys:
+         base  NTFY_USER_KEY NTFY_API_TOKEN CF_MCP_TOKEN HA_MCP_TOKEN HA_CLAUDE_WEBHOOK
+         wsl   NTFY_USER_KEY NTFY_API_TOKEN
+       Doppler installed but not signed in: the template fails and says what to run. Ignored
+       files are left as they are on disk. */ -}}
+{{- $dopplerConfigs := dict "base" (list "NTFY_USER_KEY" "NTFY_API_TOKEN" "CF_MCP_TOKEN" "HA_MCP_TOKEN" "HA_CLAUDE_WEBHOOK") "wsl" (list "NTFY_USER_KEY" "NTFY_API_TOKEN") -}}
+{{- $dopplerKeys := get $dopplerConfigs (includeTemplate "doppler-config" .) | default (list) -}}
+{{- $doppler := and .full_setup (lookPath "doppler") -}}
+{{- if not (and $doppler (has "NTFY_USER_KEY" $dopplerKeys) (has "NTFY_API_TOKEN" $dopplerKeys)) }}
+.ntfy.yml
+{{- end -}}
+
+{{- /* 1Password gating for the templates that still read it: not a full setup, service
+       mode with no token in the env yet, or account mode over SSH (the desktop app isn't
+       reachable from an SSH session), so `chezmoi apply` degrades gracefully instead of
+       hard-failing on op read. */ -}}
 {{- $svc := and (hasKey . "op_mode") (eq .op_mode "service") -}}
 {{- $svcNoToken := and $svc (not (env "OP_SERVICE_ACCOUNT_TOKEN")) -}}
 {{- $acctOverSSH := and (not $svc) (env "SSH_CONNECTION") -}}
 {{- $noOp := or $svcNoToken $acctOverSSH -}}
-{{- if or (not .full_setup) $noOp }}
-.ntfy.yml
-{{- end -}}
 
-{{- /* authorized_keys comes from 1Password too: same gating. A lite setup (servers, borrowed
+{{- /* authorized_keys comes from 1Password; a lite setup (servers, borrowed
        Macs) keeps whatever file is there instead of failing the apply on op read. */ -}}
 {{- if or (not .full_setup) $noOp }}
 .ssh/authorized_keys
 {{- end -}}
 
-{{- /* JFrog credentials: same 1Password gating as .ntfy.yml, and only on machines
+{{- /* JFrog credentials: the same 1Password gating, and only on machines
        with the OpenShift toolchain, since the PL2/PL3 bundle builds are the only
        thing that uses them. */ -}}
 {{- if or (not .full_setup) $noOp (not (dig "dev_openshift" false .)) }}

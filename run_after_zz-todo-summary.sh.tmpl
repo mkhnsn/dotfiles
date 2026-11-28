@@ -70,9 +70,18 @@ for f in .local/bin/__pycache__ .local/bin/mode .local/state/mode .local/state/m
   fi
 done
 
-{{- /* Mirrors .chezmoiignore.tmpl: account-mode secrets are skipped over SSH. */}}
-{{ if and .full_setup (ne (dig "op_mode" "account" .) "service") (env "SSH_CONNECTION") -}}
-items+=("1Password-backed files (.ntfy.yml{{ if dig "dev_openshift" false . }}, .config/jfrog-env{{ end }}{{ if eq .chezmoi.os "darwin" }}, .ssh/authorized_keys{{ end }}) were skipped over SSH; run 'chezmoi apply' at the desktop to refresh them")
+{{- /* Mirrors .chezmoiignore.tmpl: account-mode 1Password files are skipped over SSH. */}}
+{{- $opFiles := list }}
+{{- if dig "dev_openshift" false . }}{{ $opFiles = append $opFiles ".config/jfrog-env" }}{{ end }}
+{{- if eq .chezmoi.os "darwin" }}{{ $opFiles = append $opFiles ".ssh/authorized_keys" }}{{ end }}
+{{ if and .full_setup $opFiles (ne (dig "op_mode" "account" .) "service") (env "SSH_CONNECTION") -}}
+items+=("1Password-backed files ({{ join ", " $opFiles }}) were skipped over SSH; run 'chezmoi apply' at the desktop to refresh them")
+{{ end -}}
+
+{{- /* Mirrors .chezmoiignore.tmpl: Doppler-backed files are skipped until the CLI is there. */}}
+{{ if .full_setup -}}
+command -v doppler >/dev/null 2>&1 ||
+  items+=("Doppler CLI isn't installed, so ~/.ntfy.yml was skipped; install it (brew install doppler, or run chezmoi apply again on Linux), run doppler login, then chezmoi apply")
 {{ end -}}
 
 [[ ${#items[@]} -gt 0 ]] || exit 0
