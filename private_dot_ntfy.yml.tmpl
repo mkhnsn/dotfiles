@@ -12,7 +12,7 @@ hostname if missing so `chezmoi apply` still works before re-running `chezmoi in
        seconds instead of retrying five times. */ -}}
 {{- $me := printf "cd %s && doppler me --attempts 1 >/dev/null 2>&1 && echo ok || true" (.chezmoi.destDir | squote) -}}
 {{- if not (eq (output "sh" "-c" $me | trim) "ok") }}
-{{-   fail "Doppler isn't signed in or can't be reached (doppler me failed), so ~/.ntfy.yml can't be rendered. Run `doppler login`, or set this machine's read-only service token at its scope (`doppler configure set token=... --scope ~`), then chezmoi apply." }}
+{{-   fail "Doppler isn't signed in or can't be reached (doppler me failed), so ~/.ntfy.yml can't be rendered. Run `doppler login`, or pipe this machine's read-only service token to `doppler configure set token --scope <dir>`, with the scope that covers your home directory (~, or / on WSL), then chezmoi apply." }}
 {{- end }}
 {{- $cfg := includeTemplate "doppler-config" . -}}
 {{- $title := .chezmoi.hostname -}}

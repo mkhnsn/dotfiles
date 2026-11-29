@@ -76,7 +76,9 @@ CLI can't use desktop-app integration. Use a **1Password service-account token**
 
 The ntfy keys come from Doppler, not 1Password (see [Doppler](#doppler)). On WSL,
 `chezmoi init` picks the `wsl` config, which holds only those keys; give the machine a
-read-only service token for `dotfiles/wsl`, set at scope `/` (`doppler configure set token=… --scope /`).
+read-only service token for `dotfiles/wsl` at scope `/`, piped in so it stays out of argv and
+history ([Doppler's docs](https://docs.doppler.com/docs/service-tokens)):
+`export HISTIGNORE='doppler*'`, then `echo 'dp.st.wsl....' | doppler configure set token --scope /`.
 
 **Install:**
 
