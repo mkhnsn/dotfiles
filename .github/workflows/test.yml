@@ -42,6 +42,9 @@ jobs:
       - name: Doppler secrets tests (base and wsl configs, stub doppler, no 1Password)
         run: bash tests/doppler-secrets.test.sh
 
+      - name: authorized_keys tests (committed public keys, no 1Password)
+        run: bash tests/authorized-keys.test.sh
+
       - name: Claude Code settings merge tests
         run: bash tests/modify-settings.test.sh
 

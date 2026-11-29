@@ -1,10 +1,10 @@
 {{- /*
 ~/.ssh/authorized_keys: who can SSH into this Mac (Remote Login, the mac-setup ssh_server
-step). Read from 1Password at apply time: Unstable Studios > Automation > "Mac SSH
-authorized keys" (a Secure Note, one public key per line): the Echo-Net Admin key (1Password
-SSH agent) and Blink Shell's own keys on the iPad and iPhone (Blink can't use 1Password).
-Automation, so the service-account mode on servers can read it too; see private_dot_ntfy.yml.tmpl.
+step). Public keys only, so they're committed here, no secret manager (docs/keys.md); a
+template only so .gitignore's private_* rule lets it in. One key per line, with its comment:
+the Echo-Net Admin key (1Password SSH agent) and Blink Shell's own keys on the iPad and
+iPhone (Blink can't use 1Password). tests/authorized-keys.test.sh checks every line.
 */ -}}
-{{- $svc := and (hasKey . "op_mode") (eq .op_mode "service") -}}
-{{- $ref := "op://Automation/annlcxdqazigcohxta4mzp5jde/notesPlain" -}}
-{{ if $svc }}{{ onepasswordRead $ref | trim }}{{ else }}{{ onepasswordRead $ref "LKHBSHPTMJBQLJ36YPLOP6LVLI" | trim }}{{ end }}
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILKhHLhAhjKeQsrdWYskyFnAXLLA4BDA/nz3DzcfUOu/ Echo-Net Admin
+ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKR6nuYxx2BQZ3P6Cg8eF6v6wW05zEH64lE6mNBRlLRkB+o8udw/mib2o7kS/EKEVxACAmlMADvTodpsrMVY+No= Blink iPad (admin@ipad)
+ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKLquTpauMHKejCURDmWJ2IG+cIOL33aL2KHPgO6PT2QbeiDEh/xefRrWTd9vmlJXRsWWzwfQKSQEjUvvzOcB6A= Blink iPhone (user@iphone)

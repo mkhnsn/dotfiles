@@ -73,7 +73,6 @@ done
 {{- /* Mirrors .chezmoiignore.tmpl: account-mode 1Password files are skipped over SSH. */}}
 {{- $opFiles := list }}
 {{- if dig "dev_openshift" false . }}{{ $opFiles = append $opFiles ".config/jfrog-env" }}{{ end }}
-{{- if eq .chezmoi.os "darwin" }}{{ $opFiles = append $opFiles ".ssh/authorized_keys" }}{{ end }}
 {{ if and .full_setup $opFiles (ne (dig "op_mode" "account" .) "service") (env "SSH_CONNECTION") -}}
 items+=("1Password-backed files ({{ join ", " $opFiles }}) were skipped over SSH; run 'chezmoi apply' at the desktop to refresh them")
 {{ end -}}

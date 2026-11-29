@@ -16,6 +16,7 @@ test:
 	@/bin/bash tests/chezmoiignore.test.sh
 	@/bin/bash tests/chezmoiremove.test.sh
 	@/bin/bash tests/doppler-secrets.test.sh
+	@/bin/bash tests/authorized-keys.test.sh
 	@/bin/bash tests/modify-settings.test.sh
 	@/bin/bash tests/op-service-token.test.sh
 	@/bin/bash tests/claude-sync.test.sh

@@ -100,9 +100,9 @@ Library/Application Support/Claude/**
 {{- $acctOverSSH := and (not $svc) (env "SSH_CONNECTION") -}}
 {{- $noOp := or $svcNoToken $acctOverSSH -}}
 
-{{- /* authorized_keys comes from 1Password; a lite setup (servers, borrowed
-       Macs) keeps whatever file is there instead of failing the apply on op read. */ -}}
-{{- if or (not .full_setup) $noOp }}
+{{- /* authorized_keys is a committed list of public keys: deployed on full setups only, so
+       a lite setup (borrowed Macs) keeps whatever file is there. */ -}}
+{{- if not .full_setup }}
 .ssh/authorized_keys
 {{- end -}}
 

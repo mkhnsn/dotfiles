@@ -1,5 +1,6 @@
 #!/bin/bash
-# .chezmoiignore.tmpl: files read from 1Password are skipped when secrets can't be read.
+# .chezmoiignore.tmpl: files read from a secret manager are skipped when secrets can't be
+# read; authorized_keys, a committed list, isn't.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FAIL=0
@@ -13,9 +14,10 @@ expect() { # data, path, want (ignored|kept)
 expect '{"full_setup":false,"op_mode":"account"}' .ssh/authorized_keys ignored
 # Linux never deploys authorized_keys (Tailscale SSH there), so "kept" only holds on macOS.
 if [ "$(uname -s)" = Darwin ]; then expect '{"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys kept; fi
-expect '{"full_setup":true,"op_mode":"service"}'  .ssh/authorized_keys ignored   # no token in the env
+# A committed list, no secret manager: on a Mac it's kept with no 1Password token and over SSH.
+expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"service"}' .ssh/authorized_keys kept
+SSH=1 expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys kept
 expect '{"full_setup":false,"op_mode":"account"}' .ntfy.yml ignored
-SSH=1 expect '{"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys ignored   # desktop app unreachable
 expect '{"full_setup":true,"op_mode":"account","is_server":true}'  .duti ignored
 expect '{"full_setup":true,"op_mode":"account","is_server":false}' .duti kept
 exit "$FAIL"
