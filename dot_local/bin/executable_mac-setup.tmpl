@@ -213,7 +213,7 @@ check_onepassword(){ command -v op >/dev/null 2>&1 || return 1
                      if op_service; then op whoami >/dev/null 2>&1; else op account list 2>/dev/null | grep -q .; fi; }
 OP_AGENT="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 check_op_ssh()     { [ -e "$OP_AGENT" ]; }
-# Claude Code <-> Home Assistant: session hooks post to a webhook (URL from 1Password), and the
+# Claude Code <-> Home Assistant: session hooks post to a webhook (ID from Doppler), and the
 # homeassistant MCP server (~/.local/bin/ha-mcp, read-only) is registered for every project.
 CLAUDE_HA_URL_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/claude-ha/webhook-url"
 check_claude_ha()  { [ -s "$CLAUDE_HA_URL_FILE" ]; }
@@ -734,8 +734,6 @@ brew|Homebrew installed|Tools
 rosetta|Rosetta installed|Tools
 onepassword|1Password CLI connected|Tools
 op_ssh|1Password SSH agent on|Tools
-claude_ha|Claude Code reports sessions to Home Assistant|Tools
-ha_mcp|Home Assistant MCP server in Claude Code|Tools
 cf_mcp|Cloudflare read-only token in the Keychain|Tools
 op_browser:chrome|Chrome signed in to your Google profile|Tools
 op_browser:connect|1Password connected to the browser|Tools
@@ -746,6 +744,8 @@ brewfile|Brewfile packages installed|Dotfiles
 gh|$GH_TITLE|Accounts
 claude_memory|Claude Code memories synced (claude-memory)|Accounts
 doppler|$DOPPLER_TITLE|Accounts
+claude_ha|Claude Code reports sessions to Home Assistant|Accounts
+ha_mcp|Home Assistant MCP server in Claude Code|Accounts
 doppler_repos|Doppler set up in each repo with a doppler.yaml|Accounts
 icloud_docs|Desktop & Documents in iCloud|Accounts
 icloud_local|iCloud keeps files downloaded (Optimize Mac Storage off)|Accounts
