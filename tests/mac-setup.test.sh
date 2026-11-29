@@ -1222,22 +1222,23 @@ JSON
 }
 
 # The webhook ID comes from Doppler (dotfiles, this machine's config), read from the home
-# folder; signed out, the step says what to do and writes nothing.
+# folder; when Doppler refuses, the step says what to do and writes nothing. `doppler me`
+# succeeds throughout, so the Doppler sign-in step (before this one) is done.
 test_claude_ha_reads_doppler() {
   rm "$HOME/.config/claude-ha/webhook-url"
-  stub doppler "[ \"\$*\" = 'secrets get HA_CLAUDE_WEBHOOK --plain -p dotfiles -c base --attempts 1' ] && [ \"\$(pwd)\" = '$HOME' ] && echo hook_ID-1"
+  stub doppler "[ \"\$1\" = me ] && exit 0; [ \"\$*\" = 'secrets get HA_CLAUDE_WEBHOOK --plain -p dotfiles -c base --attempts 1' ] && [ \"\$(pwd)\" = '$HOME' ] && echo hook_ID-1"
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
   [ "$(cat "$HOME/.config/claude-ha/webhook-url" 2>/dev/null)" = "http://echo-homeassistant:8123/api/webhook/hook_ID-1" ] ||
     fail "webhook-url: $(cat "$HOME/.config/claude-ha/webhook-url" 2>/dev/null)"
   [ "$(stat -c %a "$HOME/.config/claude-ha/webhook-url" 2>/dev/null || stat -f %Lp "$HOME/.config/claude-ha/webhook-url")" = 600 ] || fail "webhook-url isn't 0600"
   rm "$HOME/.config/claude-ha/webhook-url"
-  stub doppler 'echo "Doppler Error: you must provide a token" >&2; exit 1'
+  stub doppler '[ "$1" = me ] && exit 0; echo "Doppler Error: could not find requested secret" >&2; exit 1'
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
   assert_has "Couldn't read HA_CLAUDE_WEBHOOK from Doppler (dotfiles/base); run doppler login, then try again."
   [ -e "$HOME/.config/claude-ha/webhook-url" ] && fail "wrote a webhook-url while signed out"
-  stub doppler 'echo "not a/webhook"'
+  stub doppler '[ "$1" = me ] && exit 0; echo "not a/webhook"'
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
   assert_has "HA_CLAUDE_WEBHOOK in Doppler isn't a webhook ID."
