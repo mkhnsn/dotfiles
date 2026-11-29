@@ -78,16 +78,14 @@ Library/Application Support/Claude/**
 .duti
 {{- end -}}
 
-{{- /* Machine secrets from Doppler (project "dotfiles", config from .chezmoitemplates/doppler-config). A file is
-       skipped, not failed, where it can't be rendered: not a full setup, no Doppler CLI yet
-       (a new machine installs it in run_install-packages; the end-of-apply summary says so),
-       or a config that doesn't hold its keys. Which config holds which keys:
-         base  NTFY_USER_KEY NTFY_API_TOKEN CF_MCP_TOKEN HA_MCP_TOKEN HA_CLAUDE_WEBHOOK
-         wsl   NTFY_USER_KEY NTFY_API_TOKEN
-       Doppler installed but not signed in: the template fails and says what to run. Ignored
-       files are left as they are on disk. */ -}}
-{{- $dopplerConfigs := dict "base" (list "NTFY_USER_KEY" "NTFY_API_TOKEN" "CF_MCP_TOKEN" "HA_MCP_TOKEN" "HA_CLAUDE_WEBHOOK") "wsl" (list "NTFY_USER_KEY" "NTFY_API_TOKEN") -}}
-{{- $dopplerKeys := get $dopplerConfigs (includeTemplate "doppler-config" .) | default (list) -}}
+{{- /* Machine secrets from Doppler (project "dotfiles"; the config and the keys it holds
+       come from .chezmoitemplates/doppler-config and doppler-keys). A file is skipped, not
+       failed, where it can't be rendered: not a full setup, no Doppler CLI when the apply
+       starts (a new machine installs it in run_install-packages, after this file is read;
+       the end-of-apply summary then says to apply again), or a config that doesn't hold its
+       keys. Doppler installed but not signed in: the template fails and says what to run.
+       Ignored files are left as they are on disk. */ -}}
+{{- $dopplerKeys := splitList " " (includeTemplate "doppler-keys" .) -}}
 {{- $doppler := and .full_setup (lookPath "doppler") -}}
 {{- if not (and $doppler (has "NTFY_USER_KEY" $dopplerKeys) (has "NTFY_API_TOKEN" $dopplerKeys)) }}
 .ntfy.yml

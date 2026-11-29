@@ -92,5 +92,25 @@ want_config "other Linux" "$(initdata ',"chezmoi":{"kernel":{"osrelease":"6.17.1
 want_config "persisted value" "$(initdata ',"doppler_config":"wsl"')" wsl
 init "$(initdata '')" | grep -qx '  doppler_config = "base"' && ok "init: doppler_config in [data]" || bad "init: doppler_config missing from [data]"
 
+# End-of-apply summary: no CLI, or the CLI arrived during the apply (a new Linux machine) and
+# ~/.ntfy.yml wasn't written; nothing once the file is there, or for a config without the keys.
+summary() { # path-dir; prints the "Needs your attention" block
+  local path="$1:/usr/bin:/bin"; [ "$1" = "$T/nodoppler" ] && path="$1"
+  render "$T/bin" run_after_zz-todo-summary.sh.tmpl > "$T/summary.sh"
+  ( cd / && env -u SSH_CONNECTION CODESPACES=1 HOME="$T/home" XDG_STATE_HOME="$T/state" PATH="$path" \
+      "$BASH" "$T/summary.sh" 2>&1 )
+}
+for t in awk mkdir rm cat; do ln -sf "$(command -v "$t")" "$T/nodoppler/$t"; done
+config base
+rm -f "$T/home/.ntfy.yml"
+# Captured first: grep -q on a pipe would cut it short, and pipefail would count that.
+nocli="Doppler CLI isn't installed, so ~/.ntfy.yml was skipped"
+late="ntfy: ~/.ntfy.yml wasn't written, since the Doppler CLI was installed during this apply"
+out="$(summary "$T/nodoppler")"; grep -qF "$nocli" <<< "$out" && ok "summary: no CLI" || bad "summary: no CLI not flagged: $out"
+out="$(summary "$T/bin")"; grep -qF "$late" <<< "$out" && ok "summary: CLI arrived during the apply" || bad "summary: missing ntfy not flagged: $out"
+touch "$T/home/.ntfy.yml"
+out="$(summary "$T/bin")"; grep -qF "ntfy" <<< "$out" && bad "summary: flags a written ntfy.yml: $out" || ok "summary: quiet once written"
+rm -f "$T/home/.ntfy.yml"; config other
+out="$(summary "$T/bin")"; grep -qF "ntfy" <<< "$out" && bad "summary: flags a config without the keys: $out" || ok "summary: quiet for a config without the keys"
 [ -e "$T/op.log" ] && bad "1Password was called: $(cat "$T/op.log")" || ok "no 1Password calls"
 exit "$FAIL"

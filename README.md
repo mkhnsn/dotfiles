@@ -705,8 +705,8 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
 - The Macs and echo-turbine use Mike's `doppler login`; echo-macaroni a read-only service
   token for `dotfiles/base` at scope `~`; the WSL laptop one for `dotfiles/wsl` at scope `/`.
 - A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
-  end-of-apply summary says so), or where the machine's config doesn't hold its keys
-  (`.chezmoiignore.tmpl` lists which config holds which).
+  end-of-apply summary then says to apply again), or where the machine's config doesn't hold
+  its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).
 - With the CLI there but not signed in or offline, the apply stops within seconds with what to run.
 
 ## 1Password Integration
