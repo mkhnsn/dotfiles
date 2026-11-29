@@ -11,9 +11,10 @@ expect() { # data, path, want (ignored|kept)
   render "$1" | grep -qxF "$2" && got=ignored
   if [ "$got" = "$3" ]; then echo "ok   $2 $3 with $1"; else echo "FAIL $2: $got, want $3, with $1"; FAIL=1; fi
 }
+# authorized_keys is a Mac file (Linux hosts get theirs from Ansible), so these pin os=darwin:
+# then only the full_setup rule decides, on Linux CI too.
 expect '{"chezmoi":{"os":"darwin"},"full_setup":false,"op_mode":"account"}' .ssh/authorized_keys ignored
-# Linux never deploys authorized_keys (Tailscale SSH there), so "kept" only holds on macOS.
-if [ "$(uname -s)" = Darwin ]; then expect '{"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys kept; fi
+expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys kept
 # A committed list, no secret manager: on a Mac it's kept with no 1Password token and over SSH.
 expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"service"}' .ssh/authorized_keys kept
 SSH=1 expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account"}' .ssh/authorized_keys kept
