@@ -1,0 +1,10 @@
+{{- /* The Doppler config for this machine's secrets (project "dotfiles"): the doppler_config
+       data .chezmoi.toml.tmpl records, or, before `chezmoi init` has recorded it, the same
+       default it picks: wsl on WSL, base elsewhere. Use: includeTemplate "doppler-config" . */ -}}
+{{- if hasKey . "doppler_config" -}}
+{{-   .doppler_config -}}
+{{- else if contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) -}}
+wsl
+{{- else -}}
+base
+{{- end -}}

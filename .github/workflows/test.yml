@@ -39,6 +39,9 @@ jobs:
       - name: chezmoiremove tests (removes only what moved to the unst plugin)
         run: bash tests/chezmoiremove.test.sh
 
+      - name: Doppler secrets tests (base and wsl configs, stub doppler, no 1Password)
+        run: bash tests/doppler-secrets.test.sh
+
       - name: Claude Code settings merge tests
         run: bash tests/modify-settings.test.sh
 
