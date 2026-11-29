@@ -1246,6 +1246,17 @@ test_claude_ha_reads_doppler() {
   return 0
 }
 
+# The Home Assistant steps read Doppler, so they come after its sign-in step.
+test_claude_ha_steps_follow_doppler_sign_in() {
+  run "$SCRIPT" --status
+  local d h m
+  d="$(printf '%s\n' "$OUT" | grep -n "Doppler signed in" | head -1 | cut -d: -f1)"
+  h="$(printf '%s\n' "$OUT" | grep -n "Claude Code reports sessions to Home Assistant" | head -1 | cut -d: -f1)"
+  m="$(printf '%s\n' "$OUT" | grep -n "Home Assistant MCP server in Claude Code" | head -1 | cut -d: -f1)"
+  [ -n "$d" ] && [ -n "$h" ] && [ -n "$m" ] || { fail "steps missing: doppler=$d claude_ha=$h ha_mcp=$m"; return 0; }
+  [ "$d" -lt "$h" ] && [ "$d" -lt "$m" ] || fail "Home Assistant steps before Doppler sign-in (lines $d, $h, $m)"
+}
+
 test_claude_memory_step() {
   run "$SCRIPT" --status
   assert_done "Claude Code memories synced (claude-memory)"
