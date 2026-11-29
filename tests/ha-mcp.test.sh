@@ -44,7 +44,7 @@ grep -q -- "-c wsl " "$T/doppler.log" && ok "the wsl config reads dotfiles/wsl" 
 
 rm -f "$T/keychain"
 out="$(DOPPLER_STUB_SIGNED_OUT=1 run)"; rc=$?
-[ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "couldn't read HA_MCP_TOKEN from Doppler (dotfiles/base); run doppler login" &&
+[ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "couldn't read HA_MCP_TOKEN from Doppler (dotfiles/base); check \`doppler me\`, then run ha-mcp --store-token again" &&
   ok "signed out: fails with what to run" || bad "signed out: rc=$rc $out"
 [ -e "$T/keychain" ] && bad "signed out: wrote the Keychain" || ok "signed out: Keychain untouched"
 out="$(DOPPLER_STUB_TOKEN='bad token' run)"; rc=$?

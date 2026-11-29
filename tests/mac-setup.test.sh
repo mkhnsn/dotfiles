@@ -1236,7 +1236,7 @@ test_claude_ha_reads_doppler() {
   stub doppler '[ "$1" = me ] && exit 0; echo "Doppler Error: could not find requested secret" >&2; exit 1'
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
-  assert_has "Couldn't read HA_CLAUDE_WEBHOOK from Doppler (dotfiles/base); run doppler login, then try again."
+  assert_has "Couldn't read HA_CLAUDE_WEBHOOK from Doppler (dotfiles/base); check \`doppler me\`, then try again."
   [ -e "$HOME/.config/claude-ha/webhook-url" ] && fail "wrote a webhook-url while signed out"
   stub doppler '[ "$1" = me ] && exit 0; echo "not a/webhook"'
   printf 'y\nq\n' > "$T/answers"
@@ -1309,6 +1309,21 @@ test_doppler_repos_set_up_from_their_doppler_yaml() {
   grep -qx "$org/todo|todo|base" "$T/doppler-set" || fail "doppler setup didn't run in $org/todo"
   run "$SCRIPT" --status
   assert_done "Doppler set up in each repo with a doppler.yaml"
+}
+
+# mac-setup's own Doppler config name mustn't reach doppler children: the CLI reads
+# DOPPLER_CONFIG from the environment, as under `doppler run`.
+test_doppler_repos_keeps_an_exported_doppler_config() {
+  local org="$GHQ_ROOT/github.com/unstable-studios"
+  mkdir -p "$org/todo"; printf 'setup:\n  project: todo\n  config: base\n' > "$org/todo/doppler.yaml"
+  doppler_table_stub
+  mv "$STUBS/doppler" "$STUBS/doppler.table"
+  stub doppler "echo \"\$1 \${DOPPLER_CONFIG-unset}\" >> '$T/doppler-env'; exec '$STUBS/doppler.table' \"\$@\""
+  printf 'y\nq\n' > "$T/answers"
+  DOPPLER_CONFIG=other MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qx "setup other" "$T/doppler-env" || fail "doppler setup saw: $(cat "$T/doppler-env")"
+  grep -q " base\$" "$T/doppler-env" && fail "mac-setup's config leaked into doppler: $(cat "$T/doppler-env")"
+  return 0
 }
 
 test_doppler_repos_reads_list_form_and_wants_its_projects() {

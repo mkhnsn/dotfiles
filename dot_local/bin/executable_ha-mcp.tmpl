@@ -9,13 +9,14 @@
 # (.chezmoitemplates/doppler-config), read from the home folder so a token scoped to ~ applies.
 SERVICE=ha-mcp
 ACCOUNT=echo-homeassistant
-DOPPLER_CONFIG={{ includeTemplate "doppler-config" . | quote }}
+# Not DOPPLER_CONFIG: the Doppler CLI reads that from the environment.
+MACHINE_DOPPLER_CONFIG={{ includeTemplate "doppler-config" . | quote }}
 
 if [ "${1:-}" = --store-token ]; then
   command -v doppler >/dev/null 2>&1 || { echo "ha-mcp: the Doppler CLI isn't installed (brew install doppler)" >&2; exit 1; }
   # One attempt: signed out, offline or missing, it fails in seconds with Doppler's reason.
-  token="$(cd "$HOME" && doppler secrets get HA_MCP_TOKEN --plain -p dotfiles -c "$DOPPLER_CONFIG" --attempts 1)" || {
-    echo "ha-mcp: couldn't read HA_MCP_TOKEN from Doppler (dotfiles/$DOPPLER_CONFIG); run doppler login, then ha-mcp --store-token" >&2
+  token="$(cd "$HOME" && doppler secrets get HA_MCP_TOKEN --plain -p dotfiles -c "$MACHINE_DOPPLER_CONFIG" --attempts 1)" || {
+    echo "ha-mcp: couldn't read HA_MCP_TOKEN from Doppler (dotfiles/$MACHINE_DOPPLER_CONFIG); check \`doppler me\`, then run ha-mcp --store-token again" >&2
     exit 1; }
   # The token reaches security on stdin, never in argv where other processes could see it:
   # `security -i` reads the whole command from stdin (printf is a shell builtin). Not
