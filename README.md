@@ -700,6 +700,18 @@ The machine secrets templates read come from Doppler, project `dotfiles`, throug
 one `doppler secrets download` per apply, run from the home folder. Today that's `~/.ntfy.yml`
 (`NTFY_USER_KEY`, `NTFY_API_TOKEN`).
 
+The Home Assistant secrets for Claude Code come from the same project, read with
+`doppler secrets get --plain -p dotfiles -c <config>` from the home folder:
+
+- `ha-mcp --store-token` (mac-setup's `ha_mcp` step) copies `HA_MCP_TOKEN` to the Keychain,
+  where `ha-mcp` reads it when the MCP server starts, so starting it needs neither Doppler
+  nor the network.
+- mac-setup's `claude_ha` step writes the session hooks' webhook URL from `HA_CLAUDE_WEBHOOK`
+  to `~/.config/claude-ha/webhook-url` (0600).
+
+Both fail at once with what to run when Doppler isn't signed in. The Cloudflare token's
+`cf-mcp-headers --store-token` is in the `unst` plugin (unstable-studios/claude-plugins).
+
 - The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
   and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
   `wsl`, for the Enfuse laptop, only the ntfy keys.
