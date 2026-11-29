@@ -700,6 +700,16 @@ The machine secrets templates read come from Doppler, project `dotfiles`, throug
 one `doppler secrets download` per apply, run from the home folder. Today that's `~/.ntfy.yml`
 (`NTFY_USER_KEY`, `NTFY_API_TOKEN`).
 
+- The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
+  and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
+  `wsl`, for the Enfuse laptop, only the ntfy keys.
+- The Macs and echo-turbine use Mike's `doppler login`; echo-macaroni a read-only service
+  token for `dotfiles/base` at scope `~`; the WSL laptop one for `dotfiles/wsl` at scope `/`.
+- A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
+  end-of-apply summary then says to apply again), or where the machine's config doesn't hold
+  its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).
+- With the CLI there but not signed in or offline, the apply stops within seconds with what to run.
+
 The Home Assistant secrets for Claude Code come from the same project, read with
 `doppler secrets get --plain -p dotfiles -c <config>` from the home folder:
 
@@ -711,16 +721,6 @@ The Home Assistant secrets for Claude Code come from the same project, read with
 
 Both fail at once with what to run when Doppler isn't signed in. The Cloudflare token's
 `cf-mcp-headers --store-token` is in the `unst` plugin (unstable-studios/claude-plugins).
-
-- The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
-  and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
-  `wsl`, for the Enfuse laptop, only the ntfy keys.
-- The Macs and echo-turbine use Mike's `doppler login`; echo-macaroni a read-only service
-  token for `dotfiles/base` at scope `~`; the WSL laptop one for `dotfiles/wsl` at scope `/`.
-- A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
-  end-of-apply summary then says to apply again), or where the machine's config doesn't hold
-  its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).
-- With the CLI there but not signed in or offline, the apply stops within seconds with what to run.
 
 ## 1Password Integration
 
