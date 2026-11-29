@@ -12,6 +12,7 @@ test:
 	@tests/render.sh
 	@shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake
 	@shellcheck -S warning -s bash tests/*.sh install.sh
+	@shellcheck -s sh tests/.build/ha-mcp
 	@/bin/bash tests/mac-setup.test.sh
 	@/bin/bash tests/chezmoiignore.test.sh
 	@/bin/bash tests/chezmoiremove.test.sh

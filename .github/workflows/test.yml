@@ -26,6 +26,7 @@ jobs:
         run: |
           shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake
           shellcheck -S warning -s bash tests/*.sh install.sh
+          shellcheck -s sh tests/.build/ha-mcp
 
       - name: mac-setup tests (bash 3.2, as on macOS)
         run: docker run --rm -v "$PWD:/w" -w /w bash:3.2 bash tests/mac-setup.test.sh
