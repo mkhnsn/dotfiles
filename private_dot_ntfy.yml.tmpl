@@ -7,9 +7,12 @@ where the Doppler CLI isn't installed or the config doesn't hold these keys.
 `ntfy_title` comes from chezmoi data (set by .chezmoi.toml.tmpl on init); falls back to
 hostname if missing so `chezmoi apply` still works before re-running `chezmoi init`.
 */ -}}
-{{- /* One attempt, so an offline machine fails in seconds instead of retrying five times. */ -}}
-{{- if not (eq (output "sh" "-c" "doppler me --attempts 1 >/dev/null 2>&1 && echo ok || true" | trim) "ok") }}
-{{-   fail "Doppler isn't signed in or can't be reached (doppler me failed), so ~/.ntfy.yml can't be rendered. Run `doppler login` (or set a read-only service token for dotfiles with `doppler configure set token=… --scope ~`), then chezmoi apply." }}
+{{- /* Checked from the destination dir, where the doppler function runs too, so a token
+       scoped to ~ or / is the one checked. One attempt, so an offline machine fails in
+       seconds instead of retrying five times. */ -}}
+{{- $me := printf "cd %s && doppler me --attempts 1 >/dev/null 2>&1 && echo ok || true" (.chezmoi.destDir | squote) -}}
+{{- if not (eq (output "sh" "-c" $me | trim) "ok") }}
+{{-   fail "Doppler isn't signed in or can't be reached (doppler me failed), so ~/.ntfy.yml can't be rendered. Run `doppler login`, or set this machine's read-only service token at its scope (`doppler configure set token=... --scope ~`), then chezmoi apply." }}
 {{- end }}
 {{- $cfg := includeTemplate "doppler-config" . -}}
 {{- $title := .chezmoi.hostname -}}
