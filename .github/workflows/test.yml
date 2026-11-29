@@ -44,6 +44,8 @@ jobs:
 
       - name: authorized_keys tests (committed public keys, no 1Password)
         run: bash tests/authorized-keys.test.sh
+      - name: ha-mcp tests (token from Doppler to the Keychain, stub doppler and security)
+        run: bash tests/ha-mcp.test.sh
 
       - name: Claude Code settings merge tests
         run: bash tests/modify-settings.test.sh
