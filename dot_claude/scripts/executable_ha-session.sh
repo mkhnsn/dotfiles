@@ -3,7 +3,7 @@
 # notifications (echo-core: homeassistant/config/packages/claude_sessions.yaml).
 # Runs as an async hook on SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd,
 # with the hook's JSON on stdin. Never blocks or fails Claude: no webhook URL file (mac-setup
-# writes it from 1Password) means nothing is sent, and errors are ignored.
+# writes it from Doppler) means nothing is sent, and errors are ignored.
 
 url_file="${XDG_CONFIG_HOME:-$HOME/.config}/claude-ha/webhook-url"
 [ -r "$url_file" ] || exit 0

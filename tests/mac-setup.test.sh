@@ -1221,6 +1221,42 @@ JSON
   assert_has "The unst plugin isn't installed; run chezmoi apply, then try again."
 }
 
+# The webhook ID comes from Doppler (dotfiles, this machine's config), read from the home
+# folder; when Doppler refuses, the step says what to do and writes nothing. `doppler me`
+# succeeds throughout, so the Doppler sign-in step (before this one) is done.
+test_claude_ha_reads_doppler() {
+  rm "$HOME/.config/claude-ha/webhook-url"
+  stub doppler "[ \"\$1\" = me ] && exit 0; [ \"\$*\" = 'secrets get HA_CLAUDE_WEBHOOK --plain -p dotfiles -c base --attempts 1' ] && [ \"\$(pwd)\" = '$HOME' ] && echo hook_ID-1"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  [ "$(cat "$HOME/.config/claude-ha/webhook-url" 2>/dev/null)" = "http://echo-homeassistant:8123/api/webhook/hook_ID-1" ] ||
+    fail "webhook-url: $(cat "$HOME/.config/claude-ha/webhook-url" 2>/dev/null)"
+  [ "$(stat -c %a "$HOME/.config/claude-ha/webhook-url" 2>/dev/null || stat -f %Lp "$HOME/.config/claude-ha/webhook-url")" = 600 ] || fail "webhook-url isn't 0600"
+  rm "$HOME/.config/claude-ha/webhook-url"
+  stub doppler '[ "$1" = me ] && exit 0; echo "Doppler Error: could not find requested secret" >&2; exit 1'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Couldn't read HA_CLAUDE_WEBHOOK from Doppler (dotfiles/base); check \`doppler me\`, then try again."
+  [ -e "$HOME/.config/claude-ha/webhook-url" ] && fail "wrote a webhook-url while signed out"
+  stub doppler '[ "$1" = me ] && exit 0; echo "not a/webhook"'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "HA_CLAUDE_WEBHOOK in Doppler isn't a webhook ID."
+  [ -e "$HOME/.config/claude-ha/webhook-url" ] && fail "wrote a bad webhook-url"
+  return 0
+}
+
+# The Home Assistant steps read Doppler, so they come after its sign-in step.
+test_claude_ha_steps_follow_doppler_sign_in() {
+  run "$SCRIPT" --status
+  local d h m
+  d="$(printf '%s\n' "$OUT" | grep -n "Doppler signed in" | head -1 | cut -d: -f1)"
+  h="$(printf '%s\n' "$OUT" | grep -n "Claude Code reports sessions to Home Assistant" | head -1 | cut -d: -f1)"
+  m="$(printf '%s\n' "$OUT" | grep -n "Home Assistant MCP server in Claude Code" | head -1 | cut -d: -f1)"
+  [ -n "$d" ] && [ -n "$h" ] && [ -n "$m" ] || { fail "steps missing: doppler=$d claude_ha=$h ha_mcp=$m"; return 0; }
+  [ "$d" -lt "$h" ] && [ "$d" -lt "$m" ] || fail "Home Assistant steps before Doppler sign-in (lines $d, $h, $m)"
+}
+
 test_claude_memory_step() {
   run "$SCRIPT" --status
   assert_done "Claude Code memories synced (claude-memory)"
@@ -1284,6 +1320,21 @@ test_doppler_repos_set_up_from_their_doppler_yaml() {
   grep -qx "$org/todo|todo|base" "$T/doppler-set" || fail "doppler setup didn't run in $org/todo"
   run "$SCRIPT" --status
   assert_done "Doppler set up in each repo with a doppler.yaml"
+}
+
+# mac-setup's own Doppler config name mustn't reach doppler children: the CLI reads
+# DOPPLER_CONFIG from the environment, as under `doppler run`.
+test_doppler_repos_keeps_an_exported_doppler_config() {
+  local org="$GHQ_ROOT/github.com/unstable-studios"
+  mkdir -p "$org/todo"; printf 'setup:\n  project: todo\n  config: base\n' > "$org/todo/doppler.yaml"
+  doppler_table_stub
+  mv "$STUBS/doppler" "$STUBS/doppler.table"
+  stub doppler "echo \"\$1 \${DOPPLER_CONFIG-unset}\" >> '$T/doppler-env'; exec '$STUBS/doppler.table' \"\$@\""
+  printf 'y\nq\n' > "$T/answers"
+  DOPPLER_CONFIG=other MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qx "setup other" "$T/doppler-env" || fail "doppler setup saw: $(cat "$T/doppler-env")"
+  grep -q " base\$" "$T/doppler-env" && fail "mac-setup's config leaked into doppler: $(cat "$T/doppler-env")"
+  return 0
 }
 
 test_doppler_repos_reads_list_form_and_wants_its_projects() {

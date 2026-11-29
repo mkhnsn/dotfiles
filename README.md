@@ -76,9 +76,11 @@ CLI can't use desktop-app integration. Use a **1Password service-account token**
 The ntfy keys come from Doppler, not 1Password (see [Doppler](#doppler)). On WSL,
 `chezmoi init` picks the `wsl` config, which holds only those keys; give the machine a
 read-only service token for `dotfiles/wsl` at scope `/`, piped in so it stays out of argv
-([Doppler's docs](https://docs.doppler.com/docs/service-tokens)). Start the line with a space:
-zsh, the login shell here, leaves such lines out of history (`HIST_IGNORE_SPACE`, set in
-`dot_config/shell/env.zsh`) and ignores bash's `HISTIGNORE`:
+([Doppler's docs](https://docs.doppler.com/docs/service-tokens)). Start the line with a space,
+so it stays out of shell history: zsh leaves such lines out (`HIST_IGNORE_SPACE`, set in
+`dot_config/shell/env.zsh`), and so does Ubuntu's default bash (`HISTCONTROL=ignoreboth`), which
+a fresh WSL box may still be running before its login shell becomes zsh. A mouse copy of the
+line can drop the leading space, so check it's there:
 ` echo 'dp.st.wsl....' | doppler configure set token --scope /`.
 
 **Install:**
@@ -388,7 +390,7 @@ signed in with access to that repo, and skips quietly otherwise.
 
 `mac-setup` walks a Mac through the whole setup and checks each step: MDM enrollment,
 FileVault, profiles and the Ninja agent, the escrowed secrets in 1Password, Command Line
-Tools, Homebrew, the 1Password CLI, SSH agent and browser integration, the Claude Code MCP tokens (Home Assistant, Cloudflare read-only), dotfiles and Brewfile, `gh` and Doppler sign-in, Doppler set up in every repo with a `doppler.yaml`,
+Tools, Homebrew, the 1Password CLI, SSH agent and browser integration, the Cloudflare read-only MCP token, dotfiles and Brewfile, `gh` and Doppler sign-in, the Home Assistant session webhook and MCP token (from Doppler), Doppler set up in every repo with a `doppler.yaml`,
 the computer name (renamed in SimpleMDM), Desktop & Documents in iCloud,
 Tailscale (name and tag), Remote Login, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
@@ -709,6 +711,18 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
   end-of-apply summary then says to apply again), or where the machine's config doesn't hold
   its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).
 - With the CLI there but not signed in or offline, the apply stops within seconds with what to run.
+
+The Home Assistant secrets for Claude Code come from the same project, read with
+`doppler secrets get --plain -p dotfiles -c <config>` from the home folder:
+
+- `ha-mcp --store-token` (mac-setup's `ha_mcp` step) copies `HA_MCP_TOKEN` to the Keychain,
+  where `ha-mcp` reads it when the MCP server starts, so starting it needs neither Doppler
+  nor the network.
+- mac-setup's `claude_ha` step writes the session hooks' webhook URL from `HA_CLAUDE_WEBHOOK`
+  to `~/.config/claude-ha/webhook-url` (0600).
+
+Both fail at once with what to run when Doppler isn't signed in. The Cloudflare token's
+`cf-mcp-headers --store-token` is in the `unst` plugin (unstable-studios/claude-plugins).
 
 ## 1Password Integration
 
