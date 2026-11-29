@@ -14,7 +14,8 @@ which is what this provides. Nothing in the iac repo needs to change.
 
 In 1Password: `username` holds the Artifactory user, `credential` holds the identity token.
 The item title contains a "/", which breaks op:// by-name references, so it is addressed
-by item ID. Same Automation vault and service/account mode handling as private_dot_ntfy.yml.tmpl.
+by item ID. In service mode the account-hint arg is left off (chezmoi forbids it with a
+service token); in account mode it pins the unstablestudios desktop-app account.
 */ -}}
 {{- $svc := and (hasKey . "op_mode") (eq .op_mode "service") -}}
 {{- $item := "op://Automation/k5qjpc4eycg3jjnupi6w66okii" -}}
