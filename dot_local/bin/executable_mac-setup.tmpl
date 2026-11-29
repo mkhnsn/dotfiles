@@ -34,6 +34,8 @@ HOSTNAME_WANT="{{ .hostname }}"
 # "service": 1Password through a service-account token, with no desktop app to sign in to.
 # MAC_SETUP_OP_MODE overrides it (tests).
 OP_MODE="${MAC_SETUP_OP_MODE:-{{ dig "op_mode" "account" . }}}"
+# Doppler config for the machine secrets in project dotfiles (.chezmoitemplates/doppler-config).
+DOPPLER_CONFIG={{ includeTemplate "doppler-config" . | quote }}
 {{- if dig "is_server" false . }}
 TAG_WANT="tag:echo-core"
 ROLE="server"
@@ -214,7 +216,6 @@ check_op_ssh()     { [ -e "$OP_AGENT" ]; }
 # Claude Code <-> Home Assistant: session hooks post to a webhook (URL from 1Password), and the
 # homeassistant MCP server (~/.local/bin/ha-mcp, read-only) is registered for every project.
 CLAUDE_HA_URL_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/claude-ha/webhook-url"
-CLAUDE_HA_REF="op://Infrastructure/HA webhook - Claude sessions/credential"
 check_claude_ha()  { [ -s "$CLAUDE_HA_URL_FILE" ]; }
 # Claude Code memories sync through a private repo (claude-memory, docs/claude-memory-sync.md).
 check_claude_memory() { [ -d "${CLAUDE_MEMORY_DIR:-$HOME/.local/share/claude-memory}/.git" ]; }
@@ -465,10 +466,10 @@ help_onepassword(){ op_service && { echo "1Password CLI can't sign in with the s
                     echo "1Password app and CLI integration: sign in to 1Password, then Settings > Developer > Integrate with 1Password CLI. The first time op runs, macOS asks to let your terminal access data from other apps: allow it (MDM can't pre-approve this one)."; }
 help_op_ssh()      { echo "Turn on the 1Password SSH agent (git signs commits through it): 1Password > Settings > Developer > Use the SSH agent."; }
 help_claude_memory() { echo "Clone the private claude-memory repo (over HTTPS with your gh login), move this Mac's Claude Code memories into it and point each checkout under ~/src at it, so memories stay in sync with echo-turbine."; }
-help_claude_ha()   { echo "Write the Home Assistant webhook URL that Claude Code's session hooks post to (desk panel, phone alerts), from 1Password: Infrastructure > HA webhook - Claude sessions."; }
+help_claude_ha()   { echo "Write the Home Assistant webhook URL that Claude Code's session hooks post to (desk panel, phone alerts), from Doppler: HA_CLAUDE_WEBHOOK in dotfiles/$DOPPLER_CONFIG."; }
 help_cf_mcp()      { echo "Copy the read-only Cloudflare API token from 1Password (Automation › Cloudflare MCP read-only Token) to the Keychain for the unst plugin's Cloudflare MCP server."; }
 help_ha_mcp()      { command -v claude >/dev/null 2>&1 || { echo "The Claude Code CLI isn't installed (cask claude-code in the Brewfile). Run the Brewfile step first, or: brew install --cask claude-code"; return; }
-                     echo "Register the homeassistant MCP server in Claude Code (user scope) and copy its Home Assistant token from 1Password to the Keychain. The server (~/.local/bin/ha-mcp) is read-only."; }
+                     echo "Register the homeassistant MCP server in Claude Code (user scope) and copy its Home Assistant token from Doppler (HA_MCP_TOKEN in dotfiles/$DOPPLER_CONFIG) to the Keychain. The server (~/.local/bin/ha-mcp) is read-only."; }
 help_op_browser()  { case "$1" in
                        chrome) echo "Sign in to your Google profile in Chrome. Chrome Sync installs the 1Password extension." ;;
                        connect) echo "In 1Password: Settings > Browser > Connect with 1Password in the browser." ;;
@@ -564,8 +565,13 @@ act_onepassword() { if op_service; then command -v op >/dev/null 2>&1 || brew in
                     else command -v op >/dev/null 2>&1 || brew install --cask 1password 1password-cli; open -a 1Password; fi; }
 act_op_ssh()       { open -a 1Password; }
 act_claude_memory() { "$HOME/.local/bin/claude-memory" init; }
+# The webhook ID comes from Doppler (HA_CLAUDE_WEBHOOK), read from the home folder so a token
+# scoped to ~ applies; one attempt, so signed out or offline fails in seconds.
 act_claude_ha()    {
-  local id; id="$(op read "$CLAUDE_HA_REF")" || return 1
+  command -v doppler >/dev/null 2>&1 || { echo "    The Doppler CLI isn't installed: brew install doppler, then doppler login."; return 1; }
+  local id; id="$(cd "$HOME" && doppler secrets get HA_CLAUDE_WEBHOOK --plain -p dotfiles -c "$DOPPLER_CONFIG" --attempts 1)" || {
+    echo "    Couldn't read HA_CLAUDE_WEBHOOK from Doppler (dotfiles/$DOPPLER_CONFIG); run doppler login, then try again."; return 1; }
+  case "$id" in ""|*[!A-Za-z0-9_-]*) echo "    HA_CLAUDE_WEBHOOK in Doppler isn't a webhook ID."; return 1 ;; esac
   mkdir -p "$(dirname "$CLAUDE_HA_URL_FILE")"
   (umask 077; printf 'http://echo-homeassistant:8123/api/webhook/%s\n' "$id" > "$CLAUDE_HA_URL_FILE")
 }
