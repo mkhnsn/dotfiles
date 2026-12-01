@@ -49,6 +49,9 @@ jobs:
       - name: ssh config tests (ControlMaster per host, none for github.com, Colima untouched)
         run: bash tests/ssh-config.test.sh
 
+      - name: Away-from-desk tests (git-ssh and ssh-sign pick the fallback key without 1Password)
+        run: bash tests/away-from-desk.test.sh
+
       - name: ha-mcp tests (token from Doppler to the Keychain, stub doppler and security)
         run: bash tests/ha-mcp.test.sh
 

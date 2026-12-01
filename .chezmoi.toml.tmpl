@@ -122,10 +122,14 @@ pager = "delta"
 
 {{- if $fullSetup }}
 
-# Install the 1Password CLI before templates are rendered, for those that still call
-# onepasswordRead (such as the JFrog one on dev_openshift machines).
+{{- if $devOpenshift }}
+
+# The only template that still calls onepasswordRead is the JFrog one, which renders on
+# dev_openshift machines (until #204 moves it out), so only those install the 1Password
+# CLI before templates are rendered. Everywhere else chezmoi apply doesn't need op.
 [hooks.read-source-state.pre]
 command = {{ joinPath .chezmoi.sourceDir ".install-password-manager.sh" | quote }}
+{{- end }}
 
 [secret]
 command = "op"

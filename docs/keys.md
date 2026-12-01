@@ -19,7 +19,9 @@ line is a public key.
 
 `~/.ssh/config` sends every host to the 1Password agent. `~/.config/git/git-ssh` (git's
 `core.sshCommand`) and `~/.config/git/ssh-sign` (`gpg.ssh.program`) switch to the
-fallback key when `CLAUDECODE`, `SSH_CONNECTION` or `SSH_CLIENT` is set.
+fallback key when `~/.config/git/away-from-desk.sh` says nobody can approve a 1Password
+prompt: `CLAUDECODE` (Claude Code, Remote Control), `SSH_CONNECTION` or `SSH_CLIENT` (ssh,
+mosh), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`git-ssh` only on macOS).
 
 ## Commit signing
 

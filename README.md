@@ -38,9 +38,11 @@ Notes:
 
 - Run it as your own user in Terminal, not as root or from an RMM shell (Ninja's terminal runs as root)
 - macOS: installs Homebrew first if it's missing, which also installs the Command Line Tools (git); it asks for your password
-- Full setup: before any template is rendered, `.install-password-manager.sh` (a chezmoi
-  `read-source-state.pre` hook) installs 1Password and its CLI on macOS and waits while you
-  sign in and turn on Settings > Developer > Integrate with 1Password CLI
+- Full setup: templates read Doppler, so `chezmoi apply` doesn't need 1Password. Only
+  `dev_openshift` machines (the JFrog template, until #204) run `.install-password-manager.sh`
+  (a chezmoi `read-source-state.pre` hook) before any template is rendered; it installs 1Password
+  and its CLI on macOS and waits while you sign in and turn on Settings > Developer >
+  Integrate with 1Password CLI
 - Works on Linux too — installs chezmoi and applies dotfiles in one step
 
 ---
@@ -393,7 +395,7 @@ signed in with access to that repo, and skips quietly otherwise.
 
 `mac-setup` walks a Mac through the whole setup and checks each step: MDM enrollment,
 FileVault, profiles and the Ninja agent, the escrowed secrets in 1Password, Command Line
-Tools, Homebrew, the 1Password CLI, SSH agent and browser integration, the Cloudflare read-only MCP token, dotfiles and Brewfile, `gh` and Doppler sign-in, the Home Assistant session webhook and MCP token (from Doppler), Doppler set up in every repo with a `doppler.yaml`,
+Tools, Homebrew, the 1Password app, SSH agent and browser integration, the Cloudflare read-only MCP token, dotfiles and Brewfile, `gh` and Doppler sign-in, the Home Assistant session webhook and MCP token (from Doppler), Doppler set up in every repo with a `doppler.yaml`,
 the computer name (renamed in SimpleMDM), Desktop & Documents in iCloud,
 Tailscale (name and tag), Remote Login, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
@@ -729,10 +731,12 @@ Both fail at once with what to run when Doppler isn't signed in. The Cloudflare 
 
 ## 1Password Integration
 
-1Password is used for:
-
-- Secure secret retrieval via `op://` references
-- SSH agent integration on interactive machines
+1Password keeps the human secrets: the app, the SSH agent (`IdentityAgent`, `SSH_AUTH_SOCK`)
+and git commit signing. Machine secrets are in Doppler, so `chezmoi apply` and the MCP helpers
+don't need 1Password. Away from the desk (ssh or mosh into a Mac, Claude Code and Remote
+Control sessions, launchd jobs, no agent socket) `git-ssh` and `ssh-sign` use
+`~/.ssh/id_ed25519_remote` instead of waiting on an unlock prompt (`dot_config/git/away-from-desk.sh`,
+`tests/away-from-desk.test.sh`); `doctor.sh` checks the key and that no template reads `op`.
 
 For non‑interactive environments (e.g. CI or Codespaces), secrets are optional and not required for a successful apply.
 

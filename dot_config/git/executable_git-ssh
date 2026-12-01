@@ -3,24 +3,29 @@
 # fetch/push regardless of shell, so it works where a shell env var wouldn't —
 # Claude Code runs git in non-interactive shells that never source the zsh rc.
 #
-# In Claude Code (and remote SSH) sessions the 1Password agent can't satisfy its
-# biometric approval, so agent-based auth hangs. There we authenticate with the
-# on-disk per-machine key directly (IdentityAgent=none ignores SSH_AUTH_SOCK, so
-# 1Password is never consulted). Interactive local sessions fall through to plain
-# ssh → 1Password. Mirror of the commit-signing fallback (executable_ssh-sign).
+# Where 1Password can't ask for approval (away_from_desk: Claude Code, ssh and mosh
+# logins, launchd jobs, or no agent socket) we authenticate with the on-disk per-machine
+# key directly (IdentityAgent=none ignores SSH_AUTH_SOCK and the ssh config, so
+# 1Password is never consulted). Desk sessions fall through to plain ssh → 1Password.
+# Mirror of the commit-signing fallback (executable_ssh-sign).
 set -euo pipefail
 
 FALLBACK_KEY="$HOME/.ssh/id_ed25519_remote"
+# shellcheck source=away-from-desk.sh
+# A missing helper must not break every push or commit: act as at the desk (plain call).
+if [[ -r "${BASH_SOURCE[0]%/*}/away-from-desk.sh" ]]; then
+  . "${BASH_SOURCE[0]%/*}/away-from-desk.sh"
+else
+  away_from_desk() { return 1; }
+  no_1password_agent() { return 1; }
+fi
 
-use_fallback() {
-  # Claude Code — non-interactive, can't approve biometric
-  [[ -n "${CLAUDECODE:-}" ]] && return 0
-  # Remote SSH session — 1Password biometric can't be reached
-  [[ -n "${SSH_CONNECTION:-}" || -n "${SSH_CLIENT:-}" ]] && return 0
-  return 1
-}
+# On Linux/WSL there is no 1Password socket at all and default keys or another agent
+# are in use, so a missing socket only counts as away on macOS
+# (DOTFILES_OSTYPE overrides OSTYPE for tests).
+away() { away_from_desk || { [[ "${DOTFILES_OSTYPE:-$OSTYPE}" == darwin* ]] && no_1password_agent; }; }
 
-if use_fallback && [[ -f "$FALLBACK_KEY" ]]; then
+if away && [[ -f "$FALLBACK_KEY" ]]; then
   exec ssh -i "$FALLBACK_KEY" -o IdentitiesOnly=yes -o IdentityAgent=none "$@"
 else
   exec ssh "$@"

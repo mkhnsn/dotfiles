@@ -17,11 +17,18 @@ if have chezmoi; then ok "chezmoi: $(chezmoi --version)"; else warn "chezmoi: MI
 if have zsh; then ok "zsh:    $(zsh --version)"; else warn "zsh:    MISSING"; fi
 if have git; then ok "git:    $(git --version)"; else warn "git:    MISSING"; fi
 if have gh; then ok "gh:     $(gh --version | head -n 1)"; else warn "gh:     MISSING"; fi
-if have op; then ok "op:     $(op --version 2>/dev/null || true)"; else info "op:     not installed (fine unless you use op:// secrets)"; fi
+if have op; then ok "op:     $(op --version 2>/dev/null || true)"; else info "op:     not installed (optional: chezmoi apply reads Doppler, not 1Password)"; fi
 
 hr "Deploy tooling"
 if have doppler; then ok "doppler:   $(doppler --version 2>/dev/null)"; else warn "doppler:   MISSING (installed on full_setup machines)"; fi
 if have doppler && [[ -z "$(doppler configure get token --plain 2>/dev/null)" ]]; then warn "doppler:   not logged in; run: doppler login"; fi
+# Templates read Doppler; a leftover onepasswordRead would make chezmoi apply wait on the
+# 1Password app, which is locked away from the desk. The JFrog template is the known one
+# (dev_openshift machines only, until #204 moves it out).
+if have chezmoi && src="$(chezmoi source-path 2>/dev/null)" && [[ -d "$src" ]]; then
+  op_templates="$(grep -rlE 'onepassword[A-Z]|\{\{[^}]*\b(secret|secretJSON)\b|output "op"' "$src" --include='*.tmpl' 2>/dev/null | sed "s|^$src/||" | grep -Ev '^(dot_config/private_jfrog-env|\.chezmoi\.toml)\.tmpl$' || true)"
+  if [[ -z "$op_templates" ]]; then ok "chezmoi templates: no 1Password reads outside the JFrog one (dev_openshift)"; else warn "chezmoi templates read 1Password (apply would wait on the app): $(echo "$op_templates" | paste -sd ' ' -)"; fi
+fi
 if have terraform; then ok "terraform: $(CHECKPOINT_DISABLE=1 terraform version 2>/dev/null | head -n 1)"; else warn "terraform: MISSING (installed on full_setup machines)"; fi
 
 hr "Node toolchain (mise)"
@@ -66,6 +73,10 @@ if [[ "$(uname -s)" == "Darwin" ]] && have ssh; then
     warn "ssh:    ControlMaster is off in ~/.ssh/config; run: chezmoi apply ~/.ssh/config"
   fi
 fi
+
+hr "Away from the desk"
+if [[ -n "${CODESPACES:-}" ]]; then info "fallback key: not used in Codespaces (commits aren't signed there)"
+elif [[ -f "$HOME/.ssh/id_ed25519_remote" ]]; then ok "fallback key: ~/.ssh/id_ed25519_remote (git signing and push use it without 1Password)"; else warn "fallback key ~/.ssh/id_ed25519_remote missing: git waits on 1Password in ssh, mosh and Claude Code sessions (run: chezmoi apply)"; fi
 
 hr "Useful paths"
 info "HOME:        ${HOME}"
