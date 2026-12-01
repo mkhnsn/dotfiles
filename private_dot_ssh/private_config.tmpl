@@ -15,8 +15,23 @@ Include {{ .chezmoi.homeDir }}/.colima/ssh_config
 # Per-host keys that 1Password manages itself.
 Include ~/.ssh/1Password/config
 
+# GitHub gets its own connection every time: a shared master would ignore git-ssh's
+# fallback-key options (-i, IdentityAgent=none) while a desk master is open, and many
+# parallel fetches on one connection can hit GitHub's per-connection channel limits.
+Host github.com
+  ControlMaster no
+  ControlPath none
+
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  # One connection per host, shared by parallel sessions and sweep workers; some hosts
+  # rate-limit port 22. %C is a hash of the connection, so the socket path stays short.
+  # 15m outlasts the gaps between a session's calls (polls run every 15-20 s) but doesn't
+  # leave a master behind for long when the network changes underneath it.
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%C
+  ControlPersist 15m
+  ServerAliveInterval 30
 {{- if $suffix }}
 
 # Short tailnet names (ssh mikebook-pro) become their MagicDNS name, so the block below
