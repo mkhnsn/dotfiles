@@ -46,6 +46,9 @@ jobs:
       - name: authorized_keys tests (committed public keys, no 1Password)
         run: bash tests/authorized-keys.test.sh
 
+      - name: ssh config tests (ControlMaster per host, none for github.com, Colima untouched)
+        run: bash tests/ssh-config.test.sh
+
       - name: ha-mcp tests (token from Doppler to the Keychain, stub doppler and security)
         run: bash tests/ha-mcp.test.sh
 

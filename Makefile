@@ -18,6 +18,7 @@ test:
 	@/bin/bash tests/chezmoiremove.test.sh
 	@/bin/bash tests/doppler-secrets.test.sh
 	@/bin/bash tests/authorized-keys.test.sh
+	@/bin/bash tests/ssh-config.test.sh
 	@/bin/bash tests/ha-mcp.test.sh
 	@/bin/bash tests/modify-settings.test.sh
 	@/bin/bash tests/op-service-token.test.sh
