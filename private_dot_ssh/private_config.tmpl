@@ -17,6 +17,14 @@ Include ~/.ssh/1Password/config
 
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  # One connection per host, shared by parallel sessions and sweep workers; some hosts
+  # rate-limit port 22. %C is a hash of the connection, so the socket path stays short.
+  # 15m outlasts the gaps between a session's calls (polls run every 15-20 s) but doesn't
+  # leave a master behind for long when the network changes underneath it.
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%C
+  ControlPersist 15m
+  ServerAliveInterval 30
 {{- if $suffix }}
 
 # Short tailnet names (ssh mikebook-pro) become their MagicDNS name, so the block below

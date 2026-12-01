@@ -56,6 +56,16 @@ done
 if have fnm; then warn "fnm:    still installed at $(command -v fnm); mise replaced it (run_after_mise-2-cleanup removes it once mise works)"; fi
 if [[ -n "${PNPM_HOME:-}" ]]; then warn "PNPM_HOME is set ($PNPM_HOME); the dotfiles no longer set it"; fi
 
+hr "SSH connection sharing"
+if [[ "$(uname -s)" == "Darwin" ]] && have ssh; then
+  # Macs only: Linux hosts get their ssh config from Ansible.
+  if ssh -G echo-turbine 2>/dev/null | grep -qx 'controlmaster auto'; then
+    ok "ssh:    ControlMaster auto (one connection per host)"
+  else
+    warn "ssh:    ControlMaster is off for echo-turbine; run: chezmoi apply ~/.ssh/config"
+  fi
+fi
+
 hr "Useful paths"
 info "HOME:        ${HOME}"
 info "XDG_CACHE:   ${XDG_CACHE_HOME:-$HOME/.cache}"
