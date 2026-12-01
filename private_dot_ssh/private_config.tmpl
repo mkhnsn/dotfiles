@@ -20,6 +20,7 @@ Include ~/.ssh/1Password/config
 # parallel fetches on one connection can hit GitHub's per-connection channel limits.
 Host github.com
   ControlMaster no
+  ControlPath none
 
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
