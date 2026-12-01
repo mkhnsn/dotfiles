@@ -26,7 +26,8 @@ for server in false true; do
   ssh -F "$C" -G echo-turbine 2>/dev/null | grep -Eq '^controlpath .*/\.ssh/cm-[0-9a-f]{40}$' && ok "is_server=$server: cm-%C path" || bad "is_server=$server: ControlPath isn't ~/.ssh/cm-<hash>"
   have "is_server=$server: ControlPersist 15m" "$C" echo-turbine "controlpersist 900"
   have "is_server=$server: github.com has no master" "$C" github.com "controlmaster false"
-  have "is_server=$server: github.com never joins a master" "$C" github.com "controlpath none"
+  # ssh -G prints no controlpath line for ControlPath none
+  ssh -F "$C" -G github.com 2>/dev/null | grep -q "^controlpath" && bad "is_server=$server: github.com has a ControlPath" || ok "is_server=$server: github.com never joins a master"
   if [ "$server" = false ]; then
     have "colima keeps its own socket" "$C" colima "controlpath $H/.colima/sock"
   fi
