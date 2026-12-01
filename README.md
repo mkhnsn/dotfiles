@@ -344,6 +344,9 @@ On Macs chezmoi also writes:
   (`ssh mikebook-pro`) expanded to MagicDNS, tailnet hosts' keys trusted on first use, and
   agent forwarding to tailnet hosts only. The tailnet's domain is read from Tailscale at
   apply time (it isn't in this public repo), so apply again once Tailscale is connected.
+  Every host shares one connection (`ControlMaster auto`, socket `~/.ssh/cm-%C`, kept 15 minutes,
+  keepalive every 30 s). After a network change, `ssh -O exit <host>` or `rm ~/.ssh/cm-*` drops a
+  stale one; `-o ControlPath=none` forces a fresh login.
 - `~/.ssh/authorized_keys`: the public keys committed in `private_dot_ssh/private_authorized_keys.tmpl`
   (no secret manager): the Echo-Net Admin key and Blink Shell's keys on the iPad and iPhone.
 

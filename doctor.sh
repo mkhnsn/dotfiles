@@ -59,10 +59,11 @@ if [[ -n "${PNPM_HOME:-}" ]]; then warn "PNPM_HOME is set ($PNPM_HOME); the dotf
 hr "SSH connection sharing"
 if [[ "$(uname -s)" == "Darwin" ]] && have ssh; then
   # Macs only: Linux hosts get their ssh config from Ansible.
-  if ssh -G echo-turbine 2>/dev/null | grep -qx 'controlmaster auto'; then
+  ssh_g="$(ssh -G example.invalid 2>/dev/null || true)"
+  if grep -qx 'controlmaster auto' <<<"$ssh_g"; then
     ok "ssh:    ControlMaster auto (one connection per host)"
   else
-    warn "ssh:    ControlMaster is off for echo-turbine; run: chezmoi apply ~/.ssh/config"
+    warn "ssh:    ControlMaster is off in ~/.ssh/config; run: chezmoi apply ~/.ssh/config"
   fi
 fi
 
