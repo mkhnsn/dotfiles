@@ -72,7 +72,7 @@ setup() {
   # Prints the LaunchServices handlers for any key: a preset with move/resize keys would see
   # them all as missing, so the BTT tests stub defaults themselves.
   stub defaults    'printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n"'
-  for a in OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings gridfinity-studio; do
+  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings gridfinity-studio; do
     mkdir -p "$MAC_SETUP_APPS/$a.app"
   done
   mark_done escrow
@@ -170,25 +170,22 @@ test_other_role_steps_are_left_out() {
   printf '%s\n' "$OUT" | grep -qx 'Settings' || fail "missing phase: Settings"
 }
 
-# With a service account there is no desktop app to sign in to: the token must work.
-test_onepassword_service_account() {
-  stub op 'case "$1" in whoami) exit 0 ;; account) exit 0 ;; esac'   # no accounts listed
+# The step wants the app, not a signed-in CLI: chezmoi apply and the MCP helpers read Doppler.
+# Servers don't have it at all.
+test_onepassword_app() {
+  stub op 'exit 1'   # a CLI that can't sign in doesn't matter
+  run "$SCRIPT" --status
+  assert_done "1Password app installed"
+  rm -rf "$MAC_SETUP_APPS/1Password.app"; rm -f "$STUBS/op"
+  run "$SCRIPT" --status
+  assert_open "1Password app installed"
   run "$SCRIPT_SERVER" --status
-  assert_open "1Password CLI connected"
-  MAC_SETUP_OP_MODE=service run "$SCRIPT_SERVER" --status
-  assert_done "1Password CLI connected"
-  stub op 'case "$1" in whoami) exit 1 ;; account) echo "URL ACCOUNT" ;; esac'   # a listed account doesn't count
-  MAC_SETUP_OP_MODE=service run "$SCRIPT_SERVER" --status
-  assert_open "1Password CLI connected"
-  printf 'n\nq\n' > "$T/answers"
-  MAC_SETUP_OP_MODE=service MAC_SETUP_TTY="$T/answers" run "$SCRIPT_SERVER"
-  assert_has "OP_SERVICE_ACCOUNT_TOKEN"; assert_lacks "Integrate with 1Password CLI"
-  # Without op, a server gets the CLI alone, not the desktop app.
-  rm -f "$STUBS/op"; : > "$T/brew.log"
+  assert_lacks "1Password app installed"
+  : > "$T/brew.log"
   stub brew "echo \"\$*\" >> $T/brew.log; case \"\$1\" in --prefix) echo $T/brew ;; esac; exit 0"
   printf 'y\nq\n' > "$T/answers"
-  MAC_SETUP_OP_MODE=service MAC_SETUP_TTY="$T/answers" run "$SCRIPT_SERVER"
-  grep -qx 'install --cask 1password-cli' "$T/brew.log" || fail "brew install: $(grep install "$T/brew.log")"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qx 'install --cask 1password' "$T/brew.log" || fail "brew install: $(grep install "$T/brew.log")"
 }
 
 test_root_is_flagged() {
@@ -250,12 +247,6 @@ test_rosetta_missing_on_apple_silicon() {
   stub uname '[ "${1:-}" = -m ] && echo x86_64 || echo Darwin'
   run "$SCRIPT" --status
   assert_done "Rosetta installed"
-}
-
-test_op_without_accounts() {
-  stub op 'exit 0'
-  run "$SCRIPT" --status
-  assert_open "1Password CLI connected"
 }
 
 test_dotfiles_need_git_source() {
@@ -631,7 +622,7 @@ test_vendor_downloads_match_their_apps() {
            MASSO_Link-2.15.0-macOS-AppleSilicon.dmg OpenSCAD-2026.11-RC0.dmg 3DxWare10-10-9-1.dmg "file 3d.zip"; do
     touch "$MAC_SETUP_DOWNLOADS/$f"
   done
-  for a in OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings; do rm -rf "$MAC_SETUP_APPS/$a.app"; done
+  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings; do rm -rf "$MAC_SETUP_APPS/$a.app"; done
   printf 'n\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
   assert_has "Found OpenSCAD-2026.11-RC0.dmg"; assert_has "Found Festivitas-1.9.4.zip"
@@ -779,6 +770,7 @@ test_defaults_check_fails_then_apply_fixes_it() {
 
 test_defaults_dock_skips_missing_apps_in_order() {
   fake_prefs
+  rm -rf "$MAC_SETUP_APPS/1Password.app"   # the default set has it; this test wants it missing
   run "$DEFAULTS_SCRIPT" --dock
   assert_has "left out of the Dock"
   [ "$(paste -sd, - < "$T/dock")" = "Google Chrome,Mail,Ghostty" ] || fail "dock order: $(paste -sd, - < "$T/dock")"

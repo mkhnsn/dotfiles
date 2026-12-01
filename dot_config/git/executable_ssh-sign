@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
 # Wrapper around ssh-keygen for git commit signing.
-# Uses 1Password (via ssh-agent) for local sessions, falls back to a
-# per-machine SSH key for remote sessions where biometric approval
-# can't be reached (Blink Shell, SSH into Mac, remote Claude Code).
+# Uses 1Password (via ssh-agent) at the desk, falls back to a per-machine SSH key where
+# approval can't be given (away_from_desk: Blink Shell, ssh or mosh into the Mac, Claude
+# Code, launchd jobs).
 set -euo pipefail
 
 FALLBACK_KEY="$HOME/.ssh/id_ed25519_remote"
 
-use_fallback() {
-  # Claude Code — non-interactive, can't approve biometric
-  [[ -n "${CLAUDECODE:-}" ]] && return 0
-  # Remote SSH session — 1Password biometric can't approve
-  [[ -n "${SSH_CONNECTION:-}" || -n "${SSH_CLIENT:-}" ]] && return 0
-  # 1Password agent running (macOS / Linux socket paths)
-  [[ -S "$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" ]] && return 1
-  [[ -S "$HOME/.1password/agent.sock" ]] && return 1
-  # No 1Password agent found
-  return 0
-}
+# shellcheck source=away-from-desk.sh
+# A missing helper must not break every push or commit: act as at the desk (plain call).
+if [[ -r "${BASH_SOURCE[0]%/*}/away-from-desk.sh" ]]; then
+  . "${BASH_SOURCE[0]%/*}/away-from-desk.sh"
+else
+  away_from_desk() { return 1; }
+  no_1password_agent() { return 1; }
+fi
 
 # git invokes this for BOTH `ssh-keygen -Y sign` (sign) and `-Y verify` /
 # `-Y find-principals` / `-Y check-novalidate` (verify). Only signing takes
@@ -33,7 +30,7 @@ is_signing() {
   return 1
 }
 
-if use_fallback && is_signing "$@" && [[ -f "$FALLBACK_KEY" ]]; then
+if { away_from_desk || no_1password_agent; } && is_signing "$@" && [[ -f "$FALLBACK_KEY" ]]; then
   # Replace the key arg (-f <key>) with the fallback private key
   # and strip -U (agent signing) since we sign with the file directly.
   args=()

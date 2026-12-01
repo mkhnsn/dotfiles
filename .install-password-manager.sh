@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Install the 1Password CLI before chezmoi reads the source state.
 #
-# chezmoi renders every template (some call onepasswordRead)
-# before it runs any run_ script, so a run_ script can't install `op` in time.
-# .chezmoi.toml.tmpl wires this in as hooks.read-source-state.pre on full_setup
-# machines. It runs before every chezmoi command, so it exits at once when `op`
-# is already there. The leading dot keeps chezmoi from deploying it.
+# chezmoi renders every template (the JFrog one calls onepasswordRead) before it runs any
+# run_ script, so a run_ script can't install `op` in time. .chezmoi.toml.tmpl wires this in
+# as hooks.read-source-state.pre on dev_openshift machines only: no other template needs op.
+# It runs before every chezmoi command, so it exits at once when `op` is already there. The
+# leading dot keeps chezmoi from deploying it.
 set -euo pipefail
 
 command -v op >/dev/null 2>&1 && exit 0

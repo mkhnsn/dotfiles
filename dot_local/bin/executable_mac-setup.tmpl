@@ -31,9 +31,6 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # From chezmoi data (set on `chezmoi init`).
 HOSTNAME_WANT="{{ .hostname }}"
-# "service": 1Password through a service-account token, with no desktop app to sign in to.
-# MAC_SETUP_OP_MODE overrides it (tests).
-OP_MODE="${MAC_SETUP_OP_MODE:-{{ dig "op_mode" "account" . }}}"
 # Doppler config for the machine secrets in project dotfiles (.chezmoitemplates/doppler-config).
 # Not DOPPLER_CONFIG: the Doppler CLI reads that from the environment, and an exported one
 # (a shell under `doppler run`) would carry this value into every doppler call.
@@ -210,9 +207,9 @@ check_clt()        { xcode-select -p >/dev/null 2>&1 || return 1
                      brew doctor check_for_installed_developer_tools check_if_supported_sdk_available >/dev/null 2>&1; }
 check_brew()       { command -v brew >/dev/null 2>&1; }
 check_rosetta()    { [ "$(uname -m)" != arm64 ] || arch -x86_64 /usr/bin/true 2>/dev/null; }
-op_service()       { [ "$OP_MODE" = service ]; }
-check_onepassword(){ command -v op >/dev/null 2>&1 || return 1
-                     if op_service; then op whoami >/dev/null 2>&1; else op account list 2>/dev/null | grep -q .; fi; }
+# The app holds the human secrets (SSH agent, logins); the CLI is optional and no step needs
+# it signed in, since chezmoi apply and the MCP helpers read Doppler.
+check_onepassword(){ [ -d "$APPS/1Password.app" ]; }
 OP_AGENT="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 check_op_ssh()     { [ -e "$OP_AGENT" ]; }
 # Claude Code <-> Home Assistant: session hooks post to a webhook (ID from Doppler), and the
@@ -464,8 +461,7 @@ help_escrow()     { case "$1" in
 help_clt()        { echo "Command Line Tools missing or stale (Homebrew refuses old ones)."; }
 help_brew()       { echo "Homebrew isn't installed."; }
 help_rosetta()     { echo "Rosetta isn't installed. Parallels' setup and Intel-only apps need it."; }
-help_onepassword(){ op_service && { echo "1Password CLI can't sign in with the service account token. This shell needs OP_SERVICE_ACCOUNT_TOKEN: new shells read it from ~/.config/op/service-account.env, which chezmoi apply writes when the token is exported. Check the token still has access to the Automation vault."; return; }
-                    echo "1Password app and CLI integration: sign in to 1Password, then Settings > Developer > Integrate with 1Password CLI. The first time op runs, macOS asks to let your terminal access data from other apps: allow it (MDM can't pre-approve this one)."; }
+help_onepassword(){ echo "Install the 1Password app and sign in. It holds your logins and the SSH agent that signs commits; the CLI integration is optional."; }
 help_op_ssh()      { echo "Turn on the 1Password SSH agent (git signs commits through it): 1Password > Settings > Developer > Use the SSH agent."; }
 help_claude_memory() { echo "Clone the private claude-memory repo (over HTTPS with your gh login), move this Mac's Claude Code memories into it and point each checkout under ~/src at it, so memories stay in sync with echo-turbine."; }
 help_claude_ha()   { echo "Write the Home Assistant webhook URL that Claude Code's session hooks post to (desk panel, phone alerts), from Doppler: HA_CLAUDE_WEBHOOK in dotfiles/$MACHINE_DOPPLER_CONFIG."; }
@@ -562,9 +558,7 @@ act_clt() {
 }
 act_brew()        { /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" && eval "$(/opt/homebrew/bin/brew shellenv)"; }
 act_rosetta()      { sudo softwareupdate --install-rosetta --agree-to-license; }
-act_onepassword() { if op_service; then command -v op >/dev/null 2>&1 || brew install --cask 1password-cli
-                      echo "    Export OP_SERVICE_ACCOUNT_TOKEN in this shell, run chezmoi apply, then re-check."
-                    else command -v op >/dev/null 2>&1 || brew install --cask 1password 1password-cli; open -a 1Password; fi; }
+act_onepassword() { brew install --cask 1password; open -a 1Password; }
 act_op_ssh()       { open -a 1Password; }
 act_claude_memory() { "$HOME/.local/bin/claude-memory" init; }
 # The webhook ID comes from Doppler (HA_CLAUDE_WEBHOOK), read from the home folder so a token
@@ -734,7 +728,7 @@ escrow:activation_lock|Activation Lock code saved to 1Password|MDM
 clt|Command Line Tools current|Tools
 brew|Homebrew installed|Tools
 rosetta|Rosetta installed|Tools
-onepassword|1Password CLI connected|Tools
+onepassword|1Password app installed|Tools
 op_ssh|1Password SSH agent on|Tools
 cf_mcp|Cloudflare read-only token in the Keychain|Tools
 op_browser:chrome|Chrome signed in to your Google profile|Tools
@@ -792,7 +786,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins license app_prefs spacemouse onedrive raycast_backup export vm streamdeck defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins license app_prefs spacemouse onedrive raycast_backup export vm streamdeck defaults timemachine tm_no_vms browser "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
