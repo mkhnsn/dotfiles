@@ -34,8 +34,8 @@ Read** so the server can find the account; tokens with client IP filtering aren'
 1. **Token** (by hand, Cloudflare dashboard › Manage account › API tokens, an account token):
    name `claude-mcp-readonly`; only **Read** permissions: Account Resources (required), then
    Workers scripts, KV, R2, D1, analytics, Access apps and policies, and Zone and DNS for the
-   Unstable Studios zones, picked from the dashboard's permission list. No Edit permission. Stored in 1Password
-   at `op://Automation/Cloudflare MCP read-only Token/credential`.
+   Unstable Studios zones, picked from the dashboard's permission list. No Edit permission. Stored in Doppler as
+   `CF_MCP_TOKEN` (project `dotfiles`, config `base`).
 
    The token made on 2026-11-22 has two policies, both only Read (checked with
    `GET /accounts/{id}/tokens/{id}`: every group is named `… Read` or `… Read-Only`): every
@@ -46,21 +46,29 @@ Read** so the server can find the account; tokens with client IP filtering aren'
    `{"Authorization": "Bearer <token>"}` from a token stored once per machine by
    `cf-mcp-headers --store-token`:
    - macOS: the login Keychain (service `cf-mcp`, account `cloudflare-readonly`), copied from
-     1Password by the `mac-setup` step `cf_mcp`, which runs the helper in the user-scope
-     install's `installPath` from `claude plugin list --json`.
-   - Linux: `~/.config/cf-mcp/token`, mode 0600, since there's no Keychain. On echo-turbine
-     1Password is only reachable from its desktop session, not over SSH, so the token is piped
-     from a Mac's Keychain instead (`--store-token -` reads stdin; the token is never shown or
-     in an argument). `claude plugin list --json` gives the plugin's `installPath`:
+     Doppler (`CF_MCP_TOKEN`, project `dotfiles`, config `base`) by the `mac-setup` step
+     `cf_mcp`, which runs the helper in the user-scope install's `installPath` from
+     `claude plugin list --json`. `CF_MCP_DOPPLER_CONFIG` picks another config.
+   - Linux: `~/.config/cf-mcp/token`, mode 0600, since there's no Keychain. On a host signed in
+     to Doppler, including over SSH, the same helper reads Doppler directly; on echo-turbine,
+     run it there (`claude plugin list --json` gives the plugin's `installPath`):
+
+     ```bash
+     ssh echo-turbine '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\" and .scope == \"user\") | .installPath")/scripts/cf-mcp-headers" --store-token'
+     ```
+
+     On a host without Doppler, pipe the token in instead (`--store-token -` reads stdin; the
+     token is never shown or in an argument), for example from a Mac's Keychain:
 
      ```bash
      security find-generic-password -s cf-mcp -a cloudflare-readonly -w |
-       ssh echo-turbine '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\" and .scope == \"user\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
+       ssh <host> '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\" and .scope == \"user\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
      ```
 
-   Not `op read` at runtime: Claude Code gives a `headersHelper` 10 seconds and runs it on every
-   connect and reconnect (and again when a tool call gets a 401/403), so a locked 1Password would
-   fail it ([code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)). The token never
+   Not a Doppler or 1Password read at runtime: Claude Code gives a `headersHelper` 10 seconds and
+   runs it on every connect and reconnect (and again when a tool call gets a 401/403), so a
+   Doppler network call each time could run past the limit or fail offline
+   ([code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)). The token never
    lands in a repo file or the shell environment. It comes from this per-machine store rather
    than a plugin `userConfig` value because a `headersHelper` gets no `userConfig` values
    ([plugins reference](https://code.claude.com/docs/en/plugins-reference#user-configuration)).

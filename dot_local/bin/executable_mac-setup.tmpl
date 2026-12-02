@@ -465,7 +465,7 @@ help_onepassword(){ echo "Install the 1Password app and sign in. It holds your l
 help_op_ssh()      { echo "Turn on the 1Password SSH agent (git signs commits through it): 1Password > Settings > Developer > Use the SSH agent."; }
 help_claude_memory() { echo "Clone the private claude-memory repo (over HTTPS with your gh login), move this Mac's Claude Code memories into it and point each checkout under ~/src at it, so memories stay in sync with echo-turbine."; }
 help_claude_ha()   { echo "Write the Home Assistant webhook URL that Claude Code's session hooks post to (desk panel, phone alerts), from Doppler: HA_CLAUDE_WEBHOOK in dotfiles/$MACHINE_DOPPLER_CONFIG."; }
-help_cf_mcp()      { echo "Copy the read-only Cloudflare API token to the Keychain for the unst plugin's Cloudflare MCP server, with the plugin's cf-mcp-headers --store-token. It still reads 1Password (Automation › Cloudflare MCP read-only Token); unstable-studios/claude-plugins#10 moves it to Doppler."; }
+help_cf_mcp()      { echo "Copy the read-only Cloudflare API token to the Keychain for the unst plugin's Cloudflare MCP server, with the plugin's cf-mcp-headers --store-token. The helper reads CF_MCP_TOKEN from Doppler (dotfiles/base; set CF_MCP_DOPPLER_CONFIG for another config), so Doppler has to be signed in."; }
 help_ha_mcp()      { command -v claude >/dev/null 2>&1 || { echo "The Claude Code CLI isn't installed (cask claude-code in the Brewfile). Run the Brewfile step first, or: brew install --cask claude-code"; return; }
                      echo "Register the homeassistant MCP server in Claude Code (user scope) and copy its Home Assistant token from Doppler (HA_MCP_TOKEN in dotfiles/$MACHINE_DOPPLER_CONFIG) to the Keychain. The server (~/.local/bin/ha-mcp) is read-only."; }
 help_op_browser()  { case "$1" in
@@ -730,7 +730,6 @@ brew|Homebrew installed|Tools
 rosetta|Rosetta installed|Tools
 onepassword|1Password app installed|Tools
 op_ssh|1Password SSH agent on|Tools
-cf_mcp|Cloudflare read-only token in the Keychain|Tools
 op_browser:chrome|Chrome signed in to your Google profile|Tools
 op_browser:connect|1Password connected to the browser|Tools
 op_browser:quick_access|1Password Quick Access on Cmd+Shift+Space|Tools
@@ -742,6 +741,7 @@ claude_memory|Claude Code memories synced (claude-memory)|Accounts
 doppler|$DOPPLER_TITLE|Accounts
 claude_ha|Claude Code reports sessions to Home Assistant|Accounts
 ha_mcp|Home Assistant MCP server in Claude Code|Accounts
+cf_mcp|Cloudflare read-only token in the Keychain|Accounts
 doppler_repos|Doppler set up in each repo with a doppler.yaml|Accounts
 icloud_docs|Desktop & Documents in iCloud|Accounts
 icloud_local|iCloud keeps files downloaded (Optimize Mac Storage off)|Accounts

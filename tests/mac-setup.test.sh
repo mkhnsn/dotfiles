@@ -1249,6 +1249,16 @@ test_claude_ha_steps_follow_doppler_sign_in() {
   [ "$d" -lt "$h" ] && [ "$d" -lt "$m" ] || fail "Home Assistant steps before Doppler sign-in (lines $d, $h, $m)"
 }
 
+# The Cloudflare token step reads Doppler too, so it comes after its sign-in step.
+test_cf_mcp_step_follows_doppler_sign_in() {
+  run "$SCRIPT" --status
+  local d c
+  d="$(printf '%s\n' "$OUT" | grep -n "Doppler signed in" | head -1 | cut -d: -f1)"
+  c="$(printf '%s\n' "$OUT" | grep -n "Cloudflare read-only token in the Keychain" | head -1 | cut -d: -f1)"
+  [ -n "$d" ] && [ -n "$c" ] || { fail "steps missing: doppler=$d cf_mcp=$c"; return 0; }
+  [ "$d" -lt "$c" ] || fail "Cloudflare token step before Doppler sign-in (lines $d, $c)"
+}
+
 test_claude_memory_step() {
   run "$SCRIPT" --status
   assert_done "Claude Code memories synced (claude-memory)"
