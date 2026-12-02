@@ -35,7 +35,7 @@ run() {
   while [ "$1" != -- ]; do envs+=("$1"); shift; done; shift
   a="$1"; shift
   env -u CLAUDECODE -u SSH_CONNECTION -u SSH_CLIENT -u XPC_SERVICE_NAME -u SSH_AUTH_SOCK \
-    PATH="$T/bin:/usr/bin:/bin" HOME="$T/home" ${envs[@]+"${envs[@]}"} "$T/deploy/$a" "$@" 2>&1
+    PATH="$T/bin:/usr/bin:/bin${BASH:+:${BASH%/*}}" HOME="$T/home" ${envs[@]+"${envs[@]}"} "$T/deploy/$a" "$@" 2>&1
 }
 expect() { # name, output, want (fallback|agent)
   case "$3:$2" in

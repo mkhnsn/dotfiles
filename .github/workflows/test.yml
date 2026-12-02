@@ -24,12 +24,15 @@ jobs:
 
       - name: shellcheck
         run: |
-          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake
+          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake dot_config/git/executable_git-ssh dot_config/git/executable_ssh-sign dot_config/git/away-from-desk.sh
           shellcheck -S warning -s bash tests/*.sh install.sh
           shellcheck -s sh tests/.build/ha-mcp
 
       - name: mac-setup tests (bash 3.2, as on macOS)
         run: docker run --rm -v "$PWD:/w" -w /w bash:3.2 bash tests/mac-setup.test.sh
+
+      - name: away-from-desk tests (bash 3.2, as launchd jobs run the git scripts)
+        run: docker run --rm -v "$PWD:/w" -w /w bash:3.2 sh -c 'apk add --no-cache python3 >/dev/null && bash tests/away-from-desk.test.sh'
 
       - name: mac-setup tests (bash 5)
         run: bash tests/mac-setup.test.sh
