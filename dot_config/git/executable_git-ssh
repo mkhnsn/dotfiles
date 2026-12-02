@@ -14,6 +14,7 @@ FALLBACK_KEY="$HOME/.ssh/id_ed25519_remote"
 # shellcheck source=away-from-desk.sh
 # A missing helper must not break every push or commit: act as at the desk (plain call).
 if [[ -r "${BASH_SOURCE[0]%/*}/away-from-desk.sh" ]]; then
+  # shellcheck source=/dev/null  # the helper sits next to this script; linted on its own
   . "${BASH_SOURCE[0]%/*}/away-from-desk.sh"
 else
   away_from_desk() { return 1; }
