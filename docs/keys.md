@@ -7,7 +7,7 @@ Which key does what, and where each one lives. No private keys are in this repo.
 | Key | Lives in | Used for |
 |---|---|---|
 | Github (mkhnsn) | 1Password (SSH agent) | Signing commits; GitHub auth for SSH remotes (repos use HTTPS through `gh`, so this is rarely used) |
-| Echo-Net Admin SSH Key | 1Password (SSH agent) | SSH into the Macs and servers. Macs get it in `authorized_keys` from the public keys committed in `private_dot_ssh/private_authorized_keys.tmpl`; Linux hosts get it from Ansible. |
+| Echo-Net Admin SSH Key | 1Password (SSH agent) | SSH into the Macs and servers. Macs get it in `authorized_keys` from the public keys committed in `private_dot_ssh/private_authorized_keys.tmpl`; on Linux, the Pis get it from cloud-init at provisioning (`echo-provision`) and echo-turbine's `service` key is placed by hand before the playbooks run (Ansible doesn't write `authorized_keys`). |
 | DigitalOcean SSH Key | 1Password (SSH agent) | The DigitalOcean droplet; 1Password writes its `Match` block to `~/.ssh/1Password/config` |
 | `~/.ssh/id_ed25519_remote` | On disk, one per machine | Fallback for signing (and SSH remotes) when 1Password can't ask for approval: Claude Code sessions and SSH logins |
 | `~/.ssh/claude-memory` (echo-turbine) | On disk, echo-turbine only | Deploy key (read-write) for the private `mkhnsn/claude-memory` repo, set as that clone's `core.sshCommand` (`docs/claude-memory-sync.md`). echo-core's `echo-turbine-claude-memory.yml` playbook makes it if missing. The Macs use HTTPS through `gh` instead. |
