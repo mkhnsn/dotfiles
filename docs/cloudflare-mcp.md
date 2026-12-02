@@ -65,9 +65,10 @@ Read** so the server can find the account; tokens with client IP filtering aren'
        ssh <host> '"$(claude plugin list --json | jq -r ".[] | select(.id == \"unst@unstable-studios\" and .scope == \"user\") | .installPath")/scripts/cf-mcp-headers" --store-token -'
      ```
 
-   Not `op read` at runtime: Claude Code gives a `headersHelper` 10 seconds and runs it on every
-   connect and reconnect (and again when a tool call gets a 401/403), so a locked 1Password would
-   fail it ([code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)). The token never
+   Not a Doppler or 1Password read at runtime: Claude Code gives a `headersHelper` 10 seconds and
+   runs it on every connect and reconnect (and again when a tool call gets a 401/403), so a
+   Doppler network call each time could run past the limit or fail offline
+   ([code.claude.com/docs/en/mcp](https://code.claude.com/docs/en/mcp)). The token never
    lands in a repo file or the shell environment. It comes from this per-machine store rather
    than a plugin `userConfig` value because a `headersHelper` gets no `userConfig` values
    ([plugins reference](https://code.claude.com/docs/en/plugins-reference#user-configuration)).
