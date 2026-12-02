@@ -38,7 +38,8 @@ macos/
 
 {{- if eq .chezmoi.os "linux" -}}
 # SSH config and authorized_keys are for Macs. Linux hosts get theirs elsewhere: the Pis from
-# cloud-init at provisioning (echo-provision), echo-turbine by hand before the playbooks run.
+# cloud-init at provisioning (echo-provision); echo-turbine's `service` key is a prerequisite of
+# the playbooks (Ansible doesn't write it).
 .ssh/config
 .ssh/authorized_keys
 # VS Code on Linux uses ~/.config/Code, not ~/Library/Application Support/Code
