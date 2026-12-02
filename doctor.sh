@@ -26,7 +26,9 @@ if have doppler && [[ -z "$(doppler configure get token --plain 2>/dev/null)" ]]
 # 1Password app, which is locked away from the desk. The JFrog template is the known one
 # (dev_openshift machines only, until #204 moves it out).
 if have chezmoi && src="$(chezmoi source-path 2>/dev/null)" && [[ -d "$src" ]]; then
-  op_templates="$(grep -rlE 'onepassword[A-Z]|\{\{[^}]*\b(secret|secretJSON)\b|output "op"' "$src" --include='*.tmpl' 2>/dev/null | sed "s|^$src/||" | grep -Ev '^(dot_config/private_jfrog-env|\.chezmoi\.toml)\.tmpl$' || true)"
+  op_pattern='\bonepassword(Read|Document|DetailsFields|ItemFields)?[[:space:]]*"|\{\{[^}]*\b(secret|secretJSON)\b|output "op"'
+  # Template includes in .chezmoitemplates have no .tmpl suffix, so search them whole.
+  op_templates="$({ grep -rlE "$op_pattern" "$src" --include='*.tmpl' 2>/dev/null; grep -rlE "$op_pattern" "$src/.chezmoitemplates" 2>/dev/null; } | sort -u | sed "s|^$src/||" | grep -Ev '^(dot_config/private_jfrog-env|\.chezmoi\.toml)\.tmpl$' || true)"
   if [[ -z "$op_templates" ]]; then ok "chezmoi templates: no 1Password reads outside the JFrog one (dev_openshift)"; else warn "chezmoi templates read 1Password (apply would wait on the app): $(echo "$op_templates" | paste -sd ' ' -)"; fi
 fi
 if have terraform; then ok "terraform: $(CHECKPOINT_DISABLE=1 terraform version 2>/dev/null | head -n 1)"; else warn "terraform: MISSING (installed on full_setup machines)"; fi
