@@ -343,9 +343,10 @@ No private keys are stored in this repository.
 On Macs chezmoi also writes:
 
 - `~/.ssh/config`: the 1Password agent and its per-host keys, short tailnet names
-  (`ssh mikebook-pro`) expanded to MagicDNS, tailnet hosts' keys trusted on first use, and
-  agent forwarding to tailnet hosts only, and `service` as the login for echo-macaroni. The tailnet's domain is read from Tailscale at
-  apply time (it isn't in this public repo), so apply again once Tailscale is connected.
+  (`ssh mikebook-pro`) expanded to MagicDNS, tailnet hosts' keys trusted on first use,
+  agent forwarding to tailnet hosts only, and `service` as the login for echo-macaroni.
+  The tailnet's domain is read from Tailscale at apply time (it isn't in this public repo),
+  so apply again once Tailscale is connected.
   Every host except github.com shares one connection (`ControlMaster auto`, socket `~/.ssh/cm-%C`, kept 15 minutes,
   keepalive every 30 s). After a network change, `ssh -O exit <host>` drops a
   stale one; `-o ControlPath=none` forces a fresh login.
