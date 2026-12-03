@@ -22,6 +22,11 @@ Host github.com
   ControlMaster no
   ControlPath none
 
+# echo-macaroni's login is the service account, never mkhnsn (the tailnet refuses that).
+# Both the short name and its MagicDNS name match.
+Host echo-macaroni echo-macaroni.*
+  User service
+
 Host *
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
   # One connection per host, shared by parallel sessions and sweep workers; some hosts
