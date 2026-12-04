@@ -394,7 +394,16 @@ check_capslock()   { [ -z "$(capslock_remapped)" ]; }
 check_raycast_sync(){ confirmed raycast_sync; }
 check_raycast_local(){ confirmed raycast_local; }
 check_zoom()       { confirmed zoom; }
-check_bartender_keys(){ confirmed bartender_keys; }
+# Bartender 7 keeps each hotkey as JSON under KeyboardShortcuts_<name> (app-prefs carries
+# them). Hyper is carbonModifiers 6912 (cmd 256 + shift 512 + option 2048 + control 4096);
+# key codes: B is 11, / is 44.
+bartender_key(){ defaults read com.surteesstudios.Bartender "KeyboardShortcuts_$1" 2>/dev/null | tr -d ' '; }
+check_bartender_keys(){
+  case "$(bartender_key showHiddenItems)" in *'"carbonModifiers":6912'*) ;; *) return 1 ;; esac
+  case "$(bartender_key showHiddenItems)" in *'"carbonKeyCode":11,'*|*'"carbonKeyCode":11}'*) ;; *) return 1 ;; esac
+  case "$(bartender_key quickSearch)" in *'"carbonModifiers":6912'*) ;; *) return 1 ;; esac
+  case "$(bartender_key quickSearch)" in *'"carbonKeyCode":44,'*|*'"carbonKeyCode":44}'*) ;; *) return 1 ;; esac
+}
 # Raycast's Generate TAP runs echo-m365's New-Tap.ps1, which needs that repo's saved Graph
 # sign-in (~/.mg/mg.authrecord.<TenantId>.json) to be its AdminAccount. Both come from the
 # repo's tenant.psd1; the record holds the account name, not a token.
@@ -827,7 +836,7 @@ applies() {
   else case "$WORKSTATION_ONLY" in *" $1 "*) return 1 ;; esac; fi
 }
 
-MANUAL=" escrow remote ninja_backup_run license hueforge_plugins op_browser export vm raycast_sync raycast_local zoom bartender_keys widgets finder_sidebar "   # steps confirmed by hand, remembered in $STATE_DIR
+MANUAL=" escrow remote ninja_backup_run license hueforge_plugins op_browser export vm raycast_sync raycast_local zoom widgets finder_sidebar "   # steps confirmed by hand, remembered in $STATE_DIR
 
 has_fn() { type "$1" >/dev/null 2>&1; }
 # Print the prompt ourselves: `read -p` only shows it when input is a terminal.
