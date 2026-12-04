@@ -483,8 +483,11 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   (per display, with personal data like Home accessories and contacts), so `mac-setup` has a
   manual step to place them (right-click the desktop > Edit Widgets).
 - `3dx-sync`: SpaceMouse settings (per-app navigation in `navlib/*.user.config`, button
-  assignments in `Cfg/*.xml`) in `macos/3dconnexion/`. `3dx-sync export` after changing them
-  in 3DxWare, review and commit; `mac-setup` imports them (`3dx-sync import`).
+  assignments in `Cfg/*.xml`, per-application settings in `Applications/`) in
+  `macos/3dconnexion/`. `3dx-sync export` after changing them in 3DxWare, review and commit;
+  `mac-setup` imports them (`3dx-sync import`). `3DxNLServer/server.xml` (the navigation
+  server's ports and IDs) stays out. 3Dconnexion Home's own setting (news on startup off) is
+  in app-prefs (`com.3dconnexion.3DMouseHome`).
 - Default browser: Chrome, set by `mac-setup` with `defaultbrowser` (macOS asks to confirm).
 - `app-prefs`: chosen app settings (Bartender, BetterMouse, AltTab, Stats, Festivitas,
   OpenSCAD, KeyboardCleanTool) in `macos/prefs/`, allow-list only (`macos/prefs/allowlist`),

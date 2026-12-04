@@ -70,6 +70,9 @@ jobs:
       - name: claude-sync tests
         run: bash tests/claude-sync.test.sh
 
+      - name: 3dx-sync tests (SpaceMouse settings folders)
+        run: bash tests/3dx-sync.test.sh
+
       - name: Install zsh (for the shell PATH tests)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh
 
