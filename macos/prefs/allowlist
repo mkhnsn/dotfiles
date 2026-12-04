@@ -3,14 +3,16 @@
 # personal data (list names with `app-prefs diff`, never print values).
 
 # com.surteesstudios.Bartender
-# Plain settings and hotkeys only. The layout (Bartender 7's GoldenGate* profiles) travels in
+# Plain settings, hotkeys and triggers. The layout (Bartender 7's GoldenGate* profiles) travels in
 # Bartender's own export (mac-setup's "Bartender export restored" step). ProfileSettings and
-# TriggerSettings are Bartender 6's and aren't read by Bartender 7; its automations are made in the app.
+# TriggerSettings are Bartender 6's and aren't read by Bartender 7. Its triggers (Settings ›
+# Automation) are GoldenGateTriggerDocument, JSON: scripts only, no secrets.
 com.surteesstudios.Bartender	BartenderBarOnlyOnNotchScreens
 com.surteesstudios.Bartender	HideItemsWhenShowingOthers
 com.surteesstudios.Bartender	HideShownItemsLeaveItemsToRightOfBartender
 com.surteesstudios.Bartender	HideShownItemsWhen
 com.surteesstudios.Bartender	IfScreenIsBiggerDontHide
+com.surteesstudios.Bartender	GoldenGateTriggerDocument
 com.surteesstudios.Bartender	KeyboardShortcuts_quickSearch
 com.surteesstudios.Bartender	KeyboardShortcuts_showHiddenItems
 com.surteesstudios.Bartender	MenuBarShape
