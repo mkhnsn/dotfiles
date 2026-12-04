@@ -22,4 +22,8 @@ SSH=1 expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account"}'
 expect '{"full_setup":false,"op_mode":"account"}' .ntfy.yml ignored
 expect '{"full_setup":true,"op_mode":"account","is_server":true}'  .duti ignored
 expect '{"full_setup":true,"op_mode":"account","is_server":false}' .duti kept
+# The claude-memory timer is for workstations (dotfiles#195).
+P=Library/LaunchAgents/com.unstablestudios.claude-memory.plist
+expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account","is_server":true}'  "$P" ignored
+expect '{"chezmoi":{"os":"darwin"},"full_setup":true,"op_mode":"account","is_server":false}' "$P" kept
 exit "$FAIL"

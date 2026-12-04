@@ -76,7 +76,7 @@ last 1,000 lines once it's over 256 KB.
      ([code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks)).
    - Every 30 minutes, for long sessions, crashed ones and machines left on: a launchd agent
      (`com.unstablestudios.claude-memory`, loaded by `run_onchange_after_claude-memory-timer.sh`)
-     on macOS, and a cron job on echo-turbine, set up by echo-core's
+     on workstation Macs, and a cron job on echo-turbine, set up by echo-core's
      `ansible/playbooks/echo-turbine-claude-memory.yml`. Cron there, not a systemd user timer:
      crond runs whether or not you're logged in, where a user timer needs lingering. launchd
      on the Mac, not cron: cron skips runs missed while the Mac sleeps, launchd runs them on
@@ -88,7 +88,9 @@ last 1,000 lines once it's over 256 KB.
      process ends, however it ends (a hook timeout included). While holding it, git's own lock
      files older than a minute are removed, since only a killed git leaves them.
    - The hooks and the launchd agent are in the dotfiles, the cron job in echo-core; all of them
-     do nothing until the clone exists.
+     do nothing until the clone exists. No server gets the dotfiles' timer (decided 2026-12-04):
+     on an `is_server` Mac `.chezmoiignore` skips the plist and the timer script unloads and
+     deletes one an older apply installed. echo-turbine's only timer is echo-core's cron job.
 4. **Conflicts**: merges, not rebases, so "ours" is always this machine. Two merge drivers
    (`.gitattributes` in the repo, set up in `.git/config` by `claude-memory` on every run):
    - `MEMORY.md`: three-way on index lines (`- [`, `* [`, `1. [`): this machine's text, minus

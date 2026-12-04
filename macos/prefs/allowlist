@@ -74,3 +74,7 @@ org.openscad.OpenSCAD	view.*
 
 # com.hegenberg.KeyboardCleanTool
 com.hegenberg.KeyboardCleanTool	startAfterStart
+
+# com.3dconnexion.3DMouseHome (3Dconnexion Home; the driver's settings go through 3dx-sync)
+# Version and WindowLocation left out: app state.
+com.3dconnexion.3DMouseHome	ShowNewsOnStartup

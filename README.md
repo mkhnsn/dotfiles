@@ -64,10 +64,13 @@ For the full experience (Homebrew packages, 1Password, etc.), use option 2 inste
 
 ---
 
-### 4. WSL / headless full setup (1Password service account)
+### 4. WSL / headless full setup
 
-On Windows/WSL and headless servers there is no Linux 1Password desktop app, so the
-CLI can't use desktop-app integration. Use a **1Password service-account token** instead.
+Machine secrets come from Doppler: give the box a read-only Doppler service token first (see
+[Where secrets live](#where-secrets-live)). A 1Password service account is needed only on
+`dev_openshift` machines, for the JFrog template (until #204): there is no Linux 1Password
+desktop app, so the CLI can't use desktop-app integration and reads with a
+**1Password service-account token** instead.
 
 **One-time provisioning (in 1Password):**
 
@@ -402,7 +405,7 @@ Tailscale (name and tag), Remote Login, BetterTouchTool (preset, snapping, MCP s
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
 `AdminAccount` from that repo's `tenant.psd1`), Zoom's video shortcut, workstation apps (Brewfile, vendor
 downloads, gridfinity-studio, licenses, HueForge plugins), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first
-backup run, macOS settings and the Dock, desktop widgets, Time Machine to echo-nas (virtual machines excluded), and the default browser. It ticks what's done, says what to do next, offers to do it when it
+backup run, macOS settings and the Dock, desktop widgets, the Finder sidebar favorites (set by hand from the list it prints: Home, `~/src`, Applications, Desktop, Downloads, iCloud Drive, OneDrive, Google Drive; no Recents, AirDrop or Documents), the printers (EPSON ET-3850 and Rollo X1040, added driverless with `lpadmin -m everywhere` when missing), Time Machine to echo-nas (virtual machines excluded), and the default browser. It ticks what's done, says what to do next, offers to do it when it
 can, and re-checks before moving on. Re-run it any time; `mac-setup --status` only checks.
 For apps with no Homebrew cask it opens the download page, waits for the file in `~/Downloads`
 (or uses one already there) and installs it: the `.app` from a `.zip` or `.dmg` goes to
@@ -430,12 +433,16 @@ Things to know on a FileVault Mac:
   versioned path). Deny it: nothing in this setup needs it.
 
 On a server (`is_server`) it leaves out the workstation-only steps (FileVault, apps, licenses,
-iCloud, Time Machine and the like) and checks 1Password through the service account token.
+iCloud, Time Machine, the 1Password app and the like).
 The Tailscale tag it expects is `tag:echo-core` on servers and
 `tag:echo-admin` otherwise. Servers run the open-source `tailscaled` set up by
 echo-core's playbook (decision 0006), so `mac-setup` flags the Tailscale app there instead
-of installing it, and `run_once_02-tailscale` leaves Tailscale to the playbook. The full runbook is in `unstable-studios/echo-core`
-(`docs/devices/README.md`).
+of installing it. The always-on servers (echo-turbine, echo-macaroni) are set up by
+echo-core's Ansible, so `run_once_02-tailscale` skips them: it runs on WSL servers only,
+which stay outside the Ansible inventory (an echo-core script mints their auth keys). Mac
+workstations get the Tailscale app from `Brewfile.workstation` and `mac-setup`. The claude-memory timer (a launchd agent) is
+for workstations too; a server's apply removes one an older apply loaded. The full runbook is
+in `unstable-studios/echo-core` (`docs/devices/README.md`).
 
 On servers, `gh` and Doppler mustn't carry your personal logins (an always-on Mac has no
 FileVault): `mac-setup` flags a GitHub web login or classic token and any Doppler login
@@ -444,8 +451,8 @@ token scoped to what runs there, or none. On workstations, each folder in our re
 `github.com/mkhnsn` under the ghq root) with a `doppler.yaml` needs `doppler setup` before
 `doppler run` works there. `mac-setup` finds the ones whose project or config isn't what the file
 names and runs `doppler setup` in each, also through the `~/src/<repo>` links `gget` makes, since
-Doppler matches the path you `cd` through. Secrets in the dotfiles come from a 1Password
-service account (full setup with `OP_SERVICE_ACCOUNT_TOKEN`).
+Doppler matches the path you `cd` through. Secrets in the dotfiles come from Doppler (see
+[Where secrets live](#where-secrets-live)).
 
 ## Workstation apps and macOS settings
 
@@ -475,8 +482,11 @@ service account (full setup with `OP_SERVICE_ACCOUNT_TOKEN`).
   (per display, with personal data like Home accessories and contacts), so `mac-setup` has a
   manual step to place them (right-click the desktop > Edit Widgets).
 - `3dx-sync`: SpaceMouse settings (per-app navigation in `navlib/*.user.config`, button
-  assignments in `Cfg/*.xml`) in `macos/3dconnexion/`. `3dx-sync export` after changing them
-  in 3DxWare, review and commit; `mac-setup` imports them (`3dx-sync import`).
+  assignments in `Cfg/*.xml`, per-application settings in `Applications/`) in
+  `macos/3dconnexion/`. `3dx-sync export` after changing them in 3DxWare, review and commit;
+  `mac-setup` imports them (`3dx-sync import`). `3DxNLServer/server.xml` (the navigation
+  server's ports and IDs) stays out. 3Dconnexion Home's own setting (news on startup off) is
+  in app-prefs (`com.3dconnexion.3DMouseHome`).
 - Default browser: Chrome, set by `mac-setup` with `defaultbrowser` (macOS asks to confirm).
 - `app-prefs`: chosen app settings (Bartender, BetterMouse, AltTab, Stats, Festivitas,
   OpenSCAD, KeyboardCleanTool) in `macos/prefs/`, allow-list only (`macos/prefs/allowlist`),
@@ -701,6 +711,48 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
 
 `mac-setup` walks through all three.
 
+## Where secrets live
+
+| Secret | Lives in | Read by |
+|---|---|---|
+| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`) | Doppler, project `dotfiles`: config `base` (all five) for the Macs, echo-turbine and echo-macaroni; config `wsl` (the ntfy pair only) for WSL boxes | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers` |
+| Human secrets: SSH keys (agent), git commit signing, logins | 1Password (the app and its SSH agent) | ssh, `git-ssh`, `ssh-sign`, you |
+| Per-machine fallback key `~/.ssh/id_ed25519_remote` | On disk, one per machine | `git-ssh` and `ssh-sign` away from the desk (below) |
+| JFrog credentials (`dev_openshift` machines only, until #204) | 1Password, `Automation` vault | `dot_config/private_jfrog-env.tmpl` |
+
+Nothing in `chezmoi apply` needs 1Password except that JFrog template; every other secret a
+template or helper reads comes from Doppler. `docs/keys.md` lists the SSH keys.
+
+**A new machine's Doppler access.** `doppler login` on a workstation (you're there to approve
+it in the browser). A headless box (a server, a WSL box) gets a read-only service token scoped
+to its config instead, never your login (`mac-setup` flags a personal login on a server Mac):
+create one in Doppler for `dotfiles/base` (`dotfiles/wsl` on WSL) and save it for the home
+folder, with a leading space so it stays out of shell history:
+
+```bash
+ doppler configure set token <dp.st.token> --scope ~    # WSL: --scope /
+```
+
+Piping it in (` echo 'dp.st....' | doppler configure set token --scope ~`) also keeps it out of
+the process list ([Doppler service tokens](https://docs.doppler.com/docs/service-tokens)).
+`chezmoi init` picks the config (`wsl` on WSL, `base` elsewhere; `DOTFILES_DOPPLER_CONFIG`
+overrides), and templates read with `doppler` from the home folder, so a token scoped to `~`
+(or `/`) applies.
+
+**Away from the desk.** Where nobody can approve a 1Password prompt, the human-secret paths
+degrade instead of hanging: `away_from_desk` (`dot_config/git/away-from-desk.sh`) is true in
+Claude Code (`CLAUDECODE`, Remote Control included), in ssh and mosh logins (`SSH_CONNECTION`
+or `SSH_CLIENT`) and in launchd jobs (`XPC_SERVICE_NAME` is the job's label; terminals and
+apps have `0` or `application.*`). There, and also when there's no 1Password agent socket,
+`ssh-sign` signs commits with `~/.ssh/id_ed25519_remote` (only `-Y sign`; verifying is
+untouched) and `git-ssh` authenticates with it (`IdentityAgent=none`, so 1Password is never
+asked; the missing-socket case counts on macOS only, since Linux uses other agents). Without
+the fallback key both pass through to 1Password. Machine secrets don't wait on an approval prompt:
+Doppler reads with its saved login or token, and the MCP tokens are read from the Keychain. In
+account mode an apply over SSH skips the JFrog file (left as it is) instead of failing on
+`op`. Known gap: a tmux pane opened at the desk keeps no `SSH_CONNECTION` when you later
+attach over mosh; new panes do. `tests/away-from-desk.test.sh` covers the cases.
+
 ## Doppler
 
 The machine secrets templates read come from Doppler, project `dotfiles`, through chezmoi's
@@ -711,8 +763,9 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
 - The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
   and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
   `wsl`, for the Enfuse laptop, only the ntfy keys.
-- The Macs and echo-turbine use Mike's `doppler login`; echo-macaroni a read-only service
-  token for `dotfiles/base` at scope `~`; the WSL laptop one for `dotfiles/wsl` at scope `/`.
+- Workstations use Mike's `doppler login`; headless boxes a read-only service token for their
+  config (echo-macaroni: `dotfiles/base` at scope `~`; the WSL laptop: `dotfiles/wsl` at scope
+  `/`). See [Where secrets live](#where-secrets-live).
 - A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
   end-of-apply summary then says to apply again), or where the machine's config doesn't hold
   its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).
