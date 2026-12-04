@@ -112,6 +112,12 @@ class Fixture(unittest.TestCase):
         self.assertTrue(any("unknown surface 'pedal'" in x for x in p))
         self.assertTrue(any("can't read keys '⌃⌥⌘Ö'" in x for x in p))
 
+    def test_bare_f13_to_f20_are_keys_and_other_bare_keys_are_not(self):
+        p = self.problems(GOOD.replace('keys = ["⌃⌥⇧⌘K"]', 'keys = ["⌃⌥⇧⌘K", "F14"]'))
+        self.assertEqual(p, [])
+        p = self.problems(GOOD.replace('keys = ["⌃⌥⇧⌘K"]', 'keys = ["⌃⌥⇧⌘K", "K"]'))
+        self.assertTrue(any("can't read keys 'K'" in x for x in p), p)
+
     def test_ipad_only_still_needs_a_hyper_key(self):
         p = self.problems(GOOD.replace('keys = ["⌃⌥⇧⌘K"]', 'fires = ["ipad"]'))
         self.assertIn("unreachable: trigger keep-awake: no Hyper key (⌃⌥⇧⌘ + key); the keyboard is the one surface in every setup", p)
@@ -262,6 +268,16 @@ keys = ["⌃⌥⇧⌘↑"]
         act = next(t for t in ts if t.get("BTTTriggerName") == "window-full-height")["BTTActionsToExecute"][0]
         self.assertEqual((act["BTTPredefinedActionType"], act["BTTActionMoveResizeName"], act["BTTActionMoveResizeConfig"]),
                          (251, "Full height", '{"BTTMoveResizeVersion":3}'))
+        self.assertEqual(self.run_check().returncode, 0)
+
+    def test_bare_f_keys_carry_fn(self):
+        self.toml(GOOD.replace('keys = ["⌃⌥⇧⌘K"]', 'keys = ["⌃⌥⇧⌘K", "F14"]'))
+        r = self.run_check("--write")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        ts = self.read_preset()["BTTPresetContent"][0]["BTTTriggers"]
+        self.assertIn((107, tc.FN), {(t["BTTShortcutKeyCode"], t["BTTShortcutModifierKeys"]) for t in ts
+                                     if t.get("BTTTriggerClass") == "BTTTriggerTypeKeyboardShortcut"})
+        self.assertEqual(sc.keys_from_code(107, tc.FN), "F14")
         self.assertEqual(self.run_check().returncode, 0)
 
     def test_generate_writes_named_and_key_triggers(self):

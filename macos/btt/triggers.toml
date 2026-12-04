@@ -16,7 +16,8 @@
 #          Resize Window to Custom Position and Size, 251)
 # keys     the keys that fire it. Every trigger has a Hyper key (⌃⌥⇧⌘ + key, Caps Lock held):
 #          the keyboard is the one surface in every setup. Extra keys are for senders that type
-#          a shortcut (the Stream Deck's existing keys).
+#          a shortcut (the Stream Deck's existing keys) and the Q6 Max's F13–F16, which work
+#          alone (no modifiers).
 # fires    other surfaces bound to it: streamdeck, knob, mouse, touch, ipad
 # group    the cheat sheet's section for its row (optional): a group's triggers, kept together
 #          in this file, sit under one header. A trigger without one, after a group, sits
@@ -42,7 +43,7 @@ action = "Mic: toggle mute (all apps)"
 hint = "Hyper+M mutes or unmutes the mic in every app"
 btt = { action = 585, data = { BTTMicMuteAlsoSetVolume = false, BTTMicMuteApplyToAllInputDevices = true } }
 keys = ["⌃⌥⇧⌘M", "⌃⌥⌘M"]  # ⌃⌥⌘M: the Stream Deck's Mic key sends it (logged as key)
-fires = ["streamdeck"]
+fires = ["streamdeck", "knob"]
 
 # Camera: Hyper+V in a call app sends that app's own video shortcut (to the app in front). ⌃⌥⌘V
 # is the Stream Deck's Camera key. Zoom's Start/Stop Video is moved to ⌃⇧⌘V by hand (mac-setup's
@@ -54,7 +55,7 @@ icon = "video"
 action = "Camera: Zoom video on/off"
 hint = "In a Zoom call, Hyper+V turns your camera on or off"
 btt = { action = 128, fields = { BTTShortcutToSend = "59,55,56,9", BTTShortcutApp = "active app", BTTShortcutAppUnderCursor = "active app", BTTShortcutSwitchToAppFirst = "0", BTTLayoutIndependentActionChar = "active app" } }
-keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V"]
+keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V", "F13"]
 fires = ["streamdeck"]
 apps = ["us.zoom.xos"]
 
@@ -65,7 +66,7 @@ icon = "video"
 action = "Camera: Teams video on/off (sends ⇧⌘O)"
 hint = "In a Teams call, Hyper+V turns your camera on or off"
 btt = { action = 128, fields = { BTTShortcutToSend = "55,56,31", BTTShortcutApp = "active app", BTTShortcutAppUnderCursor = "active app", BTTShortcutSwitchToAppFirst = "0", BTTLayoutIndependentActionChar = "active app" } }
-keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V"]
+keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V", "F13"]
 fires = ["streamdeck"]
 apps = ["com.microsoft.teams2"]
 
@@ -76,7 +77,7 @@ icon = "video"
 action = "Camera: Meet video on/off (sends ⌘E)"
 hint = "In a Meet call in Chrome, Hyper+V turns your camera on or off"
 btt = { action = 128, fields = { BTTShortcutToSend = "55,14", BTTShortcutApp = "active app", BTTShortcutAppUnderCursor = "active app", BTTShortcutSwitchToAppFirst = "0", BTTLayoutIndependentActionChar = "active app" } }
-keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V"]
+keys = ["⌃⌥⇧⌘V", "⌃⌥⌘V", "F13"]
 fires = ["streamdeck"]
 apps = ["com.google.Chrome"]
 
@@ -87,14 +88,14 @@ icon = "cup.and.saucer.fill"
 action = "Keep Awake: toggle (display and system stay on)"
 hint = "Hyper+K keeps the Mac and its display awake until you press it again"
 run = "keep-awake toggle"
-keys = ["⌃⌥⇧⌘K"]
+keys = ["⌃⌥⇧⌘K", "F14"]
 
 [[trigger]]
 name = "cheat-sheet"
 action = "Cheat sheet: every trigger, its keys, the next hint"
 hint = "Hyper+H shows every trigger and its keys; click one to run it"
 btt = { action = 388, data = { BTTMenuActionMenuID = "Hints" } }
-keys = ["⌃⌥⇧⌘H"]
+keys = ["⌃⌥⇧⌘H", "F15"]
 
 # Windows: act on the window in front. The ⌃⌥ keys are the ones Raycast used, kept for the
 # Stream Deck's window buttons, which send them.
@@ -213,7 +214,7 @@ icon = "display.2"
 action = "Window: next display"
 hint = "Hyper+N moves the window to the next display"
 btt = { action = 47 }
-keys = ["⌃⌥⇧⌘N"]
+keys = ["⌃⌥⇧⌘N", "F16"]
 
 # Layouts: windows arranged by hand, saved under a name per setup and put back (`layout`).
 [[trigger]]
