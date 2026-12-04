@@ -680,12 +680,12 @@ test_op_ssh_agent_off() {
 }
 
 test_app_prefs_differ_lists_apps() {
-  stub app-prefs '[ "$1" = diff ] && echo "  com.surteesstudios.Bartender: TriggerSettings"; exit 1'
+  stub app-prefs '[ "$1" = diff ] && echo "  com.surteesstudios.Bartender: MenuBarStyle"; exit 1'
   run "$SCRIPT" --status
   assert_open "Saved app settings applied"
   printf 'n\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
-  assert_has "com.surteesstudios.Bartender: TriggerSettings"
+  assert_has "com.surteesstudios.Bartender: MenuBarStyle"
   run "$SCRIPT_SERVER" --status
   assert_lacks "Saved app settings applied"
 }
