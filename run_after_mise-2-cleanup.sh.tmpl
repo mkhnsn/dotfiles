@@ -9,7 +9,8 @@ set -euo pipefail
 # run_after_, sorted after run_after_mise-1-install: it waits until mise serves node and
 # pnpm, so a failed mise download leaves fnm's files in place for a retry. (env.zsh stops
 # running fnm on the first apply either way: until mise works, a shell gets whatever other
-# Node the machine has; echo-turbine has /usr/bin/node, a WSL box may have none.) A marker in ~/.local/state makes it run once; delete the marker to run it again.
+# Node the machine has; echo-turbine has /usr/bin/node, a WSL box may have none.) A marker
+# in ~/.local/state makes it run once; delete the marker to run it again.
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles"
 marker="$state/mise-cleanup-done"

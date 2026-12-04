@@ -2,8 +2,8 @@
 # the guard-destructive hook script that #94 replaced with auto mode and guard-main-branch,
 # what moved to the unst plugin (unstable-studios/claude-plugins), so the plugin's skills
 # and agents don't load twice, and the client setup that moved out (#204), so its
-# credentials file and shell helpers don't linger. chezmoi apply removes them. Exact paths, relative to $HOME;
-# tests/chezmoiremove.test.sh checks the list.
+# credentials file, shell helpers and git identity don't linger. chezmoi apply removes
+# them. Exact paths, relative to $HOME; tests/chezmoiremove.test.sh checks the list.
 .claude/skills/doctor
 .claude/skills/apple-app
 .claude/skills/coding-rules

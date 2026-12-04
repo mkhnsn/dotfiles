@@ -71,19 +71,20 @@ for f in .local/bin/__pycache__ .local/bin/mode .local/state/mode .local/state/m
 done
 
 {{ if eq .chezmoi.os "linux" -}}
-# Tools an older version's run script put in ~/.local/bin (not chezmoi targets, so
+# Tools an older version's run script put in ~/.local/bin on WSL (not chezmoi targets, so
 # .chezmoiremove can't tell them from your own): links to Windows podman/oc, and Helm 3.
-for t in podman oc; do
-  if [[ -L "$HOME/.local/bin/$t" && "$(readlink "$HOME/.local/bin/$t")" == *.exe ]]; then
-    items+=("Stale ~/.local/bin/$t (a link to a Windows .exe) from an older dotfiles version; remove it: rm ~/.local/bin/$t")
+if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+  for t in podman oc; do
+    if [[ -L "$HOME/.local/bin/$t" && "$(readlink "$HOME/.local/bin/$t")" == *.exe ]]; then
+      items+=("Stale ~/.local/bin/$t (a link to a Windows .exe) from an older dotfiles version; remove it: rm ~/.local/bin/$t")
+    fi
+  done
+  if [[ -f "$HOME/.local/bin/helm" && ! -L "$HOME/.local/bin/helm" ]] &&
+     "$HOME/.local/bin/helm" version --short 2>/dev/null | grep -q '^v3\.'; then
+    items+=("Helm 3 in ~/.local/bin, which an older dotfiles version installed; remove it unless you put it there: rm ~/.local/bin/helm")
   fi
-done
-if [[ -f "$HOME/.local/bin/helm" && ! -L "$HOME/.local/bin/helm" ]] &&
-   "$HOME/.local/bin/helm" version --short 2>/dev/null | grep -q '^v3\.'; then
-  items+=("Helm 3 in ~/.local/bin, which an older dotfiles version installed; remove it unless you put it there: rm ~/.local/bin/helm")
 fi
 {{ end -}}
-
 {{- /* Mirrors .chezmoiignore.tmpl: ~/.ntfy.yml is skipped while the Doppler CLI is missing
        when the apply starts. A new Linux machine installs it during the apply, after that
        check, so the file is missing although the CLI is there now. */}}

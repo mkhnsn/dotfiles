@@ -69,8 +69,8 @@ it's how the `op` CLI signs in on such a box.
 
 **One-time provisioning (in 1Password), only if you want `op` there:**
 
-1. Create a custom vault named `Automation` for the items it reads (the built-in
-   `Private` vault can't be shared with service accounts).
+1. Create a custom vault named `Automation` for the items you want `op` to read there (the
+   built-in `Private` vault can't be shared with service accounts).
 2. Create a service account with read access to `Automation`; copy its token.
 
 The ntfy keys come from Doppler, not 1Password (see [Doppler](#doppler)). On WSL,
@@ -97,8 +97,8 @@ init-apply-purge instead.)
 
 `chezmoi init` sees the token and records `op_mode = "service"`; on Linux, WSL and macOS
 servers alike, `run_05-op-service-token.sh.tmpl` saves the token to
-`~/.config/op/service-account.env` (0600), which `env.zsh` sources, so later `chezmoi apply`
-runs and fresh shells stay authenticated without re-exporting it. `~/.zshenv` also adds both
+`~/.config/op/service-account.env` (0600), which `env.zsh` sources, so fresh
+shells stay authenticated without re-exporting it. `~/.zshenv` also adds both
 `~/.local/bin` and `~/bin` to PATH, for every zsh, so `chezmoi` is found regardless of where the
 installer placed it.
 
