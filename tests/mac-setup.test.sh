@@ -16,6 +16,14 @@ PASS=0 FAIL=0 OUT="" RC=0
 
 # ---- Sandbox: a fake HOME whose ~/.local/bin holds stub commands ------------------
 
+# The base defaults stub: Bartender's hotkeys on Hyper+B and Hyper+/, and the
+# LaunchServices handlers for any other key.
+DEFAULTS_BASE='case "$*" in
+  *KeyboardShortcuts_showHiddenItems*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":11}" ;;
+  *KeyboardShortcuts_quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;;
+  *) printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n" ;;
+esac'
+
 setup() {
   T="$(mktemp -d)"
   export MAC_SETUP_TM_PREFS="$T/tm-prefs"
@@ -71,7 +79,7 @@ setup() {
   stub mac-defaults 'exit 0'
   # Prints the LaunchServices handlers for any key: a preset with move/resize keys would see
   # them all as missing, so the BTT tests stub defaults themselves.
-  stub defaults    'printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n"'
+  stub defaults    "$DEFAULTS_BASE"
   for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings gridfinity-studio; do
     mkdir -p "$MAC_SETUP_APPS/$a.app"
   done
@@ -89,7 +97,6 @@ setup() {
   mark_done raycast_sync
   mark_done raycast_local
   mark_done zoom
-  mark_done bartender_keys
   mark_done widgets
   mark_done finder_sidebar
   printf 'device for EPSON_ET_3850_Series: dnssd://a\ndevice for Rollo_X1040: dnssd://b\n' > "$T/lpstat"
@@ -572,8 +579,8 @@ test_manual_steps_start_open() {
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
-  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
-  assert_has "32 step(s) left"
+  assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
+  assert_has "31 step(s) left"
 }
 
 test_workstation_apps_missing() {
@@ -1093,7 +1100,7 @@ test_icloud_docs_needs_both_links() {
 test_icloud_optimize_storage_must_be_off() {
   run "$SCRIPT" --status
   assert_done "iCloud keeps files downloaded"
-  stub defaults 'case "$*" in *com.apple.bird*) echo 1 ;; *) printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n" ;; esac'
+  stub defaults "case \"\$*\" in *com.apple.bird*) echo 1; exit 0 ;; esac; $DEFAULTS_BASE"
   run "$SCRIPT" --status
   assert_open "iCloud keeps files downloaded"
   run "$SCRIPT_SERVER" --status
@@ -1143,7 +1150,7 @@ test_time_machine_action_uses_1password_and_clipboard() {
 }
 
 test_time_machine_needs_automatic_backups_on() {
-  stub defaults 'case "$*" in *tm-prefs*AutoBackup*) echo 0 ;; *) printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n" ;; esac'
+  stub defaults "case \"\$*\" in *tm-prefs*AutoBackup*) echo 0; exit 0 ;; esac; $DEFAULTS_BASE"
   run "$SCRIPT" --status
   assert_open "Time Machine backs up to echo-nas"
   stub sudo "echo \"\$*\" >> $T/sudo-args"
@@ -1332,7 +1339,7 @@ test_claude_code_memories_restored() {
 test_btt_window_snapping_must_be_on() {
   run "$SCRIPT" --status
   assert_done "BetterTouchTool window snapping on"
-  stub defaults 'case "$*" in *windowSnappingEnabled*) echo 0 ;; *) printf "    {\n        LSHandlerRoleAll = \"com.google.chrome\";\n        LSHandlerURLScheme = http;\n    },\n" ;; esac'
+  stub defaults "case \"\$*\" in *windowSnappingEnabled*) echo 0; exit 0 ;; esac; $DEFAULTS_BASE"
   run "$SCRIPT" --status
   assert_open "BetterTouchTool window snapping on"
 }
@@ -1436,7 +1443,32 @@ test_doppler_repos_signs_in_first_and_skips_servers() {
   assert_lacks "Doppler set up in each repo with a doppler.yaml"
 }
 
+test_bartender_keys_read_from_bartender() {
+  run "$SCRIPT" --status
+  assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Command Bar on ⌃⌥⌘/ (no shift: 6400) instead of Hyper.
+  stub defaults 'case "$*" in *KeyboardShortcuts_showHiddenItems*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":11}" ;; *KeyboardShortcuts_quickSearch*) echo "{\"carbonModifiers\":6400,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Not set at all.
+  stub defaults 'exit 1'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Fields in the other order still count.
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonKeyCode\":11,\"carbonModifiers\":6912}" ;; *quickSearch*) echo "{\"carbonKeyCode\":44,\"carbonModifiers\":6912}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Key code 110 isn't 11, and 69120 isn't 6912.
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":110}" ;; *quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonModifiers\":69120,\"carbonKeyCode\":11}" ;; *quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+}
+
 # ---- Run -------------------------------------------------------------------------
+
 
 tests="$(grep -oE '^test_[a-z0-9_]+' "$0")"
 for name in $tests; do

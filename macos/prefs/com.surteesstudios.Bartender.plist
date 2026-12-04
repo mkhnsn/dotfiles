@@ -12,6 +12,10 @@
 	<integer>2</integer>
 	<key>IfScreenIsBiggerDontHide</key>
 	<true/>
+	<key>KeyboardShortcuts_quickSearch</key>
+	<string>{"carbonModifiers":6912,"carbonKeyCode":44}</string>
+	<key>KeyboardShortcuts_showHiddenItems</key>
+	<string>{"carbonModifiers":6912,"carbonKeyCode":11}</string>
 	<key>MenuBarColoring-SpaceSettings</key>
 	<data>
 	eyI3M0I1QkNCNy00NEZELTRFNjYtOTBDRi1ERUZDM0JFNTAzRDQiOnsiaXNOb3RjaGVk

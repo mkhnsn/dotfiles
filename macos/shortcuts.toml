@@ -119,7 +119,7 @@ keys = "⇪"
 owner = "btt"
 action = "Hyper key (⌃⌥⇧⌘); hold alone for Caps Lock"
 
-# Set by hand in Bartender > Settings > Hotkeys (mac-setup's bartender_keys step).
+# Bartender > Settings > Hotkeys; carried by app-prefs, checked by mac-setup's bartender_keys step.
 [[shortcut]]
 keys = "⌃⌥⇧⌘B"
 owner = "bartender"
