@@ -488,7 +488,7 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   server's ports and IDs) stays out. 3Dconnexion Home's own setting (news on startup off) is
   in app-prefs (`com.3dconnexion.3DMouseHome`).
 - Default browser: Chrome, set by `mac-setup` with `defaultbrowser` (macOS asks to confirm).
-- `app-prefs`: chosen app settings (Bartender, including its hotkeys, BetterMouse, AltTab, Stats, Festivitas,
+- `app-prefs`: chosen app settings (Bartender, including its hotkeys and triggers, BetterMouse, AltTab, Stats, Festivitas,
   OpenSCAD, KeyboardCleanTool) in `macos/prefs/`, allow-list only (`macos/prefs/allowlist`),
   so licenses and app state stay out of this public repo. `app-prefs export` on the Mac
   you changed them on, review and commit; `app-prefs apply` merges them in (runs on apply,
@@ -507,7 +507,7 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
 - PrusaSlicer user presets (filament, print) are plain dotfiles under
   `Library/Application Support/PrusaSlicer`; after changing one, `chezmoi re-add` it.
 - Kept private, through each app's own export saved to OneDrive (Unstable Studios) > Apps >
-  Mac app exports: Stream Deck profiles, BetterDisplay settings, HueForge's configuration, Bartender's layout (Settings › Advanced › Export Configuration, to Mac app exports › Bartender; import it before app-prefs runs, since import replaces Bartender's settings too; app-prefs carries only its plain settings and hotkeys) and Claude Code's prompt history (`claude-sync export` on the old Mac before wiping it; mac-setup runs `claude-sync import`). Claude Code's memories sync on their own through a private repo (`claude-memory`, docs/claude-memory-sync.md). `mac-setup` checks OneDrive is signed in first and reminds you to restore them.
+  Mac app exports: Stream Deck profiles, BetterDisplay settings, HueForge's configuration, Bartender's layout (Settings › Advanced › Export Configuration, to Mac app exports › Bartender; import it before app-prefs runs, since import replaces Bartender's settings too; app-prefs carries its plain settings, hotkeys and triggers) and Claude Code's prompt history (`claude-sync export` on the old Mac before wiping it; mac-setup runs `claude-sync import`). Claude Code's memories sync on their own through a private repo (`claude-memory`, docs/claude-memory-sync.md). `mac-setup` checks OneDrive is signed in first and reminds you to restore them.
 
 When workstation apps fail to install, the end-of-apply summary lists each one with its cause and the
 command that fixes it. Apps that are already installed in a way Homebrew can't take over (an installer
