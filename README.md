@@ -404,7 +404,7 @@ the computer name (renamed in SimpleMDM), Desktop & Documents in iCloud,
 Tailscale (name and tag), Remote Login, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
 `AdminAccount` from that repo's `tenant.psd1`), Zoom's video shortcut, workstation apps (Brewfile, vendor
-downloads, gridfinity-studio, licenses, HueForge plugins), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first
+downloads, Gridfinity Studio, licenses, HueForge plugins), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first
 backup run, macOS settings and the Dock, desktop widgets, the Finder sidebar favorites (set by hand from the list it prints: Home, `~/src`, Applications, Desktop, Downloads, iCloud Drive, OneDrive, Google Drive; no Recents, AirDrop or Documents), the printers (EPSON ET-3850 and Rollo X1040, added driverless with `lpadmin -m everywhere` when missing), Time Machine to echo-nas (virtual machines excluded), and the default browser. It ticks what's done, says what to do next, offers to do it when it
 can, and re-checks before moving on. Re-run it any time; `mac-setup --status` only checks.
 For apps with no Homebrew cask it opens the download page, waits for the file in `~/Downloads`

@@ -747,7 +747,7 @@ test_finder_sidebar_is_manual_and_lists_favorites() {
 test_gridfinity_missing() {
   rm -rf "$MAC_SETUP_APPS/Gridfinity Studio.app"
   run "$SCRIPT" --status
-  assert_open "gridfinity-studio installed"
+  assert_open "Gridfinity Studio installed"
 }
 
 test_settings_differ_shows_diff() {
@@ -783,7 +783,7 @@ test_server_skips_workstation_steps() {
   run "$SCRIPT_SERVER" --status
   assert_has "Role: server"; assert_done "Homebrew installed"   # it ran
   assert_lacks "Workstation apps installed"; assert_lacks "HueForge installed"
-  assert_lacks "gridfinity-studio installed"; assert_lacks "Slack signed in or activated"
+  assert_lacks "Gridfinity Studio installed"; assert_lacks "Slack signed in or activated"
   assert_lacks "Default browser is Chrome"
   assert_lacks "BetterTouchTool installed from folivora.ai"
   assert_lacks "macOS settings and Dock"; assert_lacks "Desktop widgets placed"
