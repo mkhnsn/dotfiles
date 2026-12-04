@@ -488,7 +488,7 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   server's ports and IDs) stays out. 3Dconnexion Home's own setting (news on startup off) is
   in app-prefs (`com.3dconnexion.3DMouseHome`).
 - Default browser: Chrome, set by `mac-setup` with `defaultbrowser` (macOS asks to confirm).
-- `app-prefs`: chosen app settings (Bartender, BetterMouse, AltTab, Stats, Festivitas,
+- `app-prefs`: chosen app settings (Bartender, including its hotkeys, BetterMouse, AltTab, Stats, Festivitas,
   OpenSCAD, KeyboardCleanTool) in `macos/prefs/`, allow-list only (`macos/prefs/allowlist`),
   so licenses and app state stay out of this public repo. `app-prefs export` on the Mac
   you changed them on, review and commit; `app-prefs apply` merges them in (runs on apply,
@@ -554,8 +554,8 @@ presets named Default, delete the older one.
 
 Caps Lock is the Hyper key (⌃⌥⇧⌘) on every keyboard, set in the preset; holding it alone for
 0.65 s and releasing toggles Caps Lock. Hyper+key shortcuts belong to BTT (see
-`macos/shortcuts.toml`), except Hyper+B and Hyper+/, which are Bartender's and set by hand
-(mac-setup's `bartender_keys` step). BTT only sees Caps Lock while System Settings › Keyboard ›
+`macos/shortcuts.toml`), except Hyper+B and Hyper+/, which are Bartender's (carried by app-prefs and checked by
+mac-setup's `bartender_keys` step). BTT only sees Caps Lock while System Settings › Keyboard ›
 Modifier Keys leaves it as Caps Lock; mac-setup's `capslock` step names any connected keyboard
 set otherwise there. It reads that setting, not `hidutil`'s live key mapping: BTT's Hyper key sets
 Caps Lock to No Action on every keyboard itself, so `hidutil` shows the same remap either way.

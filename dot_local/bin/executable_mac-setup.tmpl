@@ -398,12 +398,11 @@ check_zoom()       { confirmed zoom; }
 # them). Hyper is carbonModifiers 6912 (cmd 256 + shift 512 + option 2048 + control 4096);
 # key codes: B is 11, / is 44.
 bartender_key(){ defaults read com.surteesstudios.Bartender "KeyboardShortcuts_$1" 2>/dev/null | tr -d ' '; }
-check_bartender_keys(){
-  case "$(bartender_key showHiddenItems)" in *'"carbonModifiers":6912'*) ;; *) return 1 ;; esac
-  case "$(bartender_key showHiddenItems)" in *'"carbonKeyCode":11,'*|*'"carbonKeyCode":11}'*) ;; *) return 1 ;; esac
-  case "$(bartender_key quickSearch)" in *'"carbonModifiers":6912'*) ;; *) return 1 ;; esac
-  case "$(bartender_key quickSearch)" in *'"carbonKeyCode":44,'*|*'"carbonKeyCode":44}'*) ;; *) return 1 ;; esac
-}
+# hotkey_is <json> <modifiers> <keycode>: both fields match exactly, in either order.
+hotkey_is(){ case "$1" in *"\"carbonModifiers\":$2,"*|*"\"carbonModifiers\":$2}"*) ;; *) return 1 ;; esac
+             case "$1" in *"\"carbonKeyCode\":$3,"*|*"\"carbonKeyCode\":$3}"*) ;; *) return 1 ;; esac; }
+check_bartender_keys(){ hotkey_is "$(bartender_key showHiddenItems)" 6912 11 &&
+                        hotkey_is "$(bartender_key quickSearch)" 6912 44; }
 # Raycast's Generate TAP runs echo-m365's New-Tap.ps1, which needs that repo's saved Graph
 # sign-in (~/.mg/mg.authrecord.<TenantId>.json) to be its AdminAccount. Both come from the
 # repo's tenant.psd1; the record holds the account name, not a token.
@@ -544,7 +543,7 @@ EOR
 }
 help_m365_admin()  { if [ ! -f "$ECHO_M365/tenant.psd1" ]; then echo "Clone echo-m365 (ghq get unstable-studios/echo-m365), then sign in to the tenant."; return; fi
                      echo "Raycast's Generate TAP needs echo-m365 signed in as $(m365_setting AdminAccount). In a terminal: cd $ECHO_M365 && ./scripts/Connect-Tenant.ps1 -Disconnect && ./scripts/Connect-Tenant.ps1, and sign in as that account with its passkey. Disconnecting clears the shared Graph token cache, so mclean-iac needs its own sign-in again afterwards."; }
-help_bartender_keys(){ echo "In Bartender's settings, set the hotkey that shows hidden items to ⌃⌥⇧⌘B (Hyper+B) and the Command Bar's (its keyboard search of menu bar items) to ⌃⌥⇧⌘/ (Hyper+/); hold Caps Lock while recording them."; }
+help_bartender_keys(){ echo "The saved app settings (the app_prefs step) set these. Otherwise, in Bartender's settings, set the hotkey that shows hidden items to ⌃⌥⇧⌘B (Hyper+B) and the Command Bar's (its keyboard search of menu bar items) to ⌃⌥⇧⌘/ (Hyper+/); hold Caps Lock while recording them."; }
 help_zoom()        { echo "Zoom > Settings > Keyboard Shortcuts > Start/Stop Video: set it to ⌃⇧⌘V. The Stream Deck camera key sends that through BTT, and ⇧⌘V is Raycast's Clipboard History."; }
 help_ws_apps()    { echo "Apps from Brewfile.workstation are missing. App Store apps need you signed in to the App Store first (open App Store > Sign In)."
                     command -v brew-why >/dev/null 2>&1 && brew-why --brewfile "$(chezmoi source-path)/Brewfile.workstation" 2>/dev/null | sed 's/^/    /'; true; }

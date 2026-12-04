@@ -1443,8 +1443,6 @@ test_doppler_repos_signs_in_first_and_skips_servers() {
   assert_lacks "Doppler set up in each repo with a doppler.yaml"
 }
 
-# ---- Run -------------------------------------------------------------------------
-
 test_bartender_keys_read_from_bartender() {
   run "$SCRIPT" --status
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
@@ -1456,7 +1454,21 @@ test_bartender_keys_read_from_bartender() {
   stub defaults 'exit 1'
   run "$SCRIPT" --status
   assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Fields in the other order still count.
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonKeyCode\":11,\"carbonModifiers\":6912}" ;; *quickSearch*) echo "{\"carbonKeyCode\":44,\"carbonModifiers\":6912}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  # Key code 110 isn't 11, and 69120 isn't 6912.
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":110}" ;; *quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+  stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonModifiers\":69120,\"carbonKeyCode\":11}" ;; *quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
+  run "$SCRIPT" --status
+  assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
 }
+
+# ---- Run -------------------------------------------------------------------------
+
 
 tests="$(grep -oE '^test_[a-z0-9_]+' "$0")"
 for name in $tests; do
@@ -1467,4 +1479,3 @@ done
 echo
 echo "$((PASS)) tests, $FAIL failure(s) ($("$RUN_BASH" -c 'echo $BASH_VERSION'))"
 [ "$FAIL" -eq 0 ]
-
