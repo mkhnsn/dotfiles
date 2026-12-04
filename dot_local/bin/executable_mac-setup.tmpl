@@ -177,6 +177,29 @@ $EXPORTS
 EOF2
 }
 
+# Printers: CUPS queue | description | device URI (from `lpstat -v` on a Mac that has them).
+# Both are AirPrint (IPP Everywhere) printers, added driverless with `lpadmin -m everywhere`,
+# which builds the queue from what the printer reports over IPP; drivers are deprecated in
+# CUPS. https://www.cups.org/doc/admin.html ("IPP Everywhere", "-m everywhere")
+PRINTERS="EPSON_ET_3850_Series|EPSON ET-3850|dnssd://EPSON%20ET-3850%20Series._ipps._tcp.local./?uuid=cfe92100-67c4-11d4-a45f-dccd2f45a193
+Rollo_X1040|Rollo X1040|dnssd://Rollo%20X1040._ipps._tcp.local./?uuid=f9d9271d-5736-3778-6533-d6c69d82ffc9"
+printer_field() { printf '%s\n' "$PRINTERS" | awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}'; }
+printer_steps() { local q d
+  while IFS='|' read -r q d _; do echo "printer:$q|Printer $d added|Settings"; done <<EOF2
+$PRINTERS
+EOF2
+}
+# Finder sidebar favorites, in order. Set by hand: nothing supported writes them on current
+# macOS (LSSharedFileList is deprecated; reading it still works, writing wasn't trusted).
+CLOUD="$HOME/Library/CloudStorage"
+gdrive_dir() { local d; for d in "$CLOUD"/GoogleDrive-*/"My Drive"; do [ -d "$d" ] && { echo "$d"; return 0; }; done; return 1; }
+tilde() { printf '%s' "$1" | sed "s|^$HOME|~|"; }
+sidebar_list() { local g
+  printf 'Home (~), ~/src, Applications, Desktop, Downloads, iCloud Drive, OneDrive - Unstable Studios (%s), ' "$(tilde "$CLOUD/OneDrive-UnstableStudios")"
+  if g="$(gdrive_dir)"; then printf 'Google Drive (%s).\n' "$(tilde "$g")"
+  else printf 'Google Drive (not signed in yet: add its My Drive once the Google Drive app is signed in).\n'; fi
+}
+
 default_browser() {
   defaults read "$HOME/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure" LSHandlers 2>/dev/null |
     awk 'BEGIN{RS="}"} /LSHandlerURLScheme = http;/ { if (match($0,/LSHandlerRoleAll = "[^"]*"/)) print substr($0,RSTART+20,RLENGTH-21) }'
@@ -384,6 +407,8 @@ check_m365_admin() { local tid admin
                      [ -n "$tid" ] && [ -n "$admin" ] &&
                        tr -d ' \t\n' < "$HOME/.mg/mg.authrecord.$tid.json" 2>/dev/null | grep -qiF "\"username\":\"$admin\""; }
 check_widgets()    { confirmed widgets; }
+check_printer()    { LC_ALL=C lpstat -v 2>/dev/null | grep -q "^device for $1:"; }
+check_finder_sidebar() { confirmed finder_sidebar; }
 check_remote()     { confirmed remote; }
 # Casks whose app is already installed in a way Homebrew can't take over (see brew-why).
 ws_skip()          { command -v brew-why >/dev/null 2>&1 && brew-why --skip --brewfile "$(chezmoi source-path)/Brewfile.workstation" 2>/dev/null; }
@@ -543,6 +568,10 @@ help_tm_no_vms()  { echo "Keep virtual machines out of Time Machine: tmutil adde
 help_defaults()   { echo "macOS settings or the Dock differ from the dotfiles:"; mac-defaults --diff 2>/dev/null | sed 's/^/    /'; }
 help_browser()    { echo "Make Google Chrome the default browser. macOS shows a dialog: choose Use Chrome, then press Enter here."; }
 help_streamdeck() { local v; v="$(streamdeck_major)"; echo "Stream Deck is ${v:-not installed}${v:+.x}; Claude Code's StreamDeck MCP server needs 8. Install the Stream Deck 8 beta from elgato.com (Downloads > Stream Deck) over it; it keeps your profiles."; }
+help_printer()     { echo "Add the $(printer_field "$1" 2) printer (queue $1) driverless (IPP Everywhere). It must be on and reachable on this network: lpadmin reads its capabilities from it. Address: $(printer_field "$1" 3)"; }
+help_finder_sidebar() { echo "Set Finder's sidebar favorites by hand, in this order (drag folders into the sidebar; the action opens Finder):"
+                        echo "    $(sidebar_list)"
+                        echo "    Remove Recents, AirDrop and Documents (untick them in Finder > Settings > Sidebar)."; }
 help_widgets()     { echo "Add the desktop widgets by hand: right-click the desktop > Edit Widgets, and match your other Mac. Their layout and settings are in protected containers that can't be exported. Widget style, Dim widgets and iPhone widgets are in System Settings > Desktop & Dock > Widgets; showing widgets on the desktop and in Stage Manager is set by the macOS settings step."; }
 help_remote()     { echo "Start a Ninja Remote session to this Mac and approve Screen Recording for ncstreamer (MDM can't grant it)."; }
 
@@ -713,6 +742,9 @@ act_bartender_keys(){ open -a "Bartender 7" 2>/dev/null || open -a Bartender; }
 act_m365_admin()  { [ -f "$ECHO_M365/tenant.psd1" ] || return 1
                     ( cd "$ECHO_M365" && pwsh -NoProfile -File scripts/Connect-Tenant.ps1 -Disconnect &&
                       pwsh -NoProfile -File scripts/Connect-Tenant.ps1 ); }
+act_printer()     { lpadmin -p "$1" -E -D "$(printer_field "$1" 2)" -v "$(printer_field "$1" 3)" -m everywhere -o printer-is-shared=false ||
+                      { echo "    lpadmin failed. If the printer is on and reachable, run it again with sudo."; return 1; }; }
+act_finder_sidebar() { open "$HOME"; }
 act_widgets()     { open "x-apple.systempreferences:com.apple.Desktop-Settings.extension"; }
 
 # ---- Steps, in order: id | title | phase -------------------------------------------
@@ -780,20 +812,22 @@ ninja_backup|Ninja Backup deployed to this Mac|Apps
 ninja_backup_run|First Ninja Backup run succeeded|Apps
 defaults|macOS settings and Dock|Settings
 widgets|Desktop widgets placed|Settings
+finder_sidebar|Finder sidebar favorites set|Settings
+$(printer_steps)
 timemachine|Time Machine backs up to echo-nas|Settings
 tm_no_vms|Virtual machines kept out of Time Machine|Settings
 browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins license app_prefs spacemouse onedrive raycast_backup export vm streamdeck defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins license app_prefs spacemouse onedrive raycast_backup export vm streamdeck finder_sidebar printer defaults timemachine tm_no_vms browser "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
   else case "$WORKSTATION_ONLY" in *" $1 "*) return 1 ;; esac; fi
 }
 
-MANUAL=" escrow remote ninja_backup_run license hueforge_plugins op_browser export vm raycast_sync raycast_local zoom bartender_keys widgets "   # steps confirmed by hand, remembered in $STATE_DIR
+MANUAL=" escrow remote ninja_backup_run license hueforge_plugins op_browser export vm raycast_sync raycast_local zoom bartender_keys widgets finder_sidebar "   # steps confirmed by hand, remembered in $STATE_DIR
 
 has_fn() { type "$1" >/dev/null 2>&1; }
 # Print the prompt ourselves: `read -p` only shows it when input is a terminal.

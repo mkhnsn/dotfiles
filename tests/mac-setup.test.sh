@@ -91,6 +91,9 @@ setup() {
   mark_done zoom
   mark_done bartender_keys
   mark_done widgets
+  mark_done finder_sidebar
+  printf 'device for EPSON_ET_3850_Series: dnssd://a\ndevice for Rollo_X1040: dnssd://b\n' > "$T/lpstat"
+  stub lpstat "cat $T/lpstat"
   mkdir -p "$MAC_SETUP_ONEDRIVE/Apps/Mac app exports/Raycast/Test-Mac"
   touch "$MAC_SETUP_ONEDRIVE/Apps/Mac app exports/Raycast/Test-Mac/Raycast.rayconfig"
   stub app-prefs 'exit 0'
@@ -568,9 +571,9 @@ test_manual_steps_start_open() {
   assert_open "Virtual machines moved"; assert_open "Ninja Remote Screen Recording approved"
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
-  assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"
+  assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
   assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
-  assert_has "31 step(s) left"
+  assert_has "32 step(s) left"
 }
 
 test_workstation_apps_missing() {
@@ -685,6 +688,52 @@ test_spacemouse_settings_differ() {
   assert_open "SpaceMouse settings applied"
   run "$SCRIPT_SERVER" --status
   assert_lacks "SpaceMouse settings applied"
+}
+
+# A missing printer is added driverless (IPP Everywhere) with its saved address; servers skip it.
+test_printer_missing_is_added() {
+  printf 'device for Rollo_X1040: dnssd://b\n' > "$T/lpstat"
+  run "$SCRIPT" --status
+  assert_rc 1; assert_open "Printer EPSON ET-3850 added"; assert_done "Printer Rollo X1040 added"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Printer EPSON ET-3850 added"
+  stub lpadmin "echo \"\$*\" >> $T/lpadmin.log; echo \"device for \$2: \$7\" >> $T/lpstat"
+  printf 'y\n\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "driverless (IPP Everywhere)"
+  grep -qxF -- "-p EPSON_ET_3850_Series -E -D EPSON ET-3850 -v dnssd://EPSON%20ET-3850%20Series._ipps._tcp.local./?uuid=cfe92100-67c4-11d4-a45f-dccd2f45a193 -m everywhere -o printer-is-shared=false" "$T/lpadmin.log" ||
+    fail "lpadmin: $(cat "$T/lpadmin.log" 2>/dev/null)"
+  assert_done "Printer EPSON ET-3850 added"
+}
+
+test_printer_add_failure_says_what_to_do() {
+  printf 'device for Rollo_X1040: dnssd://b\n' > "$T/lpstat"
+  stub lpadmin 'echo "lpadmin: Unable to connect" >&2; exit 1'
+  printf 'y\ns\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "lpadmin failed. If the printer is on and reachable, run it again with sudo."
+  run "$SCRIPT" --status
+  assert_open "Printer EPSON ET-3850 added"
+}
+
+# Set by hand (no supported way to write the favorites); the help lists them, with Google
+# Drive's folder when it's signed in.
+test_finder_sidebar_is_manual_and_lists_favorites() {
+  rm -f "$XDG_STATE_HOME/mac-setup/finder_sidebar"
+  run "$SCRIPT" --status
+  assert_open "Finder sidebar favorites set"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Finder sidebar favorites set"
+  printf 'n\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Home (~), ~/src, Applications, Desktop, Downloads, iCloud Drive, OneDrive - Unstable Studios (~/Library/CloudStorage/OneDrive-UnstableStudios)"
+  assert_has "Google Drive (not signed in yet"
+  assert_has "Remove Recents, AirDrop and Documents"
+  mkdir -p "$HOME/Library/CloudStorage/GoogleDrive-me@example.com/My Drive"
+  printf 'n\ny\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Google Drive (~/Library/CloudStorage/GoogleDrive-me@example.com/My Drive)."
+  assert_done "Finder sidebar favorites set"
 }
 
 test_gridfinity_missing() {
