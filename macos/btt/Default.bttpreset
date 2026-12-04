@@ -2796,6 +2796,130 @@
           "BTTTriggerOnDown" : 1,
           "BTTTriggerType" : 0,
           "BTTUUID" : "F4854346-9F13-59A9-A35D-57B96D01FE30"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only window-next-display key",
+              "BTTTriggerParentUUID" : "027472ED-FF61-540B-A6C7-CAA2FBB8CD46",
+              "BTTUUID" : "62D0D748-65DB-5826-A8C9-30131A19CDE7"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "window-next-display",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "027472ED-FF61-540B-A6C7-CAA2FBB8CD46",
+              "BTTUUID" : "5B1FCA58-146E-5124-A438-B9C321D2EDD5"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Window: next display",
+          "BTTOrder" : 75,
+          "BTTShortcutKeyCode" : 106,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "027472ED-FF61-540B-A6C7-CAA2FBB8CD46"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only mic-mute key",
+              "BTTTriggerParentUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49",
+              "BTTUUID" : "EA93E691-A47F-5476-A2DD-E433BA9A3115"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "mic-mute",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49",
+              "BTTUUID" : "396F7BA3-5BF8-54A8-B63A-1F51072611CD"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Mic: toggle mute (all apps)",
+          "BTTOrder" : 76,
+          "BTTShortcutKeyCode" : 64,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only keep-awake key",
+              "BTTTriggerParentUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5",
+              "BTTUUID" : "A457CEBE-0B48-5A30-BF1E-27C64F7732D9"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "keep-awake",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5",
+              "BTTUUID" : "67EE3859-BDEA-5815-8F19-163A6297C44E"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Keep Awake: toggle (display and system stay on)",
+          "BTTOrder" : 77,
+          "BTTShortcutKeyCode" : 79,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only cheat-sheet key",
+              "BTTTriggerParentUUID" : "44CD784B-286E-5F25-86B9-E5093590B765",
+              "BTTUUID" : "1A777E27-8C0D-51E3-BB96-05560E0607E3"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "cheat-sheet",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "44CD784B-286E-5F25-86B9-E5093590B765",
+              "BTTUUID" : "433A7D73-C824-55C0-BF71-52C16DA2EF1A"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Cheat sheet: every trigger, its keys, the next hint",
+          "BTTOrder" : 78,
+          "BTTShortcutKeyCode" : 80,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "44CD784B-286E-5F25-86B9-E5093590B765"
         }
       ]
     },
@@ -2881,6 +3005,37 @@
           "BTTTriggerOnDown" : 1,
           "BTTTriggerType" : 0,
           "BTTUUID" : "DF8A32A5-E3B1-587F-8DED-3D572A1EDCF5"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only camera-meet key",
+              "BTTTriggerParentUUID" : "E9646343-EB52-5A7A-8D11-62A2C9B303CA",
+              "BTTUUID" : "BB5FFCDA-BD9B-5A9F-948C-4DADE909EB1F"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "camera-meet",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "E9646343-EB52-5A7A-8D11-62A2C9B303CA",
+              "BTTUUID" : "FD755CCF-9753-550C-B1DE-99C597C8EF9E"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Camera: Meet video on/off (sends ⌘E)",
+          "BTTOrder" : 2,
+          "BTTShortcutKeyCode" : 105,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "E9646343-EB52-5A7A-8D11-62A2C9B303CA"
         }
       ]
     },
@@ -2954,6 +3109,37 @@
           "BTTTriggerOnDown" : 1,
           "BTTTriggerType" : 0,
           "BTTUUID" : "CD4BEB86-BA67-5AB6-BB66-459804A2FA7D"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only camera-teams key",
+              "BTTTriggerParentUUID" : "3841B143-6758-5F60-B5C3-127541A93A74",
+              "BTTUUID" : "7F4200B9-6BA3-50B1-9E99-F6B865DC41DF"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "camera-teams",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "3841B143-6758-5F60-B5C3-127541A93A74",
+              "BTTUUID" : "158D621B-2267-5FAF-A87C-7D78C504E3BC"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Camera: Teams video on/off (sends ⇧⌘O)",
+          "BTTOrder" : 2,
+          "BTTShortcutKeyCode" : 105,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "3841B143-6758-5F60-B5C3-127541A93A74"
         }
       ]
     },
@@ -3027,6 +3213,37 @@
           "BTTTriggerOnDown" : 1,
           "BTTTriggerType" : 0,
           "BTTUUID" : "7137FD02-5937-58C6-9A9A-6B7BF811350F"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only camera-zoom key",
+              "BTTTriggerParentUUID" : "33257CE9-1A23-5956-ACB4-CA9B1E9DF4E4",
+              "BTTUUID" : "73184749-48BE-5B1C-8E5E-793321481D15"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "camera-zoom",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "33257CE9-1A23-5956-ACB4-CA9B1E9DF4E4",
+              "BTTUUID" : "03560A7E-8561-5A81-B550-79A5D35F8BD0"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Camera: Zoom video on/off",
+          "BTTOrder" : 2,
+          "BTTShortcutKeyCode" : 105,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 8388608,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "33257CE9-1A23-5956-ACB4-CA9B1E9DF4E4"
         }
       ]
     }
