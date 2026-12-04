@@ -2,6 +2,23 @@
 
 Which key does what, and where each one lives. No private keys are in this repo.
 
+## Where secrets live
+
+- **Machine secrets** (what templates and helpers read without a person): Doppler, project
+  `dotfiles`. Config `base` holds all of them (`NTFY_USER_KEY`, `NTFY_API_TOKEN`,
+  `HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`, `CF_MCP_TOKEN`) for the Macs, echo-turbine and
+  echo-macaroni; config `wsl` holds only the ntfy pair, for WSL boxes. Which config holds which
+  keys: `.chezmoitemplates/doppler-keys`.
+- **Human secrets** (the SSH agent and the keys below, git commit signing, logins): 1Password,
+  the app. The only template that still reads 1Password is the JFrog one on `dev_openshift`
+  machines (`Automation` vault, until #204).
+- **Doppler access on a new machine**: `doppler login` on a workstation. A headless box gets a
+  read-only service token scoped to its config (`dotfiles/base`, or `dotfiles/wsl` on WSL),
+  saved for the home folder: `doppler configure set token <token> --scope ~` (`/` on WSL; start
+  the line with a space to keep it out of history). Never your own login on a server.
+- **Away from the desk**: the fallback key below stands in for 1Password (see the end of SSH
+  keys); machine secrets never need the desk. README, "Where secrets live", has the details.
+
 ## SSH keys
 
 | Key | Lives in | Used for |
@@ -24,6 +41,10 @@ echo-turbine's `service` key is a prerequisite of the echo-core playbooks; Ansib
 fallback key when `~/.config/git/away-from-desk.sh` says nobody can approve a 1Password
 prompt: `CLAUDECODE` (Claude Code, Remote Control), `SSH_CONNECTION` or `SSH_CLIENT` (ssh,
 mosh), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`git-ssh` only on macOS).
+Both need the fallback key to exist; without it they pass through to 1Password. `ssh-sign`
+rewrites only `-Y sign` calls, so verification (`git log --show-signature`) is unchanged.
+A tmux pane opened at the desk keeps no `SSH_CONNECTION` after a later mosh attach; open a new
+pane. `tests/away-from-desk.test.sh` covers each case.
 
 ## Commit signing
 
