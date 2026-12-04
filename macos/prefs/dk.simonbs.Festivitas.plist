@@ -91,13 +91,15 @@
 		</array>
 	</array>
 	<key>menuBarStringLights_colorMode</key>
-	<string>multiColor</string>
+	<string>"multiColor"</string>
 	<key>menuBarStringLights_fadesWhenMouseIsNearby</key>
-	<false/>
+	<true/>
 	<key>menuBarStringLights_isEnabled</key>
 	<true/>
+	<key>menuBarStringLights_lightSequenceID</key>
+	<string>"builtin.sequence.oval"</string>
 	<key>menuBarStringLights_movesWhenMouseIsNearby</key>
-	<true/>
+	<false/>
 	<key>menuBarStringLights_multiColors</key>
 	<array>
 		<array>
@@ -161,18 +163,26 @@
 	<key>menuBarStringLights_pattern</key>
 	<string>twinkle</string>
 	<key>menuBarStringLights_patternSpeed</key>
-	<real>0.30000001192092896</real>
+	<real>0.3505554795265198</real>
 	<key>menuBarStringLights_patternWaveLengthFraction</key>
 	<real>0.4000000059604645</real>
-	<key>menuBarStringLights_shapeSequence</key>
-	<string>"oval"</string>
 	<key>menuBarStringLights_windowLevel</key>
 	<string>float</string>
 	<key>snowRepulsionFactor</key>
-	<real>0.5</real>
+	<real>0.6847022771835327</real>
+	<key>snowSettlesOnScreens</key>
+	<true/>
+	<key>snowSettlesOnWindows</key>
+	<true/>
+	<key>snowSizeFactor</key>
+	<real>0.41193342208862305</real>
+	<key>snowSpeedFactor</key>
+	<real>0.2777308523654938</real>
+	<key>snowWindDirectionFactor</key>
+	<real>0.5555555820465088</real>
 	<key>snowWindowLevel</key>
 	<string>desktop</string>
 	<key>snowflakeCountFactor</key>
-	<real>0.32266682386398315</real>
+	<real>0.21846497058868408</real>
 </dict>
 </plist>
