@@ -38,11 +38,7 @@ Notes:
 
 - Run it as your own user in Terminal, not as root or from an RMM shell (Ninja's terminal runs as root)
 - macOS: installs Homebrew first if it's missing, which also installs the Command Line Tools (git); it asks for your password
-- Full setup: templates read Doppler, so `chezmoi apply` doesn't need 1Password. Only
-  `dev_openshift` machines (the JFrog template, until #204) run `.install-password-manager.sh`
-  (a chezmoi `read-source-state.pre` hook) before any template is rendered; it installs 1Password
-  and its CLI on macOS and waits while you sign in and turn on Settings > Developer >
-  Integrate with 1Password CLI
+- Full setup: templates read Doppler, so `chezmoi apply` doesn't need 1Password
 - Works on Linux too — installs chezmoi and applies dotfiles in one step
 
 ---
@@ -67,15 +63,14 @@ For the full experience (Homebrew packages, 1Password, etc.), use option 2 inste
 ### 4. WSL / headless full setup
 
 Machine secrets come from Doppler: give the box a read-only Doppler service token first (see
-[Where secrets live](#where-secrets-live)). A 1Password service account is needed only on
-`dev_openshift` machines, for the JFrog template (until #204): there is no Linux 1Password
-desktop app, so the CLI can't use desktop-app integration and reads with a
-**1Password service-account token** instead.
+[Where secrets live](#where-secrets-live)); `chezmoi apply` doesn't need 1Password. A
+**1Password service-account token** is optional: there is no Linux 1Password desktop app, so
+it's how the `op` CLI signs in on such a box.
 
-**One-time provisioning (in 1Password):**
+**One-time provisioning (in 1Password), only if you want `op` there:**
 
-1. Create a custom vault named `Automation` for the items templates read (the built-in
-   `Private` vault can't be shared with service accounts).
+1. Create a custom vault named `Automation` for the items you want `op` to read there (the
+   built-in `Private` vault can't be shared with service accounts).
 2. Create a service account with read access to `Automation`; copy its token.
 
 The ntfy keys come from Doppler, not 1Password (see [Doppler](#doppler)). On WSL,
@@ -91,7 +86,7 @@ line can drop the leading space, so check it's there:
 **Install:**
 
 ```bash
-export OP_SERVICE_ACCOUNT_TOKEN=ops_...
+export OP_SERVICE_ACCOUNT_TOKEN=ops_...   # optional, see above
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mkhnsn/dotfiles/main/install.sh)"
 ```
 
@@ -102,8 +97,8 @@ init-apply-purge instead.)
 
 `chezmoi init` sees the token and records `op_mode = "service"`; on Linux, WSL and macOS
 servers alike, `run_05-op-service-token.sh.tmpl` saves the token to
-`~/.config/op/service-account.env` (0600), which `env.zsh` sources, so later `chezmoi apply`
-runs and fresh shells stay authenticated without re-exporting it. `~/.zshenv` also adds both
+`~/.config/op/service-account.env` (0600), which `env.zsh` sources, so fresh
+shells stay authenticated without re-exporting it. `~/.zshenv` also adds both
 `~/.local/bin` and `~/bin` to PATH, for every zsh, so `chezmoi` is found regardless of where the
 installer placed it.
 
@@ -158,7 +153,7 @@ Two notes:
 
 #### General dev tools on Linux
 
-On full-setup Linux machines (and `dev_openshift` ones), `run_linux-dev-tools.sh.tmpl` installs
+On full-setup Linux machines, `run_linux-dev-tools.sh.tmpl` installs
 the tools macOS gets from the `Brewfile` (every apply; each step retries until its tool is there):
 
 - **mise** in `~/.local/bin`, a pinned release checked against its SHA-256 (Fedora doesn't
@@ -195,7 +190,7 @@ macOS, `run_linux-dev-tools.sh.tmpl` on Linux. `run_after_mise-1-install.sh.tmpl
   (until then it leaves fnm's files for a retry and adds a todo; a marker in
   `~/.local/state/dotfiles` records that it ran). `env.zsh` stops running fnm on the first apply
   regardless, so until mise works a shell gets whatever other Node the machine has
-  (echo-turbine: `/usr/bin/node`; a WSL `dev_openshift` machine may have none). It removes what the fnm setup left: `~/.local/bin/fnm`, fnm's Node versions
+  (echo-turbine: `/usr/bin/node`; a WSL box may have none). It removes what the fnm setup left: `~/.local/bin/fnm`, fnm's Node versions
   (`~/.local/share/fnm`), the `pnpm`/`pnpx` links in `~/.local/bin` that point into fnm or
   `~/.local/share/pnpm-standalone`, and that directory.
   Other Node installs, the rest of `~/.local/bin` and pnpm's store stay; `npm i -g` packages
@@ -204,34 +199,6 @@ macOS, `run_linux-dev-tools.sh.tmpl` on Linux. `run_after_mise-1-install.sh.tmpl
 - Server Macs keep Homebrew `node` and `pnpm`, installed by echo-core's `echo-macaroni-base.yml`: they're the CI runner
   pool's tools (echo-macaroni's runners run with `/opt/homebrew/bin` first; echo-core
   `runners/macos/tools.txt`), not the dev toolchain.
-
-#### OpenShift client dev toolchain (`dev_openshift`)
-
-Opt-in additions for the OpenShift client engagement, and nothing else: with it off, a machine
-is missing only what that work needs. Enable it at init by answering yes to
-the "OpenShift dev toolchain?" prompt, seeding `DOTFILES_OPENSHIFT=1` in the env, or setting
-`dev_openshift = true` in the chezmoi config. It's off by default.
-
-When on, **inside WSL/Linux**:
-
-- `run_after_dev-openshift.sh.tmpl` (every apply, idempotent) installs **Node 22 and 24** with
-  mise (the versions the client repos pin; a repo gets 22 from its `.nvmrc`, `.node-version` or
-  `devEngines.runtime`, and 24 is the default otherwise) and **Helm 3.x** natively in
-  `~/.local/bin` (the Windows Helm is 4.x, which breaks Helm 3 charts).
-- On WSL it **symlinks the Windows binaries** `podman` and `oc` into `~/.local/bin` (the
-  FIPS-approved Windows builds; chezmoi shims, it does not install them). Git stays WSL-native
-  on purpose. If a `.exe` isn't found, apply still succeeds and prints a hint.
-- `~/.config/shell/openshift.zsh` (`KUBECONFIG`, `k` and `kubectl` as `oc`, `ansiblevenv`) and
-  `crc-hosts` are deployed.
-- The JFrog credentials, the `~/src/ngde` workspace clone and the work git identity apply.
-
-> Path-translation caveat: the shimmed `podman`/`oc` are Windows binaries, so paths you
-> pass them are Windows paths — use `wslpath -w` when handing them a WSL path.
-
-The Windows side is a separate, explicit step — run **`scripts/windows-client.ps1`** once from
-**Windows PowerShell** (the repo is reachable at `\\wsl$\<distro>\home\<you>\.local\share\chezmoi\`).
-It installs Podman, Podman Desktop, Git for Windows (winget) and `oc` (public mirror); Helm is not installed on Windows.
-**CRC and its FIPS bundle** need a Red Hat pull secret and are printed as manual steps.
 
 ---
 
@@ -718,10 +685,9 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
 | Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`) | Doppler, project `dotfiles`: config `base` (all five) for the Macs, echo-turbine and echo-macaroni; config `wsl` (the ntfy pair only) for WSL boxes | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers` |
 | Human secrets: SSH keys (agent), git commit signing, logins | 1Password (the app and its SSH agent) | ssh, `git-ssh`, `ssh-sign`, you |
 | Per-machine fallback key `~/.ssh/id_ed25519_remote` | On disk, one per machine | `git-ssh` and `ssh-sign` away from the desk (below) |
-| JFrog credentials (`dev_openshift` machines only, until #204) | 1Password, `Automation` vault | `dot_config/private_jfrog-env.tmpl` |
 
-Nothing in `chezmoi apply` needs 1Password except that JFrog template; every other secret a
-template or helper reads comes from Doppler. `docs/keys.md` lists the SSH keys.
+Nothing in `chezmoi apply` needs 1Password; every secret a template or helper reads comes
+from Doppler. `docs/keys.md` lists the SSH keys.
 
 **A new machine's Doppler access.** `doppler login` on a workstation (you're there to approve
 it in the browser). A headless box (a server, a WSL box) gets a read-only service token scoped
@@ -748,9 +714,8 @@ apps have `0` or `application.*`). There, and also when there's no 1Password age
 untouched) and `git-ssh` authenticates with it (`IdentityAgent=none`, so 1Password is never
 asked; the missing-socket case counts on macOS only, since Linux uses other agents). Without
 the fallback key both pass through to 1Password. Machine secrets don't wait on an approval prompt:
-Doppler reads with its saved login or token, and the MCP tokens are read from the Keychain. In
-account mode an apply over SSH skips the JFrog file (left as it is) instead of failing on
-`op`. Known gap: a tmux pane opened at the desk keeps no `SSH_CONNECTION` when you later
+Doppler reads with its saved login or token, and the MCP tokens are read from the Keychain.
+Known gap: a tmux pane opened at the desk keeps no `SSH_CONNECTION` when you later
 attach over mosh; new panes do. `tests/away-from-desk.test.sh` covers the cases.
 
 ## Doppler
@@ -762,7 +727,7 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
 
 - The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
   and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
-  `wsl`, for the Enfuse laptop, only the ntfy keys.
+  `wsl`, for WSL boxes, only the ntfy keys.
 - Workstations use Mike's `doppler login`; headless boxes a read-only service token for their
   config (echo-macaroni: `dotfiles/base` at scope `~`; the WSL laptop: `dotfiles/wsl` at scope
   `/`). See [Where secrets live](#where-secrets-live).

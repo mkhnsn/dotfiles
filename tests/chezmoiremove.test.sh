@@ -1,6 +1,6 @@
 #!/bin/bash
-# .chezmoiremove: chezmoi apply removes exactly the targets that moved to the unst plugin,
-# and nothing the dotfiles still deploy.
+# .chezmoiremove: chezmoi apply removes exactly the targets that moved to the unst plugin or
+# out of the dotfiles (#204), and nothing the dotfiles still deploy.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FAIL=0
@@ -28,7 +28,11 @@ want=".claude/skills/doctor
 .claude/scripts/nudge-echo-libs.sh
 .claude/scripts/post-edit-lint.sh
 .claude/scripts/guard-destructive.sh
-.local/bin/cf-mcp-headers"
+.local/bin/cf-mcp-headers
+.config/jfrog-env
+.config/shell/openshift.zsh
+.config/git/work.gitconfig
+.local/bin/crc-hosts"
 if [ "$got" = "$want" ]; then echo "ok   exact list"; else echo "FAIL list differs:"; diff <(echo "$want") <(echo "$got"); FAIL=1; fi
 # Exact paths only: a glob could reach a kept file.
 if printf '%s\n' "$got" | grep -q '[][*?{}]'; then echo "FAIL glob characters in the list"; FAIL=1; else echo "ok   no globs"; fi
@@ -36,7 +40,9 @@ if printf '%s\n' "$got" | grep -q '[][*?{}]'; then echo "FAIL glob characters in
 for keep in .claude/skills/dotfiles-doctor .claude/skills/dotfiles-doctor/SKILL.md .claude/rules \
   .claude/rules/cloudflare.md .claude/rules/frontend.md .claude/rules/github-actions.md .claude/rules/node.md \
   .claude/scripts/ha-session.sh .claude/scripts/statusline.sh .claude/CLAUDE.md .claude/settings.json \
-  .local/bin/claude-memory .local/bin/claude-sync .claude .claude/skills .claude/agents .claude/scripts .local/bin; do
+  .local/bin/claude-memory .local/bin/claude-sync .claude .claude/skills .claude/agents .claude/scripts .local/bin \
+  .config .config/shell .config/shell/env.zsh .config/shell/aliases.zsh .config/git .config/git/ssh-sign \
+  .local/bin/helm .local/bin/podman .local/bin/oc .gitconfig .gitconfig.local; do
   if printf '%s\n' "$got" | grep -qxF "$keep"; then echo "FAIL removes kept $keep"; FAIL=1; fi
 done
 [ "$FAIL" -eq 0 ] && echo "ok   kept paths not listed"

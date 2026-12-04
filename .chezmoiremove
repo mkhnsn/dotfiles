@@ -1,8 +1,9 @@
 # Targets older versions deployed that this one doesn't: the skill renamed to dotfiles-doctor,
 # the guard-destructive hook script that #94 replaced with auto mode and guard-main-branch,
-# and what moved to the unst plugin (unstable-studios/claude-plugins), so the plugin's skills
-# and agents don't load twice. chezmoi apply removes them. Exact paths, relative to $HOME;
-# tests/chezmoiremove.test.sh checks the list.
+# what moved to the unst plugin (unstable-studios/claude-plugins), so the plugin's skills
+# and agents don't load twice, and the client setup that moved out (#204), so its
+# credentials file, shell helpers and git identity don't linger. chezmoi apply removes
+# them. Exact paths, relative to $HOME; tests/chezmoiremove.test.sh checks the list.
 .claude/skills/doctor
 .claude/skills/apple-app
 .claude/skills/coding-rules
@@ -27,3 +28,7 @@
 .claude/scripts/post-edit-lint.sh
 .claude/scripts/guard-destructive.sh
 .local/bin/cf-mcp-headers
+.config/jfrog-env
+.config/shell/openshift.zsh
+.config/git/work.gitconfig
+.local/bin/crc-hosts

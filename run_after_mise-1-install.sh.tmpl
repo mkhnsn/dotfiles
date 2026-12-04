@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if or (eq .chezmoi.os "darwin") (and (eq .chezmoi.os "linux") (or .full_setup (dig "dev_openshift" false .))) -}}
+{{ if or (eq .chezmoi.os "darwin") (and (eq .chezmoi.os "linux") .full_setup) -}}
 
 {{ template "todo.sh" }}
 

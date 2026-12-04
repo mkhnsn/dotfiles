@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if and (eq .chezmoi.os "linux") (or .full_setup (dig "dev_openshift" false .)) -}}
+{{ if and (eq .chezmoi.os "linux") .full_setup -}}
 
 {{ template "todo.sh" }}
 
 # General dev tools on Linux: mise (Node and pnpm), Python venv and Ansible. macOS gets mise,
-# uv and ansible from the Brewfile. Not part of `dev_openshift`: that flag only adds what the
-# client work needs (run_after_dev-openshift).
+# uv and ansible from the Brewfile.
 # Plain run_ (every apply, after run_install-packages has installed curl, unzip and uv): each
 # step checks for its own tool, so a failed download is retried on the next apply.
 

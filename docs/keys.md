@@ -10,8 +10,7 @@ Which key does what, and where each one lives. No private keys are in this repo.
   echo-macaroni; config `wsl` holds only the ntfy pair, for WSL boxes. Which config holds which
   keys: `.chezmoitemplates/doppler-keys`.
 - **Human secrets** (the SSH agent and the keys below, git commit signing, logins): 1Password,
-  the app. The only template that still reads 1Password is the JFrog one on `dev_openshift`
-  machines (`Automation` vault, until #204).
+  the app. No template reads 1Password.
 - **Doppler access on a new machine**: `doppler login` on a workstation. A headless box gets a
   read-only service token scoped to its config (`dotfiles/base`, or `dotfiles/wsl` on WSL),
   saved for the home folder: `doppler configure set token <token> --scope ~` (`/` on WSL; start
