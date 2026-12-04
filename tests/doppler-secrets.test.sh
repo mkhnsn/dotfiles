@@ -78,7 +78,7 @@ printf '%s\n' "$ign" | grep -qxF .ntfy.yml && ok "lite setup: skipped" || bad "l
 
 # .chezmoi.toml.tmpl: doppler_config defaults to wsl on WSL, base elsewhere, and persists.
 initdata() { # extra json fields
-  printf '{"hostname":"h","is_server":false,"full_setup":true,"ntfy_title":"h","dev_openshift":false,"work_git_name":"","work_git_email":"","work_repo_dir":"~/src/work"%s}' "$1"
+  printf '{"hostname":"h","is_server":false,"full_setup":true,"ntfy_title":"h"%s}' "$1"
 }
 # An empty config, so this machine's own chezmoi data (maybe with doppler_config) stays out.
 : > "$T/empty.toml"

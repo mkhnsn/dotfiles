@@ -1,7 +1,7 @@
 {{- /* The secrets this machine's Doppler config holds (project "dotfiles"), space-separated.
        Keep in step with Doppler:
          base  every machine secret (the Macs, echo-turbine, echo-macaroni)
-         wsl   the ntfy keys only (the Enfuse WSL laptop)
+         wsl   the ntfy keys only (WSL boxes)
        Use: splitList " " (includeTemplate "doppler-keys" .) */ -}}
 {{- $configs := dict "base" "NTFY_USER_KEY NTFY_API_TOKEN CF_MCP_TOKEN HA_MCP_TOKEN HA_CLAUDE_WEBHOOK" "wsl" "NTFY_USER_KEY NTFY_API_TOKEN" -}}
 {{- get $configs (includeTemplate "doppler-config" .) -}}

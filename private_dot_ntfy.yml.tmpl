@@ -1,8 +1,8 @@
 {{- /*
 ntfy (dschep/ntfy) Pushover backend config, written to ~/.ntfy.yml (0600).
 The Pushover user key and app token come from Doppler at `chezmoi apply` time: project
-"dotfiles", the machine's config (`doppler_config` in the chezmoi data: base, or wsl on the
-Enfuse WSL laptop), keys NTFY_USER_KEY and NTFY_API_TOKEN. .chezmoiignore.tmpl skips this file
+"dotfiles", the machine's config (`doppler_config` in the chezmoi data: base, or wsl on WSL
+boxes), keys NTFY_USER_KEY and NTFY_API_TOKEN. .chezmoiignore.tmpl skips this file
 where the Doppler CLI isn't installed or the config doesn't hold these keys.
 `ntfy_title` comes from chezmoi data (set by .chezmoi.toml.tmpl on init); falls back to
 hostname if missing so `chezmoi apply` still works before re-running `chezmoi init`.

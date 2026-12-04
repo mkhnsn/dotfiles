@@ -64,17 +64,24 @@ done
 
 # Targets a newer dotfiles version renamed or stopped deploying; chezmoi leaves
 # the old copy behind, so flag it.
-for f in .local/bin/__pycache__ .local/bin/mode .local/state/mode .local/state/mode.json .local/state/mode.lock{{ if not (dig "dev_openshift" false .) }} .local/bin/crc-hosts .config/shell/openshift.zsh{{ end }}; do
+for f in .local/bin/__pycache__ .local/bin/mode .local/state/mode .local/state/mode.json .local/state/mode.lock; do
   if [[ -e "$HOME/$f" ]]; then
     items+=("Stale ~/$f from an older dotfiles version (renamed or no longer deployed); remove it: rm -r ~/$f")
   fi
 done
 
-{{- /* Mirrors .chezmoiignore.tmpl: account-mode 1Password files are skipped over SSH. */}}
-{{- $opFiles := list }}
-{{- if dig "dev_openshift" false . }}{{ $opFiles = append $opFiles ".config/jfrog-env" }}{{ end }}
-{{ if and .full_setup $opFiles (ne (dig "op_mode" "account" .) "service") (env "SSH_CONNECTION") -}}
-items+=("1Password-backed files ({{ join ", " $opFiles }}) were skipped over SSH; run 'chezmoi apply' at the desktop to refresh them")
+{{ if eq .chezmoi.os "linux" -}}
+# Tools an older version's run script put in ~/.local/bin (not chezmoi targets, so
+# .chezmoiremove can't tell them from your own): links to Windows podman/oc, and Helm 3.
+for t in podman oc; do
+  if [[ -L "$HOME/.local/bin/$t" && "$(readlink "$HOME/.local/bin/$t")" == *.exe ]]; then
+    items+=("Stale ~/.local/bin/$t (a link to a Windows .exe) from an older dotfiles version; remove it: rm ~/.local/bin/$t")
+  fi
+done
+if [[ -f "$HOME/.local/bin/helm" && ! -L "$HOME/.local/bin/helm" ]] &&
+   "$HOME/.local/bin/helm" version --short 2>/dev/null | grep -q '^v3\.'; then
+  items+=("Helm 3 in ~/.local/bin, which an older dotfiles version installed; remove it unless you put it there: rm ~/.local/bin/helm")
+fi
 {{ end -}}
 
 {{- /* Mirrors .chezmoiignore.tmpl: ~/.ntfy.yml is skipped while the Doppler CLI is missing

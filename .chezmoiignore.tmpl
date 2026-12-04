@@ -19,7 +19,6 @@ doctor.sh
 
 # Automations and repo docs
 docs/
-scripts/
 Makefile
 tests/
 
@@ -96,31 +95,8 @@ Library/LaunchAgents/com.unstablestudios.claude-memory.plist
 .ntfy.yml
 {{- end -}}
 
-{{- /* 1Password gating for the templates that still read it: not a full setup, service
-       mode with no token in the env yet, or account mode over SSH (the desktop app isn't
-       reachable from an SSH session), so `chezmoi apply` degrades gracefully instead of
-       hard-failing on op read. */ -}}
-{{- $svc := and (hasKey . "op_mode") (eq .op_mode "service") -}}
-{{- $svcNoToken := and $svc (not (env "OP_SERVICE_ACCOUNT_TOKEN")) -}}
-{{- $acctOverSSH := and (not $svc) (env "SSH_CONNECTION") -}}
-{{- $noOp := or $svcNoToken $acctOverSSH -}}
-
 {{- /* authorized_keys is a committed list of public keys: deployed on full setups only, so
        a lite setup (borrowed Macs) keeps whatever file is there. */ -}}
 {{- if not .full_setup }}
 .ssh/authorized_keys
-{{- end -}}
-
-{{- /* JFrog credentials: the same 1Password gating, and only on machines
-       with the OpenShift toolchain, since the PL2/PL3 bundle builds are the only
-       thing that uses them. */ -}}
-{{- if or (not .full_setup) $noOp (not (dig "dev_openshift" false .)) }}
-.config/jfrog-env
-{{- end -}}
-
-{{- /* The rest of the OpenShift client engagement: shell setup (oc aliases, KUBECONFIG)
-       and the CRC hosts helper. */ -}}
-{{- if not (dig "dev_openshift" false .) }}
-.config/shell/openshift.zsh
-.local/bin/crc-hosts
 {{- end -}}

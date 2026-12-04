@@ -61,47 +61,6 @@
 {{-   $opMode = .op_mode -}}
 {{- end }}
 
-{{- /* OpenShift client dev toolchain: opt-in. Only what that client work needs: Node 22/24
-       pins and Helm 3 in WSL, Podman/oc shims to the Windows .exe, its credentials and
-       workspace. Env var seeds on first init, then persists. */ -}}
-{{- $devOpenshift := false -}}
-{{- if hasKey . "dev_openshift" -}}
-{{-   $devOpenshift = .dev_openshift -}}
-{{- else if env "DOTFILES_OPENSHIFT" -}}
-{{-   $devOpenshift = true -}}
-{{- else -}}
-{{-   $devOpenshift = promptBool "OpenShift client toolchain? (Node 22/24, Helm 3, Podman/oc shims, client credentials) (y/N, default: No)" -}}
-{{- end }}
-
-{{- /* Work git identity for a specific repo tree (opt-in via dev_openshift). Prompted
-       only on dev_openshift machines; env-seedable and persisted after first init. Applied
-       ONLY inside that tree, via an includeIf in dot_gitconfig.tmpl. The values live in the
-       local chezmoi config, never in this repo. */ -}}
-{{- $workGitName := "" -}}
-{{- if hasKey . "work_git_name" -}}
-{{-   $workGitName = .work_git_name -}}
-{{- else if env "WORK_GIT_NAME" -}}
-{{-   $workGitName = env "WORK_GIT_NAME" -}}
-{{- else if $devOpenshift -}}
-{{-   $workGitName = promptString "Work git name (for the work repo tree)" -}}
-{{- end }}
-{{- $workGitEmail := "" -}}
-{{- if hasKey . "work_git_email" -}}
-{{-   $workGitEmail = .work_git_email -}}
-{{- else if env "WORK_GIT_EMAIL" -}}
-{{-   $workGitEmail = env "WORK_GIT_EMAIL" -}}
-{{- else if $devOpenshift -}}
-{{-   $workGitEmail = promptString "Work git email (for the work repo tree)" -}}
-{{- end }}
-{{- $workRepoDir := "~/src/work" -}}
-{{- if hasKey . "work_repo_dir" -}}
-{{-   $workRepoDir = .work_repo_dir -}}
-{{- else if env "WORK_REPO_DIR" -}}
-{{-   $workRepoDir = env "WORK_REPO_DIR" -}}
-{{- else if $devOpenshift -}}
-{{-   $workRepoDir = promptString "Work repo root (git identity applies inside it)" "~/src/work" -}}
-{{- end }}
-
 [data]
   hostname = {{ $hostname | quote }}
   is_server = {{ $isServer }}
@@ -109,40 +68,9 @@
   ntfy_title = {{ $ntfyTitle | quote }}
   op_mode = {{ $opMode | quote }}
   doppler_config = {{ $dopplerConfig | quote }}
-  dev_openshift = {{ $devOpenshift }}
-  work_git_name = {{ $workGitName | quote }}
-  work_git_email = {{ $workGitEmail | quote }}
-  work_repo_dir = {{ $workRepoDir | quote }}
 
 {{- if lookPath "delta" }}
 
 [diff]
 pager = "delta"
-{{- end }}
-
-{{- if $fullSetup }}
-
-{{- if $devOpenshift }}
-
-# The only template that still calls onepasswordRead is the JFrog one, which renders on
-# dev_openshift machines (until #204 moves it out), so only those install the 1Password
-# CLI before templates are rendered. Everywhere else chezmoi apply doesn't need op.
-[hooks.read-source-state.pre]
-command = {{ joinPath .chezmoi.sourceDir ".install-password-manager.sh" | quote }}
-{{- end }}
-
-[secret]
-command = "op"
-
-[onepassword]
-{{- if eq $opMode "service" }}
-# Service-account mode: op reads OP_SERVICE_ACCOUNT_TOKEN from the environment.
-# chezmoi errors if `account`/`prompt` are set here, so leave them off.
-mode = "service"
-{{- else }}
-mode = "account"
-prompt = true
-account = "unstablestudios" # subdomain is fine
-{{- end }}
-
 {{- end }}
