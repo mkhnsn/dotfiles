@@ -15,6 +15,7 @@ test:
 	@shellcheck -s sh tests/.build/ha-mcp
 	@/bin/bash tests/mac-setup.test.sh
 	@/bin/bash tests/chezmoiignore.test.sh
+	@/bin/bash tests/role-scripts.test.sh
 	@/bin/bash tests/chezmoiremove.test.sh
 	@/bin/bash tests/doppler-secrets.test.sh
 	@/bin/bash tests/authorized-keys.test.sh

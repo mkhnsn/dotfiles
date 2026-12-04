@@ -40,6 +40,9 @@ jobs:
       - name: chezmoiignore tests (1Password files skipped when secrets can't be read)
         run: bash tests/chezmoiignore.test.sh
 
+      - name: Role-gated scripts (Tailscale off Ansible hosts, claude-memory timer on workstations)
+        run: bash tests/role-scripts.test.sh
+
       - name: chezmoiremove tests (removes only what moved to the unst plugin)
         run: bash tests/chezmoiremove.test.sh
 

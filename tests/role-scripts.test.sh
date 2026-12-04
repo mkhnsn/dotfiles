@@ -1,0 +1,34 @@
+#!/bin/bash
+# Which machines run the role-gated setup scripts (dotfiles#195): Tailscale on Linux
+# workstations and WSL boxes, not on the hosts echo-core's Ansible manages; the claude-memory
+# timer on workstation Macs only.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+FAIL=0
+# CS=1 in the environment of a call simulates a Codespace (chezmoi reads env CODESPACES).
+render() { env -u CODESPACES ${CS:+CODESPACES=true} chezmoi execute-template --source "$ROOT" --override-data "$2" < "$ROOT/$1"; }
+expect() { # script, label, data, grep pattern, want (runs|skips)
+  local got=skips out
+  # A template that fails to render must fail here, not count as a skip.
+  out="$(render "$1" "$3")" || { echo "FAIL $1 on $2: render failed"; FAIL=1; return; }
+  printf '%s' "$out" | grep -qF -- "$4" && got=runs
+  if [ "$got" = "$5" ]; then echo "ok   $1 $5 on $2"; else echo "FAIL $1 on $2: $got, want $5"; FAIL=1; fi
+}
+TS=run_once_02-tailscale.sh.tmpl
+WSL='"kernel":{"osrelease":"6.6.87.2-microsoft-standard-WSL2"}'
+FED='"kernel":{"osrelease":"6.17.1-300.fc43.x86_64"}'
+expect $TS "a WSL server"         "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":true}"  "tailscale up" runs
+expect $TS "a WSL workstation"    "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":false}" "tailscale up" runs
+expect $TS "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "tailscale up" runs
+expect $TS "echo-turbine (Ansible)" "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":true}" "tailscale up" skips
+expect $TS "a Mac server (Ansible)" '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":true}'   "tailscale up" skips
+expect $TS "a Mac workstation"    '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":false}'  "tailscale up" skips
+expect $TS "a lite setup"         "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":false,\"is_server\":false}" "tailscale up" skips
+CS=1 expect $TS "a Codespace"     "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "tailscale up" skips
+
+MEM=run_onchange_after_claude-memory-timer.sh.tmpl
+expect $MEM "a Mac workstation"   '{"chezmoi":{"os":"darwin"},"is_server":false}' "launchctl bootstrap" runs
+expect $MEM "a Mac server"        '{"chezmoi":{"os":"darwin"},"is_server":true}'  "launchctl bootstrap" skips
+expect $MEM "a Mac server (removes an old agent)" '{"chezmoi":{"os":"darwin"},"is_server":true}' 'rm -f "$plist"' runs
+expect $MEM "Linux"               "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":false}" "launchctl" skips
+exit "$FAIL"

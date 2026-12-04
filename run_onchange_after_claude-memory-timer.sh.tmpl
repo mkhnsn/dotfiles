@@ -1,12 +1,20 @@
 {{ if eq .chezmoi.os "darwin" -}}
 #!/bin/sh
-# Load the claude-memory launchd agent; re-runs when the plist changes. Its sync does nothing
-# until `claude-memory init` has cloned the repo. (On echo-turbine, cron runs the sync:
-# echo-core's ansible/playbooks/echo-turbine-claude-memory.yml.)
+label=com.unstablestudios.claude-memory
+plist="$HOME/Library/LaunchAgents/$label.plist"
+{{ if dig "is_server" false . -}}
+# Workstations only: servers don't get the claude-memory timer (echo-turbine's cron job comes
+# from echo-core). .chezmoiignore skips the plist here; this unloads and removes one an older
+# apply installed (unloaded even if the plist is already gone).
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+if [ -f "$plist" ]; then rm -f "$plist" && echo "claude-memory: removed the launchd agent (workstations only)"; fi
+{{ else -}}
+# Load the claude-memory launchd agent (workstations only); re-runs when the plist changes. Its
+# sync does nothing until `claude-memory init` has cloned the repo. (On echo-turbine, cron runs
+# the sync: echo-core's ansible/playbooks/echo-turbine-claude-memory.yml.)
 # plist: {{ include "Library/LaunchAgents/com.unstablestudios.claude-memory.plist.tmpl" | sha256sum }}
-plist="$HOME/Library/LaunchAgents/com.unstablestudios.claude-memory.plist"
 [ -f "$plist" ] || exit 0
-launchctl bootout "gui/$(id -u)/com.unstablestudios.claude-memory" 2>/dev/null || true
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
 # bootout returns before the agent is gone, and bootstrap fails (error 5) until it is.
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null && exit 0
@@ -14,4 +22,5 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 echo "claude-memory: couldn't load $plist; run: launchctl bootstrap gui/$(id -u) $plist" >&2
 exit 1
+{{ end -}}
 {{ end -}}

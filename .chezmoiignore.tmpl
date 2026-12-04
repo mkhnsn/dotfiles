@@ -65,6 +65,9 @@ Library/Application Support/PrusaSlicer/**
 # Servers don't run the Claude Desktop app
 Library/Application Support/Claude/
 Library/Application Support/Claude/**
+# The claude-memory timer is for workstations; run_onchange_after_claude-memory-timer removes
+# an agent an older apply loaded
+Library/LaunchAgents/com.unstablestudios.claude-memory.plist
 {{- end }}
 
 {{- if env "CODESPACES" }}

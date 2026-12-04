@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if dig "is_server" false . -}}
+{{- /* Linux machines the dotfiles set up: workstations and WSL boxes (WSL servers too; they
+       stay outside the echo-core inventory, and an echo-core script mints their auth keys).
+       Skipped where Ansible manages Tailscale: the always-on servers that aren't WSL
+       (echo-turbine; echo-macaroni is macOS, which never runs this, since Mac workstations
+       get the Tailscale app from Brewfile.workstation and mac-setup). Codespaces and lite
+       setups don't join the tailnet. */}}
+{{- $wsl := contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) }}
+{{ if and (eq .chezmoi.os "linux") (dig "full_setup" false .) (not (env "CODESPACES")) (or $wsl (not (dig "is_server" false .))) -}}
 
 {{ template "todo.sh" }}
 
@@ -21,7 +28,6 @@ if command -v tailscale >/dev/null 2>&1; then
   esac
 fi
 
-{{ if eq .chezmoi.os "linux" -}}
 SUDO=""
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   SUDO="sudo"
@@ -30,8 +36,10 @@ fi
 # Install if missing
 if ! command -v tailscale >/dev/null 2>&1; then
   echo "tailscale: installing..."
-  curl -fsSL https://tailscale.com/install.sh | sh
-  $SUDO systemctl enable --now tailscaled
+  if ! curl -fsSL https://tailscale.com/install.sh | sh || ! $SUDO systemctl enable --now tailscaled; then
+    todo "Tailscale: install or 'systemctl enable --now tailscaled' failed; install it by hand, then 'sudo tailscale up --ssh'"
+    exit 0
+  fi
 fi
 
 # Connect with SSH enabled (Linux only)
@@ -42,14 +50,6 @@ if ! $SUDO tailscale up --ssh; then
   todo "Tailscale: 'tailscale up --ssh' failed; run it by hand (add any flags it asks for)"
   exit 0
 fi
-
-{{ else -}}
-# macOS servers run the open-source tailscaled, installed and signed in by echo-core's
-# playbook (echo-macaroni-base.yml, decision 0006), which runs after this; mac-setup checks it.
-echo "tailscale: set up by the echo-core playbook on macOS servers"
-exit 0
-
-{{ end -}}
 
 echo "tailscale: connected"
 echo ""

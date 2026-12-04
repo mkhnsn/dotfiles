@@ -434,8 +434,13 @@ iCloud, Time Machine and the like) and checks 1Password through the service acco
 The Tailscale tag it expects is `tag:echo-core` on servers and
 `tag:echo-admin` otherwise. Servers run the open-source `tailscaled` set up by
 echo-core's playbook (decision 0006), so `mac-setup` flags the Tailscale app there instead
-of installing it, and `run_once_02-tailscale` leaves Tailscale to the playbook. The full runbook is in `unstable-studios/echo-core`
-(`docs/devices/README.md`).
+of installing it. The always-on servers (echo-turbine, echo-macaroni) are set up by
+echo-core's Ansible, so `run_once_02-tailscale` skips them: it runs on full-setup Linux
+workstations and WSL boxes only (WSL servers included: they stay outside the Ansible
+inventory, and an echo-core script mints their auth keys). Mac workstations get the Tailscale
+app from `Brewfile.workstation` and `mac-setup`. The claude-memory timer (a launchd agent) is
+for workstations too; a server's apply removes one an older apply loaded. The full runbook is
+in `unstable-studios/echo-core` (`docs/devices/README.md`).
 
 On servers, `gh` and Doppler mustn't carry your personal logins (an always-on Mac has no
 FileVault): `mac-setup` flags a GitHub web login or classic token and any Doppler login
