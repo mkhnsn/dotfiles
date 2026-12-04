@@ -18,8 +18,8 @@ TS=run_once_02-tailscale.sh.tmpl
 WSL='"kernel":{"osrelease":"6.6.87.2-microsoft-standard-WSL2"}'
 FED='"kernel":{"osrelease":"6.17.1-300.fc43.x86_64"}'
 expect $TS "a WSL server"         "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":true}"  "tailscale up" runs
-expect $TS "a WSL workstation"    "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":false}" "tailscale up" runs
-expect $TS "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "tailscale up" runs
+expect $TS "a WSL workstation"    "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":false}" "tailscale up" skips
+expect $TS "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "tailscale up" skips
 expect $TS "echo-turbine (Ansible)" "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":true}" "tailscale up" skips
 expect $TS "a Mac server (Ansible)" '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":true}'   "tailscale up" skips
 expect $TS "a Mac workstation"    '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":false}'  "tailscale up" skips
