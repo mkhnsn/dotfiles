@@ -168,6 +168,7 @@ EOF2
 # Private app exports: label | app | where to restore | old Mac step name
 EXPORTS="Stream Deck|Elgato Stream Deck|Preferences > Profiles > Restore
 BetterDisplay|BetterDisplay|Settings > Application > Import
+Bartender|Bartender 7|the .bartenderconfig in the Bartender folder, with Settings > Advanced > Import Configuration, before the saved app settings step (import replaces Bartender's settings too)
 HueForge|HueForge|its configuration import (the export from the old Mac's HueForge)
 Claude Code|Claude|claude-sync import (memories and prompt history; claude-sync export on the old Mac)"
 export_field() { printf '%s\n' "$EXPORTS" | awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}'; }

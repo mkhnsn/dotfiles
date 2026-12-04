@@ -574,13 +574,14 @@ test_manual_steps_start_open() {
   assert_open "Chrome signed in to your Google profile"; assert_open "1Password connected to the browser"
   assert_open "1Password Quick Access on Cmd+Shift+Space"; assert_open "AutoFill from 1Password only (Apple Passwords off)"
   assert_open "Stream Deck export restored"; assert_open "BetterDisplay export restored"
+  assert_open "Bartender export restored"
   assert_lacks "BetterMouse export restored"
   assert_open "Virtual machines moved"; assert_open "Ninja Remote Screen Recording approved"
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
-  assert_has "31 step(s) left"
+  assert_has "32 step(s) left"
 }
 
 test_workstation_apps_missing() {
@@ -679,12 +680,12 @@ test_op_ssh_agent_off() {
 }
 
 test_app_prefs_differ_lists_apps() {
-  stub app-prefs '[ "$1" = diff ] && echo "  com.surteesstudios.Bartender: ProfileSettings"; exit 1'
+  stub app-prefs '[ "$1" = diff ] && echo "  com.surteesstudios.Bartender: MenuBarStyle"; exit 1'
   run "$SCRIPT" --status
   assert_open "Saved app settings applied"
   printf 'n\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
-  assert_has "com.surteesstudios.Bartender: ProfileSettings"
+  assert_has "com.surteesstudios.Bartender: MenuBarStyle"
   run "$SCRIPT_SERVER" --status
   assert_lacks "Saved app settings applied"
 }
