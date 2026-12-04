@@ -438,7 +438,7 @@ check_replaced()   { [ -z "$(replaced_present)" ] && [ -z "$(replaced_casks)" ];
 colima_at_login()  { brew services info colima --json 2>/dev/null | grep -Eq '"registered": *true'; }
 check_containers() { colima_at_login && colima status >/dev/null 2>&1; }
 check_ollama()     { ollama list >/dev/null 2>&1; }
-check_gridfinity() { [ -d "$APPS/gridfinity-studio.app" ]; }
+check_gridfinity() { [ -d "$APPS/Gridfinity Studio.app" ]; }   # the release zip unpacks to this name
 # Confirmations saved before the US spelling ("licence:<app>", "licences") still count.
 check_hueforge_plugins() { confirmed hueforge_plugins; }
 check_license()    { confirmed "license:$1" || confirmed "licence:$1" || confirmed licences; }
