@@ -715,7 +715,7 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
 
 | Secret | Lives in | Read by |
 |---|---|---|
-| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`) | Doppler, project `dotfiles`: config `base` (all five) for the Macs, echo-turbine and echo-macaroni; config `wsl` (the ntfy pair only) for WSL boxes | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers` |
+| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`) | Doppler, project `dotfiles`: config `base` (all five) for the Macs, echo-turbine and echo-macaroni; config `wsl` (its own environment, the ntfy pair only) for WSL boxes. Access per machine: [below](#doppler) | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers` |
 | Human secrets: SSH keys (agent), git commit signing, logins | 1Password (the app and its SSH agent) | ssh, `git-ssh`, `ssh-sign`, you |
 | Per-machine fallback key `~/.ssh/id_ed25519_remote` | On disk, one per machine | `git-ssh` and `ssh-sign` away from the desk (below) |
 | JFrog credentials (`dev_openshift` machines only, until #204) | 1Password, `Automation` vault | `dot_config/private_jfrog-env.tmpl` |
@@ -743,10 +743,11 @@ overrides), and templates read with `doppler` from the home folder, so a token s
 degrade instead of hanging: `away_from_desk` (`dot_config/git/away-from-desk.sh`) is true in
 Claude Code (`CLAUDECODE`, Remote Control included), in ssh and mosh logins (`SSH_CONNECTION`
 or `SSH_CLIENT`) and in launchd jobs (`XPC_SERVICE_NAME` is the job's label; terminals and
-apps have `0` or `application.*`). There, and also when there's no 1Password agent socket,
-`ssh-sign` signs commits with `~/.ssh/id_ed25519_remote` (only `-Y sign`; verifying is
-untouched) and `git-ssh` authenticates with it (`IdentityAgent=none`, so 1Password is never
-asked; the missing-socket case counts on macOS only, since Linux uses other agents). Without
+apps have `0` or `application.*`). There, `ssh-sign` signs commits with
+`~/.ssh/id_ed25519_remote` (only `-Y sign`; verifying is untouched) and `git-ssh`
+authenticates with it (`IdentityAgent=none`, so 1Password is never asked). A missing
+1Password agent socket counts as away too: for `ssh-sign` on every OS, for `git-ssh` on macOS
+only (Linux uses other agents). Without
 the fallback key both pass through to 1Password. Machine secrets don't wait on an approval prompt:
 Doppler reads with its saved login or token, and the MCP tokens are read from the Keychain. In
 account mode an apply over SSH skips the JFrog file (left as it is) instead of failing on
@@ -763,9 +764,17 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
 - The config comes from the chezmoi data `doppler_config`: `chezmoi init` sets `wsl` on WSL
   and `base` elsewhere (seed it with `DOTFILES_DOPPLER_CONFIG`). `base` holds every secret;
   `wsl`, for the Enfuse laptop, only the ntfy keys.
-- Workstations use Mike's `doppler login`; headless boxes a read-only service token for their
-  config (echo-macaroni: `dotfiles/base` at scope `~`; the WSL laptop: `dotfiles/wsl` at scope
-  `/`). See [Where secrets live](#where-secrets-live).
+- Access, per machine (a login for Macs Mike sits at, a read-only service token for everything
+  headless):
+
+  | Machine | Config | Doppler access |
+  |---|---|---|
+  | Workstation Macs | `base` | Mike's `doppler login` (the CLI) |
+  | echo-turbine | `base` | read-only service token `echo-turbine-dotfiles`, scope `~` |
+  | echo-macaroni (the `service` user) | `base` | read-only service token, scope `~` |
+  | The WSL laptop | `wsl` (its own environment, ntfy keys only) | read-only service token, scope `/` |
+
+  See [Where secrets live](#where-secrets-live) for how a new machine gets its token.
 - A file is skipped, not failed, on a lite setup, before the Doppler CLI is installed (the
   end-of-apply summary then says to apply again), or where the machine's config doesn't hold
   its keys (`.chezmoitemplates/doppler-keys` lists which config holds which).

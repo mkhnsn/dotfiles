@@ -21,7 +21,7 @@ if have op; then ok "op:     $(op --version 2>/dev/null || true)"; else info "op
 
 hr "Deploy tooling"
 if have doppler; then ok "doppler:   $(doppler --version 2>/dev/null)"; else warn "doppler:   MISSING (installed on full_setup machines)"; fi
-if have doppler && [[ -z "$(doppler configure get token --plain 2>/dev/null)" ]]; then warn "doppler:   not logged in; run: doppler login"; fi
+if have doppler && [[ -z "$(cd "$HOME" && doppler configure get token --plain 2>/dev/null)" ]]; then warn "doppler:   no token for ~; run: doppler login (workstation) or set a read-only service token (headless)"; fi
 # Templates read Doppler; a leftover onepasswordRead would make chezmoi apply wait on the
 # 1Password app, which is locked away from the desk. The JFrog template is the known one
 # (dev_openshift machines only, until #204 moves it out).

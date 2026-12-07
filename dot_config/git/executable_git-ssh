@@ -4,7 +4,7 @@
 # Claude Code runs git in non-interactive shells that never source the zsh rc.
 #
 # Where 1Password can't ask for approval (away_from_desk: Claude Code, ssh and mosh
-# logins, launchd jobs, or no agent socket) we authenticate with the on-disk per-machine
+# logins, launchd jobs, or, on macOS only, no agent socket) we authenticate with the on-disk per-machine
 # key directly (IdentityAgent=none ignores SSH_AUTH_SOCK and the ssh config, so
 # 1Password is never consulted). Desk sessions fall through to plain ssh → 1Password.
 # Mirror of the commit-signing fallback (executable_ssh-sign).

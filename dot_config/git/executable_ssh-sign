@@ -2,7 +2,7 @@
 # Wrapper around ssh-keygen for git commit signing.
 # Uses 1Password (via ssh-agent) at the desk, falls back to a per-machine SSH key where
 # approval can't be given (away_from_desk: Blink Shell, ssh or mosh into the Mac, Claude
-# Code, launchd jobs).
+# Code, launchd jobs) or there is no 1Password agent socket (any OS).
 set -euo pipefail
 
 FALLBACK_KEY="$HOME/.ssh/id_ed25519_remote"
