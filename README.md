@@ -769,7 +769,7 @@ one `doppler secrets download` per apply, run from the home folder. Today that's
 
   | Machine | Config | Doppler access |
   |---|---|---|
-  | The Mac (workstation) | `base` | Mike's `doppler login` (the CLI) |
+  | Workstation Macs | `base` | Mike's `doppler login` (the CLI) |
   | echo-turbine | `base` | read-only service token `echo-turbine-dotfiles`, scope `~` |
   | echo-macaroni (the `service` user) | `base` | read-only service token, scope `~` |
   | The WSL laptop | `wsl` (its own environment, ntfy keys only) | read-only service token, scope `/` |

@@ -12,12 +12,12 @@ Which key does what, and where each one lives. No private keys are in this repo.
 - **Human secrets** (the SSH agent and the keys below, git commit signing, logins): 1Password,
   the app. The only template that still reads 1Password is the JFrog one on `dev_openshift`
   machines (`Automation` vault, until #204).
-- **Doppler access on a new machine**: the Mac uses Mike's `doppler login`. A headless box gets
-  a read-only service token scoped to its config, saved for the home folder:
-  `doppler configure set token <token> --scope ~` (`/` on WSL; start the line with a space to
-  keep it out of history). echo-turbine's is `echo-turbine-dotfiles` (`dotfiles/base`);
-  echo-macaroni's (the `service` user) is also `base`; a WSL box gets one for `wsl`, its own
-  Doppler environment with the ntfy pair only. Never your own login on a server.
+- **Doppler access on a new machine**: workstation Macs use Mike's `doppler login`.
+  echo-turbine and echo-macaroni (the `service` user) each get a read-only service token for
+  `dotfiles/base` (echo-turbine's is named `echo-turbine-dotfiles`); a WSL box gets one for
+  `wsl`, its own Doppler environment with the ntfy pair only. Save the token for the home
+  folder: `doppler configure set token <token> --scope ~` (`--scope /` on WSL; start the line
+  with a space to keep it out of history). Never your own login on a server.
 - **Away from the desk**: the fallback key below stands in for 1Password (see the end of SSH
   keys); machine secrets never need the desk. README, "Where secrets live", has the details.
 
