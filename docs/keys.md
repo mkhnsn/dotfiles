@@ -12,10 +12,12 @@ Which key does what, and where each one lives. No private keys are in this repo.
 - **Human secrets** (the SSH agent and the keys below, git commit signing, logins): 1Password,
   the app. The only template that still reads 1Password is the JFrog one on `dev_openshift`
   machines (`Automation` vault, until #204).
-- **Doppler access on a new machine**: `doppler login` on a workstation. A headless box gets a
-  read-only service token scoped to its config (`dotfiles/base`, or `dotfiles/wsl` on WSL),
-  saved for the home folder: `doppler configure set token <token> --scope ~` (`/` on WSL; start
-  the line with a space to keep it out of history). Never your own login on a server.
+- **Doppler access on a new machine**: the Mac uses Mike's `doppler login`. A headless box gets
+  a read-only service token scoped to its config, saved for the home folder:
+  `doppler configure set token <token> --scope ~` (`/` on WSL; start the line with a space to
+  keep it out of history). echo-turbine's is `echo-turbine-dotfiles` (`dotfiles/base`);
+  echo-macaroni's (the `service` user) is also `base`; a WSL box gets one for `wsl`, its own
+  Doppler environment with the ntfy pair only. Never your own login on a server.
 - **Away from the desk**: the fallback key below stands in for 1Password (see the end of SSH
   keys); machine secrets never need the desk. README, "Where secrets live", has the details.
 
@@ -40,7 +42,7 @@ echo-turbine's `service` key is a prerequisite of the echo-core playbooks; Ansib
 `core.sshCommand`) and `~/.config/git/ssh-sign` (`gpg.ssh.program`) switch to the
 fallback key when `~/.config/git/away-from-desk.sh` says nobody can approve a 1Password
 prompt: `CLAUDECODE` (Claude Code, Remote Control), `SSH_CONNECTION` or `SSH_CLIENT` (ssh,
-mosh), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`git-ssh` only on macOS).
+mosh), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`ssh-sign` on any OS, `git-ssh` only on macOS).
 Both need the fallback key to exist; without it they pass through to 1Password. `ssh-sign`
 rewrites only `-Y sign` calls, so verification (`git log --show-signature`) is unchanged.
 A tmux pane opened at the desk keeps no `SSH_CONNECTION` after a later mosh attach; open a new
