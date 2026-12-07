@@ -37,7 +37,7 @@ else
   echo "fedora-system: no battery detected, skipping TLP"
 fi
 
-# Desktop auto-suspend (incl. the GDM greeter) is handled by run_no-suspend.sh.tmpl
+# Desktop auto-suspend (incl. the GDM greeter) is handled by run_no-suspend.sh.tmpl (echo-turbine: echo-core's echo-turbine-base.yml)
 
 # ---- Boot optimization ----
 if systemctl is-enabled --quiet NetworkManager-wait-online.service 2>/dev/null; then
