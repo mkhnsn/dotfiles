@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if and (eq .chezmoi.os "linux") (dig "is_server" false .) -}}
+{{- /* WSL servers only: the always-on Linux servers (echo-turbine) get their hostname from
+       echo-core's Ansible (echo-turbine-base.yml, decision 0001). */}}
+{{- $wsl := contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) }}
+{{ if and (eq .chezmoi.os "linux") $wsl (dig "is_server" false .) -}}
 current="$(hostname)"
 desired="{{ dig "hostname" .chezmoi.hostname . }}"
 
