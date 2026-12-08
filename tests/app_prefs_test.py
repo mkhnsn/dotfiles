@@ -311,15 +311,22 @@ class AppPrefs(unittest.TestCase):
         r = self.run_tool("apply", "--restart", FAKE_RUNNING="com.lwouis.alt-tab-macos")
         self.assertIn("already matches", r.stdout)
 
-    def test_older_or_missing_version_gets_the_saved_one(self):
+    def test_older_version_here_matches_and_is_kept(self):
         self.alttab()
-        for here in ({"preferencesVersion": "11.9.0"}, {}):
-            self.mac("com.lwouis.alt-tab-macos", here)
-            self.assertEqual(self.run_tool("check").returncode, 1)
-            self.run_tool("apply")
-            self.assertEqual(self.read_mac("com.lwouis.alt-tab-macos")["preferencesVersion"], "11.10.2")
+        self.mac("com.lwouis.alt-tab-macos", {"preferencesVersion": "11.9.0", "showIcons": True})
+        self.assertEqual(self.run_tool("check").returncode, 0)
+        r = self.run_tool("apply", "--restart", FAKE_RUNNING="com.lwouis.alt-tab-macos")
+        self.assertIn("already matches", r.stdout)
+        self.assertEqual(self.read_mac("com.lwouis.alt-tab-macos")["preferencesVersion"], "11.9.0")
 
-    def test_version_floor_is_only_for_listed_keys(self):
+    def test_missing_version_gets_the_saved_one(self):
+        self.alttab()
+        self.mac("com.lwouis.alt-tab-macos", {"showIcons": True})
+        self.assertEqual(self.run_tool("check").returncode, 1)
+        self.run_tool("apply")
+        self.assertEqual(self.read_mac("com.lwouis.alt-tab-macos")["preferencesVersion"], "11.10.2")
+
+    def test_version_rule_is_only_for_listed_keys(self):
         self.mac("com.example.app", {"layout": "1.0"})
         self.run_tool("export")
         self.mac("com.example.app", {"layout": "2.0"})

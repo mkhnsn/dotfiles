@@ -24,10 +24,11 @@ BetterMouse (DEVICE_LISTS) is compared by content: its values are nested binary 
   devices reconnect, so check only asks that each saved device is here with the same
   settings, and apply updates or adds the saved devices and keeps ones only this Mac has.
 
-VERSION_KEYS are settings versions an app moves forward itself when it starts. The saved
-version is a floor: a newer one here matches, and apply never writes an older one back.
-AltTab needs its version carried: without one it treats a new Mac as a fresh install, and
-with an older one it migrates its settings again on every start.
+VERSION_KEYS are settings versions an app writes itself on every start. The saved one is
+written only when this Mac has none, and any version here matches. AltTab needs one carried
+(without it, it treats a new Mac as a fresh install); writing the saved one over a different
+version made it migrate again or write its own back, so the step never settled. Saved keys
+are imported as they are under the version here, so re-export after updating AltTab.
 """
 import fnmatch
 import json
@@ -47,7 +48,7 @@ DEVICE_LISTS = {
 # btn (an app's button mappings, in appitems) has the same shape; one mapping can't show a
 # reorder yet, so it's listed on that shape alone.
 PAIR_FIELDS = {"twDirInv", "twSpeed", "quirks", "id1b04List", "btn"}
-# domain -> keys holding a dotted version the app raises itself (see the note above).
+# domain -> keys holding a version the app writes itself (see the note above).
 VERSION_KEYS = {"com.lwouis.alt-tab-macos": {"preferencesVersion"}}
 
 
@@ -87,20 +88,9 @@ def by_device(items):
     return groups
 
 
-def version(value):
-    """A dotted version string as a tuple of ints; None for anything else."""
-    try:
-        return tuple(int(p) for p in value.split("."))
-    except (AttributeError, ValueError):
-        return None
-
-
-def at_least_saved(domain, key, saved, live):
-    """Whether a VERSION_KEYS value here is the saved version or newer."""
-    if key not in VERSION_KEYS.get(domain, ()):
-        return False
-    s, l = version(saved), version(live)
-    return s is not None and l is not None and l >= s
+def version_here(domain, key, live):
+    """Whether this is a VERSION_KEYS key the Mac already has a value for."""
+    return key in VERSION_KEYS.get(domain, ()) and live is not None
 
 
 def device_field(domain, key):
@@ -109,7 +99,7 @@ def device_field(domain, key):
 
 def same(domain, key, saved, live):
     """Whether this Mac already has the saved value (see the notes above)."""
-    if at_least_saved(domain, key, saved, live):
+    if version_here(domain, key, live):
         return True
     if domain not in DEVICE_LISTS:
         return saved == live
@@ -134,7 +124,7 @@ def same(domain, key, saved, live):
 
 def merged(domain, key, saved, live):
     """The value to write: saved, with device lists merged into what's here."""
-    if at_least_saved(domain, key, saved, live):
+    if version_here(domain, key, live):
         return live
     field = device_field(domain, key)
     s, l = decode(saved), decode(live)
