@@ -581,7 +581,7 @@ test_manual_steps_start_open() {
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
-  assert_has "32 step(s) left"
+  assert_has "33 step(s) left"
 }
 
 test_workstation_apps_missing() {
@@ -748,6 +748,37 @@ test_gridfinity_missing() {
   rm -rf "$MAC_SETUP_APPS/Gridfinity Studio.app"
   run "$SCRIPT" --status
   assert_open "Gridfinity Studio installed"
+}
+
+test_login_app_not_running() {
+  mkdir -p "$MAC_SETUP_APPS/AltTab.app"
+  stub pgrep "echo \"\$*\" >> '$T/pgrep'; case \"\$*\" in *AltTab.app*) exit 1 ;; *) exit 0 ;; esac"
+  stub open "echo \"open \$*\" >> '$T/opened'"
+  run "$SCRIPT" --status
+  grep -qxF -- "-u $(id -u) -f $MAC_SETUP_APPS/AltTab.app/Contents/MacOS/" "$T/pgrep" || fail "pgrep pattern for AltTab: $(grep AltTab "$T/pgrep")"
+  assert_open "AltTab running (opened once, starts at login)"
+  assert_done "Bartender 7 running (opened once, starts at login)"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Approve Screen Recording (window thumbnails) when macOS asks"
+  grep -qF "open -a $MAC_SETUP_APPS/AltTab.app" "$T/opened" || fail "act didn't open AltTab"
+}
+
+test_login_app_not_installed() {
+  rm -rf "$MAC_SETUP_APPS/BetterDisplay.app"
+  stub pgrep "case \"\$*\" in *BetterDisplay.app*) exit 1 ;; *) exit 0 ;; esac"
+  stub open "echo \"open \$*\" >> '$T/opened'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "BetterDisplay isn't installed yet"
+  assert_lacks "Approve"
+  ! grep -qF "BetterDisplay.app" "$T/opened" 2>/dev/null || fail "opened a missing app"
+}
+
+test_login_apps_left_out_on_servers() {
+  stub pgrep 'exit 1'
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "AltTab running"
 }
 
 test_settings_differ_shows_diff() {

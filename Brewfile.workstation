@@ -5,7 +5,6 @@
 # you signed in to the App Store. Apps without a cask (vendor downloads, licenses)
 # are mac-setup steps.
 
-tap "steipete/tap"
 
 brew "mas"
 brew "dockutil"
@@ -43,7 +42,6 @@ cask "betterdisplay"
 cask "bettermouse"
 cask "stats"
 cask "alt-tab"
-cask "steipete/tap/codexbar"
 cask "daisydisk"
 cask "keyboardcleantool"
 
