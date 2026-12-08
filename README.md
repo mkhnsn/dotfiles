@@ -261,7 +261,10 @@ chezmoi apply -R
   skills, agents, hooks and conventions come from the `unst` plugin
   ([unstable-studios/claude-plugins](https://github.com/unstable-studios/claude-plugins)),
   which `chezmoi apply` installs (`/unst:pr`, the `unst:reviewer` agent and so on). Both plugin
-  marketplaces have auto-update on, so plugins update in the background in interactive sessions
+  marketplaces have auto-update on, so plugins update in the background in interactive sessions.
+  The build hosts rarely start one, so echo-core's Ansible runs `claude-plugins-update` there daily
+  (marketplaces, user-scope plugins, and the `autoUpdate` flag); `doctor.sh` warns when a studio
+  plugin is behind its latest release
 
 This structure keeps base configuration portable while allowing platform-specific behavior.
 

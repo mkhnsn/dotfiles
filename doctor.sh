@@ -157,6 +157,36 @@ else
   info "brew not installed — skipping linkage check"
 fi
 
+hr "Claude Code plugins"
+# Studio plugins should be at the latest release: claude-plugins-update runs daily on the
+# build hosts (echo-core's cron), and Claude Code updates them when an interactive session
+# starts. The marketplace repo is public, so this reads each plugin.json without signing in.
+installed="$HOME/.claude/plugins/installed_plugins.json"
+catalog="$HOME/.claude/plugins/marketplaces/unstable-studios/.claude-plugin/marketplace.json"
+if ! have jq || ! have curl; then
+  info "jq or curl missing; skipping the plugin version check"
+elif [[ ! -f "$installed" ]]; then
+  info "no Claude Code plugins installed"
+else
+  while read -r name ver; do
+    [[ -n "$name" ]] || continue
+    src="$(jq -r --arg n "$name" '.plugins[] | select(.name == $n) | .source | strings' "$catalog" 2>/dev/null || true)"
+    latest=""
+    if [[ "$src" == ./* ]]; then
+      latest="$(curl -fsSL --max-time 10 "https://raw.githubusercontent.com/unstable-studios/claude-plugins/main/${src#./}/.claude-plugin/plugin.json" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)"
+    fi
+    if [[ -z "$latest" ]]; then
+      info "$name: $ver installed (couldn't read the latest release)"
+    elif [[ "$ver" == "$latest" ]]; then
+      ok "$name: $ver (latest)"
+    elif [[ "$(printf '%s\n%s\n' "$ver" "$latest" | sort -V | tail -n 1)" == "$latest" ]]; then
+      warn "$name: $ver installed, $latest released; run: claude-plugins-update"
+    else
+      ok "$name: $ver (ahead of the $latest release)"
+    fi
+  done < <(jq -r '.plugins // {} | to_entries[] | select(.key | endswith("@unstable-studios")) | "\(.key | split("@")[0]) \(.value[0].version)"' "$installed" 2>/dev/null || true)
+fi
+
 hr "Git config signing sanity"
 if have git; then
   # Only show relevant config, and redact obvious key material.
