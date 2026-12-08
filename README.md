@@ -488,7 +488,7 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   server's ports and IDs) stays out. 3Dconnexion Home's own setting (news on startup off) is
   in app-prefs (`com.3dconnexion.3DMouseHome`).
 - Default browser: Chrome, set by `mac-setup` with `defaultbrowser` (macOS asks to confirm).
-- `app-prefs`: chosen app settings (Bartender, including its hotkeys and triggers, BetterMouse, AltTab, Stats, Festivitas,
+- `app-prefs`: chosen app settings (Bartender, including its hotkeys and triggers, BetterMouse, AltTab, Festivitas,
   OpenSCAD, KeyboardCleanTool) in `macos/prefs/`, allow-list only (`macos/prefs/allowlist`),
   so licenses and app state stay out of this public repo. `app-prefs export` on the Mac
   you changed them on, review and commit; `app-prefs apply` merges them in (runs on apply,
