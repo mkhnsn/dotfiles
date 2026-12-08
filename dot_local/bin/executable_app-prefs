@@ -23,6 +23,11 @@ BetterMouse (DEVICE_LISTS) is compared by content: its values are nested binary 
 - it keeps one entry per mouse per connection (Bolt receiver, Bluetooth) and adds them as
   devices reconnect, so check only asks that each saved device is here with the same
   settings, and apply updates or adds the saved devices and keeps ones only this Mac has.
+
+VERSION_KEYS are settings versions an app moves forward itself when it starts. The saved
+version is a floor: a newer one here matches, and apply never writes an older one back.
+AltTab needs its version carried: without one it treats a new Mac as a fresh install, and
+with an older one it migrates its settings again on every start.
 """
 import fnmatch
 import json
@@ -42,6 +47,8 @@ DEVICE_LISTS = {
 # btn (an app's button mappings, in appitems) has the same shape; one mapping can't show a
 # reorder yet, so it's listed on that shape alone.
 PAIR_FIELDS = {"twDirInv", "twSpeed", "quirks", "id1b04List", "btn"}
+# domain -> keys holding a dotted version the app raises itself (see the note above).
+VERSION_KEYS = {"com.lwouis.alt-tab-macos": {"preferencesVersion"}}
 
 
 def decode(value):
@@ -80,12 +87,30 @@ def by_device(items):
     return groups
 
 
+def version(value):
+    """A dotted version string as a tuple of ints; None for anything else."""
+    try:
+        return tuple(int(p) for p in value.split("."))
+    except (AttributeError, ValueError):
+        return None
+
+
+def at_least_saved(domain, key, saved, live):
+    """Whether a VERSION_KEYS value here is the saved version or newer."""
+    if key not in VERSION_KEYS.get(domain, ()):
+        return False
+    s, l = version(saved), version(live)
+    return s is not None and l is not None and l >= s
+
+
 def device_field(domain, key):
     return DEVICE_LISTS.get(domain, {}).get(key)
 
 
 def same(domain, key, saved, live):
-    """Whether this Mac already has the saved value (see the device-list note above)."""
+    """Whether this Mac already has the saved value (see the notes above)."""
+    if at_least_saved(domain, key, saved, live):
+        return True
     if domain not in DEVICE_LISTS:
         return saved == live
     s, l = decode(saved), decode(live)
@@ -109,6 +134,8 @@ def same(domain, key, saved, live):
 
 def merged(domain, key, saved, live):
     """The value to write: saved, with device lists merged into what's here."""
+    if at_least_saved(domain, key, saved, live):
+        return live
     field = device_field(domain, key)
     s, l = decode(saved), decode(live)
     if not (field and isinstance(s, dict) and isinstance(l, dict) and isinstance(saved, bytes)):

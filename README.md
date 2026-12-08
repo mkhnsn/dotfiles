@@ -498,6 +498,8 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   BetterMouse is compared by content: it re-saves its maps in a new order on every launch
   and keeps one entry per mouse per connection (Bolt, Bluetooth), so a reorder or a newly
   seen connection isn't a difference, and `apply` keeps devices only this Mac has.
+  AltTab's `preferencesVersion` is a floor: AltTab raises it on every update, so a newer
+  version here matches and `apply` never writes the older saved one back.
 - `streamdeck-library`: indexes the Stream Deck library (OneDrive (Unstable Studios) > Apps >
   Stream Deck library: purchased profile packs and sideloaded plugins, kept out of this repo).
   `build` after adding or replacing a file rewrites its `library.json` (checksums and the profile

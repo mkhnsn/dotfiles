@@ -290,6 +290,41 @@ class AppPrefs(unittest.TestCase):
         self.mac("com.example.app", {"layout": [3, 4, 1, 2]})
         self.assertEqual(self.run_tool("check").returncode, 1)
 
+    def alttab(self):
+        with open(os.path.join(self.repo, "allowlist"), "a") as f:
+            f.write("com.lwouis.alt-tab-macos\tpreferencesVersion\ncom.lwouis.alt-tab-macos\tshow*\n")
+        self.mac("com.lwouis.alt-tab-macos", {"preferencesVersion": "11.10.2", "showIcons": True})
+        self.run_tool("export", "com.lwouis.alt-tab-macos")
+
+    def test_newer_version_here_matches_and_is_kept(self):
+        self.alttab()
+        self.mac("com.lwouis.alt-tab-macos", {"preferencesVersion": "11.11.0", "showIcons": False})
+        self.assertEqual(self.run_tool("diff").stdout.strip(), "com.lwouis.alt-tab-macos: showIcons")
+        self.run_tool("apply")
+        self.assertEqual(self.read_mac("com.lwouis.alt-tab-macos"),
+                         {"preferencesVersion": "11.11.0", "showIcons": True})
+        self.assertEqual(self.run_tool("check").returncode, 0)
+
+    def test_running_app_with_newer_version_is_left_running(self):
+        self.alttab()
+        self.mac("com.lwouis.alt-tab-macos", {"preferencesVersion": "11.11.0", "showIcons": True})
+        r = self.run_tool("apply", "--restart", FAKE_RUNNING="com.lwouis.alt-tab-macos")
+        self.assertIn("already matches", r.stdout)
+
+    def test_older_or_missing_version_gets_the_saved_one(self):
+        self.alttab()
+        for here in ({"preferencesVersion": "11.9.0"}, {}):
+            self.mac("com.lwouis.alt-tab-macos", here)
+            self.assertEqual(self.run_tool("check").returncode, 1)
+            self.run_tool("apply")
+            self.assertEqual(self.read_mac("com.lwouis.alt-tab-macos")["preferencesVersion"], "11.10.2")
+
+    def test_version_floor_is_only_for_listed_keys(self):
+        self.mac("com.example.app", {"layout": "1.0"})
+        self.run_tool("export")
+        self.mac("com.example.app", {"layout": "2.0"})
+        self.assertEqual(self.run_tool("check").returncode, 1)
+
     def test_unknown_domain_is_an_error(self):
         r = self.run_tool("export", "com.not.listed")
         self.assertNotEqual(r.returncode, 0)
