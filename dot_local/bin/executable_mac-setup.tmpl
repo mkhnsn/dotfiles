@@ -178,7 +178,9 @@ BetterDisplay|
 Stats|
 Raycast|
 Elgato Stream Deck|
-Festivitas|"
+Festivitas|
+Vivid|
+Insta360 Link Controller|"
 login_field() { printf '%s\n' "$LOGIN_APPS" | awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}'; }
 login_steps() { local a
   while IFS='|' read -r a _; do echo "login:$a|$a running (opened once, starts at login)|Apps"; done <<EOF2
