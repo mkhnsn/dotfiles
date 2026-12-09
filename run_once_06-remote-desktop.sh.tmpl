@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-{{ if and (eq .chezmoi.os "linux") .full_setup -}}
+{{- /* Not on the hosts echo-core's Ansible manages (echo-turbine; GNOME RDP, off on the servers; echo-core#621). */}}
+{{- $ansible := eq (includeTemplate "ansible-host" .) "true" }}
+{{ if and (eq .chezmoi.os "linux") .full_setup (not $ansible) -}}
 
 {{ template "todo.sh" }}
 

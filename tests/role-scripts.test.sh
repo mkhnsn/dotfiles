@@ -1,6 +1,7 @@
 #!/bin/bash
-# Which machines run the role-gated setup scripts (dotfiles#195): Tailscale, the hostname and
-# no-suspend scripts on Linux workstations and WSL boxes, not on the hosts echo-core's Ansible manages; the claude-memory
+# Which machines run the role-gated setup scripts (dotfiles#195): Tailscale, the hostname,
+# no-suspend, Fedora system and remote-desktop scripts on Linux workstations and WSL boxes, not
+# on the hosts echo-core's Ansible manages (.chezmoitemplates/ansible-host); the claude-memory
 # timer on workstation Macs only.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,6 +36,18 @@ for S in "$HN:hostnamectl set-hostname" "$NS:masked"; do
 done
 expect $HN "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":false}" "hostnamectl set-hostname" skips
 expect $NS "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":false}" "masked" runs
+
+# The Fedora sudo scripts and GNOME RDP: every full-setup Linux machine except the Ansible hosts
+# (echo-core#621).
+for S in "run_03-fedora-repos.sh.tmpl:rpmfusion-free" "run_07-fedora-gpu.sh.tmpl:akmod-nvidia" \
+         "run_08-fedora-desktop.sh.tmpl:gnome-tweaks" "run_09-fedora-system.sh.tmpl:snapper" \
+         "run_once_06-remote-desktop.sh.tmpl:grdctl"; do
+  F="${S%%:*}"; P="${S#*:}"
+  expect $F "a Linux workstation"    "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "$P" runs
+  expect $F "a WSL server"           "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":true}"  "$P" runs
+  expect $F "echo-turbine (Ansible)" "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":true}"  "$P" skips
+  expect $F "a lite setup"           "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":false,\"is_server\":false}" "$P" skips
+done
 
 MEM=run_onchange_after_claude-memory-timer.sh.tmpl
 expect $MEM "a Mac workstation"   '{"chezmoi":{"os":"darwin"},"is_server":false}' "launchctl bootstrap" runs
