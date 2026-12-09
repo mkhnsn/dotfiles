@@ -48,7 +48,9 @@ tmux sets on each attach, so a pane opened at the desk counts as away once attac
 tmux can only add "away", never remove it), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`ssh-sign` on any OS, `git-ssh` only on macOS).
 Both need the fallback key to exist; without it they pass through to 1Password. `ssh-sign`
 rewrites only `-Y sign` calls, so verification (`git log --show-signature`) is unchanged.
-`tests/away-from-desk.test.sh` covers each case.
+Known gap: a pane opened at the desk still counts as the desk over a mosh session that
+attached before the last local attach (tmux updates its environment only on attach); detach
+and re-attach. `tests/away-from-desk.test.sh` covers each case.
 
 ## Commit signing
 
