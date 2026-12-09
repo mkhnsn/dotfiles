@@ -30,7 +30,7 @@ is_signing() {
   return 1
 }
 
-if { away_from_desk || no_1password_agent; } && is_signing "$@" && [[ -f "$FALLBACK_KEY" ]]; then
+if is_signing "$@" && { away_from_desk || no_1password_agent; } && [[ -f "$FALLBACK_KEY" ]]; then
   # Replace the key arg (-f <key>) with the fallback private key
   # and strip -U (agent signing) since we sign with the file directly.
   args=()

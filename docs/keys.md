@@ -43,11 +43,14 @@ echo-turbine's `service` key is a prerequisite of the echo-core playbooks; Ansib
 `core.sshCommand`) and `~/.config/git/ssh-sign` (`gpg.ssh.program`) switch to the
 fallback key when `~/.config/git/away-from-desk.sh` says nobody can approve a 1Password
 prompt: `CLAUDECODE` (Claude Code, Remote Control), `SSH_CONNECTION` or `SSH_CLIENT` (ssh,
-mosh), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`ssh-sign` on any OS, `git-ssh` only on macOS).
+mosh; inside tmux also the session's `SSH_CONNECTION` from `tmux show-environment`, which
+tmux sets on each attach, so a pane opened at the desk counts as away once attached over mosh;
+tmux can only add "away", never remove it), a launchd job (`XPC_SERVICE_NAME` is the job's label), or no 1Password agent socket (`ssh-sign` on any OS, `git-ssh` only on macOS).
 Both need the fallback key to exist; without it they pass through to 1Password. `ssh-sign`
 rewrites only `-Y sign` calls, so verification (`git log --show-signature`) is unchanged.
-A tmux pane opened at the desk keeps no `SSH_CONNECTION` after a later mosh attach; open a new
-pane. `tests/away-from-desk.test.sh` covers each case.
+Known gap: a pane opened at the desk still counts as the desk over a mosh session that
+attached before the last local attach (tmux updates its environment only on attach); detach
+and re-attach. `tests/away-from-desk.test.sh` covers each case.
 
 ## Commit signing
 

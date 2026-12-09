@@ -787,17 +787,19 @@ overrides), and templates read with `doppler` from the home folder, so a token s
 **Away from the desk.** Where nobody can approve a 1Password prompt, the human-secret paths
 degrade instead of hanging: `away_from_desk` (`dot_config/git/away-from-desk.sh`) is true in
 Claude Code (`CLAUDECODE`, Remote Control included), in ssh and mosh logins (`SSH_CONNECTION`
-or `SSH_CLIENT`) and in launchd jobs (`XPC_SERVICE_NAME` is the job's label; terminals and
-apps have `0` or `application.*`). There, `ssh-sign` signs commits with
-`~/.ssh/id_ed25519_remote` (only `-Y sign`; verifying is untouched) and `git-ssh`
-authenticates with it (`IdentityAgent=none`, so 1Password is never asked). A missing
-1Password agent socket counts as away too: for `ssh-sign` on every OS, for `git-ssh` on macOS
-only (Linux uses other agents). Without
-the fallback key both pass through to 1Password. Machine secrets don't wait on an approval prompt:
-Doppler reads with its saved login or token, and the MCP tokens are read from the Keychain. In
-account mode an apply over SSH skips the JFrog file (left as it is) instead of failing on
-`op`. Known gap: a tmux pane opened at the desk keeps no `SSH_CONNECTION` when you later
-attach over mosh; new panes do. `tests/away-from-desk.test.sh` covers the cases.
+or `SSH_CLIENT`; inside tmux also the session's `SSH_CONNECTION`, which tmux sets on each
+attach, so a pane opened at the desk counts once attached over mosh) and in launchd jobs
+(`XPC_SERVICE_NAME` is the job's label; terminals and apps have `0` or `application.*`).
+There, `ssh-sign` signs commits with `~/.ssh/id_ed25519_remote` (only `-Y sign`; verifying is
+untouched) and `git-ssh` authenticates with it (`IdentityAgent=none`, so 1Password is never
+asked). A missing 1Password agent socket counts as away too: for `ssh-sign` on every OS, for
+`git-ssh` on macOS only (Linux uses other agents). Without the fallback key both pass through
+to 1Password. Machine secrets don't wait on an approval prompt: Doppler reads with its saved
+login or token, and the MCP tokens are read from the Keychain. In account mode an apply over
+SSH skips the JFrog file (left as it is) instead of failing on `op`. Known gap: a pane opened
+at the desk still counts as the desk over a mosh session that attached before the last local
+attach (tmux updates its environment only on attach); detach and re-attach.
+`tests/away-from-desk.test.sh` covers the cases.
 
 ## Doppler
 
