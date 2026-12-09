@@ -4,8 +4,8 @@ set -euo pipefail
 {{- /* WSL servers only: they stay outside the echo-core inventory (an echo-core script mints
        their auth keys). The always-on servers that aren't WSL get Tailscale from echo-core's
        Ansible (echo-turbine; echo-macaroni is macOS), and workstations aren't servers. */}}
-{{- $wsl := contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) }}
-{{ if and (eq .chezmoi.os "linux") $wsl (dig "is_server" false .) -}}
+{{- $ansible := eq (includeTemplate "ansible-host" .) "true" }}
+{{ if and (eq .chezmoi.os "linux") (dig "is_server" false .) (not $ansible) -}}
 
 {{ template "todo.sh" }}
 
