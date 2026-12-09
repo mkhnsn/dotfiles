@@ -76,4 +76,8 @@ for p in frontend-design@claude-plugins-official security-guidance@claude-plugin
     claude plugin install --scope user "$p" >/dev/null 2>&1 ||
     todo "Claude Code: couldn't install the ${p%@*} plugin (claude plugin install $p)"
 done
+# Off in modify_settings.json; uninstalled so claude-plugins-update stops updating them.
+for p in playwright@claude-plugins-official context7@claude-plugins-official; do
+  claude plugin list 2>/dev/null | grep -q "$p" && claude plugin uninstall --scope user "$p" >/dev/null 2>&1
+done
 exit 0
