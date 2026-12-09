@@ -628,7 +628,7 @@ help_tm_no_vms()  { echo "Keep virtual machines out of Time Machine: tmutil adde
 help_defaults()   { echo "macOS settings or the Dock differ from the dotfiles:"; mac-defaults --diff 2>/dev/null | sed 's/^/    /'; }
 help_browser()    { echo "Make Google Chrome the default browser. macOS shows a dialog: choose Use Chrome, then press Enter here."; }
 help_streamdeck() { local v; v="$(streamdeck_major)"; echo "Stream Deck is ${v:-not installed}${v:+.x}; Claude Code's StreamDeck MCP server needs 8. Install the Stream Deck 8 beta from elgato.com (Downloads > Stream Deck) over it; it keeps your profiles."; }
-help_streamdeck_perms() { echo "System Settings > Privacy & Security: switch on Elgato Stream Deck under Device Control and Data Access (its hotkey and app actions) and under Local Network (the Home Assistant plugin). Open Stream Deck once first so it's listed."; }
+help_streamdeck_perms() { echo "Open Stream Deck once so it's listed. Then in System Settings > Privacy & Security, switch on Elgato Stream Deck under Device Control and Data Access (its hotkey and app actions) and under Local Network (the Home Assistant plugin)."; }
 help_printer()     { echo "Add the $(printer_field "$1" 2) printer (queue $1) driverless (IPP Everywhere). It must be on and reachable on this network: lpadmin reads its capabilities from it. Address: $(printer_field "$1" 3)"; }
 help_finder_sidebar() { echo "Set Finder's sidebar favorites by hand, in this order (drag folders into the sidebar; the action opens Finder):"
                         echo "    $(sidebar_list)"
@@ -715,7 +715,7 @@ act_ts_app()      { if brew list --cask tailscale-app >/dev/null 2>&1; then brew
                     else echo "    Not from Homebrew: quit Tailscale, move it from /Applications to the Trash and approve removing its system extension."; return 0; fi &&
                     echo "    Restart now, then run the echo-core playbook from your Mac."; }
 act_streamdeck()  { open "https://www.elgato.com/downloads"; }
-act_streamdeck_perms() { open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"; }
+act_streamdeck_perms() { open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"; }
 act_btt() {
   if btt_user_copy; then
     osascript -e 'quit app "BetterTouchTool"' 2>/dev/null; pkill -f BTTRelaunch 2>/dev/null; sleep 2
