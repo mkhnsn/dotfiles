@@ -52,6 +52,13 @@ check "logs the failure and its output"   grep -q "ctx@official: update failed" 
 check "still updates the others"          grep -qx "plugin update --scope user unst@unstable-studios" "$CALLS"
 check "flag already on: no change logged" sh -c '! grep -q autoUpdate "$1"' _ "$T/out"
 
+cp "$CLAUDE_CONFIG_DIR/settings.json" "$T/settings.good"; echo '{bad' > "$CLAUDE_CONFIG_DIR/settings.json"
+bash "$TOOL" > "$T/out"; rc=$?
+check "unreadable settings.json: exits 1" test "$rc" = 1
+check "unreadable settings.json: logged"  grep -q "couldn't read .*settings.json" "$T/out"
+check "unreadable settings.json: plugins still updated" grep -q "unst@unstable-studios:" "$T/out"
+cp "$T/settings.good" "$CLAUDE_CONFIG_DIR/settings.json"
+
 CLAUDE_BIN="$T/none" bash "$TOOL" >/dev/null 2>&1; rc=$?
 check "exits 2 without the claude CLI"    test "$rc" = 2
 exit "$FAIL"

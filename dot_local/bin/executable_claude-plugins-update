@@ -26,14 +26,21 @@ rc=0
 
 # ---- autoUpdate flags ----
 if [ -f "$settings" ] && [ -f "$known" ]; then
-  jq -r '.extraKnownMarketplaces // {} | to_entries[] | select(.value.autoUpdate == true) | .key' "$settings" 2>/dev/null |
-  while read -r n; do
+  if ! declared="$(jq -r '.extraKnownMarketplaces // {} | to_entries[] | select(.value.autoUpdate == true) | .key' "$settings" 2>&1)"; then
+    log "couldn't read $settings: $declared"; rc=1; declared=""
+  fi
+  for n in $declared; do
     jq -e --arg n "$n" 'has($n) and .[$n].autoUpdate != true' "$known" >/dev/null 2>&1 || continue
     # A copy in the same folder keeps the mode, and the mv replaces the file in one step.
-    tmp="$(mktemp "$known.XXXXXX")" && cp -p "$known" "$tmp" &&
-      jq --arg n "$n" '.[$n].autoUpdate = true' "$known" > "$tmp" && mv "$tmp" "$known" &&
-      log "$n: turned on autoUpdate" || { rm -f "$tmp"; log "$n: couldn't turn on autoUpdate"; exit 1; }
-  done || rc=1
+    # Not locked: a session starting at the same moment can overwrite it, and copies the
+    # flag over itself anyway.
+    if tmp="$(mktemp "$known.XXXXXX")" && cp -p "$known" "$tmp" &&
+      jq --arg n "$n" '.[$n].autoUpdate = true' "$known" > "$tmp" && mv "$tmp" "$known"; then
+      log "$n: turned on autoUpdate"
+    else
+      rm -f "$tmp"; log "$n: couldn't turn on autoUpdate"; rc=1
+    fi
+  done
 fi
 
 # ---- Marketplaces ----

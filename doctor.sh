@@ -184,7 +184,7 @@ else
     else
       ok "$name: $ver (ahead of the $latest release)"
     fi
-  done < <(jq -r '.plugins // {} | to_entries[] | select(.key | endswith("@unstable-studios")) | "\(.key | split("@")[0]) \(.value[0].version)"' "$installed" 2>/dev/null || true)
+  done < <(jq -r '.plugins // {} | to_entries[] | select(.key | endswith("@unstable-studios")) | (.value | map(select(.scope == "user")) | first | .version // empty) as $v | select($v) | "\(.key | split("@")[0]) \($v)"' "$installed" 2>/dev/null || true)
 fi
 
 hr "Git config signing sanity"
