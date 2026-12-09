@@ -67,8 +67,22 @@ API_VALUE_FLAGS = {
     "-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "-q", "--jq",
     "-t", "--template", "--input", "--hostname", "--cache", "-p", "--preview",
 }
-GITHUB_URL = re.compile(r"github\.com[/:]([A-Za-z0-9-]+)/")
+# A github.com remote or URL: https://, ssh://, git@github.com:OWNER/REPO. Anchored, so
+# another host with github.com in its path doesn't count.
+GITHUB_URL = re.compile(
+    r"^(?:(?:https?|ssh|git)://)?(?:[^@/\s]+@)?(?:www\.)?github\.com[/:]([A-Za-z0-9-]+)/[^/\s]+")
 URL_ARG = re.compile(r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9-]+)/[^\s]*")
+# Repo API areas past the app's permissions (admin, secrets, Actions writes): Mike's.
+REPO_ADMIN_PATHS = re.compile(
+    r"/(hooks|keys|collaborators|invitations|rulesets|environments|pages|autolinks|"
+    r"branches/.+/protection|actions/(secrets|variables|permissions|runners|caches|"
+    r"workflows/[^/]+/(dispatches|enable|disable)|"
+    r"runs/[^/]+/(rerun|rerun-failed-jobs|cancel|force-cancel)))(/|$)")
+# Flags that need permissions the app doesn't have (org projects).
+MIKE_FLAGS = ("--project", "--add-project", "--remove-project")
+# Commands whose positional arguments name repos: (command, subcommand) -> argument indexes
+# among the positionals after the subcommand, None for all of them.
+REPO_ARGS = {("repo", None): None, ("issue", "transfer"): [1], ("label", "clone"): [0]}
 # Flags whose value is free text, so a URL there doesn't name the repo.
 TEXT_FLAGS = {"--body", "-b", "--title", "-t", "--search", "-S", "--jq", "-q", "--template"}
 
@@ -81,12 +95,32 @@ def cache_dir():
 # ---- Which identity ---------------------------------------------------------------
 
 def owner_of(spec):
-    """The owner in a -R value, an OWNER/REPO argument or a github.com URL."""
-    m = GITHUB_URL.search(spec)
+    """The owner in a github.com repo spec: OWNER/REPO, github.com/OWNER/REPO or a URL.
+    None for another host or anything else, so the command runs as Mike."""
+    m = GITHUB_URL.match(spec)
     if m:
         return m.group(1)
+    if "://" in spec or "@" in spec or ":" in spec:
+        return None
     parts = spec.strip("/").split("/")
-    return parts[-2] if len(parts) >= 2 and parts[-2] else None
+    if len(parts) == 2 and parts[0]:
+        return parts[0]
+    if len(parts) == 3 and parts[0].lower() == "github.com" and parts[1]:
+        return parts[1]
+    return None
+
+
+def has_flag(args, long, short=None):
+    """Whether a boolean flag is set: --long, --long=value, or -x alone or in a cluster
+    (-ab). Errs toward yes: a cluster that is really a short flag and its value counts."""
+    for a in args:
+        if a == "--":
+            break
+        if a == long or a.startswith(long + "="):
+            return True
+        if short and re.fullmatch(r"-[A-Za-z]+", a) and short in a[1:]:
+            return True
+    return False
 
 
 def flag_value(args, names):
@@ -121,24 +155,33 @@ def api_target(args):
     if endpoint is None:
         return "cwd", None
     path = re.sub(r"^https://api\.github\.com", "", endpoint).lstrip("/")
+    text = " ".join(args)
+    if re.search(r"\bAPPROVE\b", text):
+        return "mike", "approvals are Mike's"
     if path == "graphql":
-        text = " ".join(args)
         if re.search(r"\bviewer\b", text):
             return "mike", "graphql viewer"
         m = re.search(r"\bowner=([A-Za-z0-9-]+)", text) or \
             re.search(r"\bowner:\s*\\?\"([A-Za-z0-9-]+)", text)
         return ("owner", m.group(1)) if m else ("cwd", None)
-    m = re.match(r"(?:repos|orgs)/([^/?]+)", path)
-    if m:
-        return ("cwd", None) if m.group(1) == "{owner}" else ("owner", m.group(1))
-    return "mike", "not a repo or org endpoint"
+    m = re.match(r"repos/([^/?]+)/[^/?]+(/[^?]*)?", path)
+    if not m:
+        return "mike", "not a repo endpoint"
+    rest = (m.group(2) or "").rstrip("/")
+    method = (flag_value(args, ["--method", "-X"]) or "GET").upper()
+    if REPO_ADMIN_PATHS.match(rest) or (not rest and method != "GET"):
+        return "mike", "needs permissions the app doesn't have"
+    return ("cwd", None) if m.group(1) == "{owner}" else ("owner", m.group(1))
 
 
-def explicit_owner(args):
-    """The owner the command names: -R/--repo, a github.com URL, or OWNER/REPO for repo."""
+def named_owners(args):
+    """The owners of the repos the command names: -R/--repo, a github.com URL argument, and
+    the repo arguments of `repo`, `issue transfer` and `label clone`. '' stands for a repo
+    the owner can't be read from (another host, a bare name gh resolves to the viewer)."""
+    owners = []
     spec = flag_value(args, ["--repo", "-R"])
     if spec:
-        return owner_of(spec)
+        owners.append(owner_of(spec) or "")
     # A URL argument on its own (gh pr view https://github.com/o/r/pull/1), not a URL
     # inside a title, body or query.
     prev = ""
@@ -147,15 +190,27 @@ def explicit_owner(args):
             break
         m = URL_ARG.fullmatch(a)
         if m and prev not in TEXT_FLAGS:
-            return m.group(1)
+            owners.append(m.group(1))
         prev = a
-    if args and args[0] == "repo":
-        for a in args[2:]:
-            if a.startswith("-"):
-                break
-            if re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", a):
-                return a.split("/")[0]
-    return None
+    sub = args[1] if len(args) > 1 else ""
+    key = (args[0], None) if (args[0], None) in REPO_ARGS else (args[0], sub)
+    if key in REPO_ARGS:
+        positionals = [a for a in args[2:] if not a.startswith("-")]
+        picks = REPO_ARGS[key]
+        if picks is None:
+            # Flag values can't be told from positionals here, so only OWNER/REPO-looking
+            # ones count; a bare name right after the subcommand is the viewer's repo.
+            for a in positionals:
+                if re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", a):
+                    owners.append(a.split("/")[0])
+            if len(args) > 2 and re.fullmatch(r"[A-Za-z0-9._-]+", args[2]) and "/" not in args[2] \
+                    and not args[2].startswith("-"):
+                owners.append("")
+        else:
+            for i in picks:
+                if i < len(positionals) and not URL_ARG.fullmatch(positionals[i]):
+                    owners.append(owner_of(positionals[i]) or "")
+    return owners
 
 
 def cwd_owner(run=subprocess.run):
@@ -172,10 +227,12 @@ def cwd_owner(run=subprocess.run):
         key, _, value = line.partition(" ")
         if value == "base":
             chosen = key[len("remote."):-len(".gh-resolved")]
+        elif "/" in value:
+            # The default is a repo that isn't a remote (a fork's parent).
+            return owner_of(value)
     if chosen not in remotes:
         chosen = next((r for r in ("upstream", "github", "origin") if r in remotes), remotes[0])
-    m = GITHUB_URL.search(git("remote", "get-url", chosen))
-    return m.group(1) if m else None
+    return owner_of(git("remote", "get-url", chosen))
 
 
 def decide(args, env=None, cwd_owner_fn=cwd_owner):
@@ -184,22 +241,31 @@ def decide(args, env=None, cwd_owner_fn=cwd_owner):
     forced = env.get("CLAUDE_GH_AS", "")
     if forced in ("app", "mike"):
         return forced, "CLAUDE_GH_AS"
+    if env.get("GH_HOST", "github.com").lower() != "github.com":
+        return "mike", "GH_HOST isn't github.com"
     if not args or args[0].startswith("-"):
         return "mike", "no command"
     cmd, sub = args[0], (args[1] if len(args) > 1 else "")
     if cmd in MIKE_COMMANDS or (cmd, sub) in MIKE_SUBCOMMANDS:
         return "mike", "gh %s" % " ".join(args[:2]).strip()
-    if (cmd, sub) == ("pr", "review") and ("--approve" in args or "-a" in args):
+    if (cmd, sub) == ("pr", "review") and has_flag(args, "--approve", "a"):
         return "mike", "approvals are Mike's"
-    if (cmd, sub) == ("pr", "merge") and "--admin" in args:
+    if (cmd, sub) == ("pr", "merge") and has_flag(args, "--admin"):
         return "mike", "admin merges are Mike's"
+    if any(has_flag(args, f) for f in MIKE_FLAGS):
+        return "mike", "projects are Mike's"
+    owner = None
     if cmd == "api":
         kind, value = api_target(args[1:])
         if kind == "mike":
             return "mike", value
         owner = value if kind == "owner" else None
     else:
-        owner = explicit_owner(args)
+        owners = named_owners(args)
+        others = [o for o in owners if o.lower() != ORG]
+        if others:
+            return "mike", "%s isn't %s" % (others[0] or "a repo outside github.com/" + ORG, ORG)
+        owner = owners[0] if owners else None
     if owner is None and env.get("GH_REPO"):
         owner = owner_of(env["GH_REPO"])
     if owner is None:

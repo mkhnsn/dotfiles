@@ -34,6 +34,19 @@ class Decide(unittest.TestCase):
         self.assertEqual(decide("issue view 1 -Rmkhnsn/dotfiles"), "mike")
         self.assertEqual(decide("issue view 1 -R github.com/Unstable-Studios/x", cwd=None), "app")
 
+    def test_other_hosts_are_mike(self):
+        for cmd in ("issue view 1 -R ghe.example.com/unstable-studios/x",
+                    "issue view 1 -R https://evil.example/github.com/unstable-studios/x",
+                    "pr view https://evil.example/github.com/unstable-studios/x/pull/1",
+                    "issue view 1 -R unstable-studios"):
+            self.assertEqual(decide(cmd, cwd=None), "mike", cmd)
+        self.assertEqual(decide("issue list", env={"GH_HOST": "ghe.example.com"}), "mike")
+        self.assertEqual(decide("issue list", cwd=None, env={"GH_REPO": "ghe.example.com/unstable-studios/x"}), "mike")
+
+    def test_approve_and_admin_spellings(self):
+        for cmd in ("pr review 4 --approve=true", "pr review 4 -ab ok", "pr merge 4 --admin=true"):
+            self.assertEqual(decide(cmd), "mike", cmd)
+
     def test_url_argument(self):
         self.assertEqual(decide("pr view https://github.com/mkhnsn/dotfiles/pull/3"), "mike")
         self.assertEqual(decide("pr view https://github.com/unstable-studios/x/pull/3", cwd=None), "app")
@@ -58,10 +71,37 @@ class Decide(unittest.TestCase):
         self.assertEqual(decide("api repos/unstable-studios/x/issues/1/comments -f body=hi", cwd=None), "app")
         self.assertEqual(decide("api -X POST /repos/mkhnsn/dotfiles/issues/1/labels"), "mike")
         self.assertEqual(decide("api repos/{owner}/{repo}/pulls"), "app")
-        self.assertEqual(decide("api orgs/unstable-studios/installations", cwd=None), "app")
+        self.assertEqual(decide("api orgs/unstable-studios/members", cwd=None), "mike")
         self.assertEqual(decide("api user --jq .login"), "mike")
         self.assertEqual(decide("api -H Accept:x repos/mkhnsn/x/pulls"), "mike")
         self.assertEqual(decide("api --hostname ghe.example.com repos/unstable-studios/x"), "mike")
+
+    def test_api_past_the_apps_permissions(self):
+        for cmd in ("api -X POST repos/unstable-studios/x/actions/workflows/ci.yml/dispatches",
+                    "api -X PUT repos/unstable-studios/x/actions/secrets/FOO",
+                    "api -X POST repos/unstable-studios/x/actions/runs/5/rerun",
+                    "api repos/unstable-studios/x/branches/main/protection",
+                    "api -X PATCH repos/unstable-studios/x -f description=y",
+                    "api repos/unstable-studios/x/pulls/1/reviews -f event=APPROVE",
+                    "api graphql -f query=mutation{addPullRequestReview(input:{event:APPROVE})}"):
+            self.assertEqual(decide(cmd), "mike", cmd)
+        self.assertEqual(decide("api repos/unstable-studios/x"), "app")
+        self.assertEqual(decide("api repos/unstable-studios/x/actions/runs"), "app")
+
+    def test_project_flags(self):
+        for cmd in ("issue create -t x --project Board", "issue edit 1 --add-project=Board",
+                    "pr edit 2 --remove-project Board"):
+            self.assertEqual(decide(cmd), "mike", cmd)
+
+    def test_repo_arguments(self):
+        self.assertEqual(decide("repo view --json name mkhnsn/dotfiles"), "mike")
+        self.assertEqual(decide("repo view unstable-studios/x --json name", cwd=None), "app")
+        self.assertEqual(decide("repo clone x"), "mike")
+        self.assertEqual(decide("repo view --json name"), "app")
+        self.assertEqual(decide("issue transfer 3 mkhnsn/dotfiles"), "mike")
+        self.assertEqual(decide("issue transfer 3 unstable-studios/y"), "app")
+        self.assertEqual(decide("label clone mkhnsn/dotfiles"), "mike")
+        self.assertEqual(decide("issue view 1 -R unstable-studios/x https://github.com/mkhnsn/y/issues/1"), "mike")
 
     def test_api_graphql(self):
         self.assertEqual(decide("api graphql -f query={viewer{login}}"), "mike")
@@ -102,6 +142,10 @@ class CwdOwner(unittest.TestCase):
     def test_origin(self):
         r = {"origin": "git@github.com:unstable-studios/echo-core.git"}
         self.assertEqual(G.cwd_owner(self.fake(r)), "unstable-studios")
+        r = {"origin": "ssh://git@github.com/unstable-studios/echo-core.git"}
+        self.assertEqual(G.cwd_owner(self.fake(r)), "unstable-studios")
+        r = {"origin": "git@gitlab.com:unstable-studios/x.git"}
+        self.assertIsNone(G.cwd_owner(self.fake(r)))
 
     def test_upstream_before_origin(self):
         r = {"origin": "https://github.com/mkhnsn/fork.git", "upstream": "https://github.com/unstable-studios/x"}
@@ -110,6 +154,10 @@ class CwdOwner(unittest.TestCase):
     def test_set_default(self):
         r = {"origin": "git@github.com:unstable-studios/x.git", "upstream": "git@github.com:other/x.git"}
         self.assertEqual(G.cwd_owner(self.fake(r, "remote.origin.gh-resolved base")), "unstable-studios")
+
+    def test_set_default_to_a_parent_repo(self):
+        r = {"origin": "git@github.com:mkhnsn/x.git"}
+        self.assertEqual(G.cwd_owner(self.fake(r, "remote.origin.gh-resolved unstable-studios/x")), "unstable-studios")
 
     def test_not_a_repo(self):
         self.assertIsNone(G.cwd_owner(self.fake({})))
@@ -252,6 +300,15 @@ class Wrapper(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "token=none args=issue comment 1 -R unstable-studios/x -b hi")
         self.assertIn("no Unstable Studios Claude sessions token (the Doppler CLI isn't installed); running gh as Mike",
                       r.stderr)
+
+    def test_broken_python_falls_back_to_plain_gh(self):
+        self.cache_token()
+        py = self.t / "bin" / "python3"
+        py.write_text("#!/bin/sh\nexit 1\n")
+        py.chmod(0o755)
+        r = self.run_gh("issue", "list", "-R", "unstable-studios/x", CLAUDECODE="1")
+        self.assertEqual(r.stdout.strip(), "token=none args=issue list -R unstable-studios/x")
+        self.assertIn("running gh as Mike", r.stderr)
 
     def test_which(self):
         r = subprocess.run([sys.executable, str(BUILT), "--which", "pr", "review", "1", "--approve"],

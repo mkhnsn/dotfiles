@@ -24,8 +24,9 @@ gh_bin="$(real_gh)" || { echo "gh: GitHub CLI not found on PATH (brew install gh
 if [ -z "${CLAUDECODE:-}" ] || [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
   exec "$gh_bin" "$@"
 fi
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "claude-gh: python3 not found; running gh as Mike" >&2
+# A python3 that runs (a mise shim with no install, or the Command Line Tools stub, doesn't).
+if ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+  echo "claude-gh: no working python3 (3.9+); running gh as Mike" >&2
   exec "$gh_bin" "$@"
 fi
 CLAUDE_GH_REAL="$gh_bin" exec python3 -I "$self_dir/claude-gh" -- "$@"

@@ -375,10 +375,15 @@ it is plain gh. In a session it hands the command to `claude-gh`, which picks th
   argument, `gh api repos/<owner>/…`, `GH_REPO`, or the current checkout's remote). `@me` in
   user flags (`--assignee`, `--author`, `--add-reviewer`, …) and `--search` becomes Mike's
   login, since an installation token has no user of its own.
-- **Mike** (gh's own login): approvals (`gh pr review --approve`), admin merges (`gh pr merge
-  --admin`), repos outside the org, and what the app can't do: `auth`, `search`, `status`,
-  `project`, `secret`, `gist`, `repo create/edit/fork/…`, `workflow run`, `run rerun`, `gh api`
-  outside `repos/` and `orgs/`, and GraphQL that asks for `viewer`.
+- **Mike** (gh's own login): approvals (`gh pr review --approve`, or `APPROVE` in a `gh api`
+  call), admin merges (`gh pr merge --admin`), any command naming a repo outside the org
+  (`issue transfer` and `label clone` targets, a bare `repo clone name`), and what the app
+  can't do: `auth`, `search`, `status`, `project` and the `--project` flags, `secret`, `gist`,
+  `repo create/edit/fork/…`, `workflow run`, `run rerun`, `gh api` outside `repos/`, repo
+  admin, secrets and Actions-write endpoints, and GraphQL that asks for `viewer`.
+
+The app has no Workflows permission, so it can't merge a PR that changes `.github/workflows/`:
+run that merge with `CLAUDE_GH_AS=mike`.
 
 `claude-gh --which <gh args>` prints the choice; `CLAUDE_GH_AS=mike` (or `app`) forces one.
 The token is an installation token (an hour), minted with the app's ID and private key from
