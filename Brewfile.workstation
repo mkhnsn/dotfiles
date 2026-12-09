@@ -78,7 +78,7 @@ cask "kicad"
 cask "elgato-stream-deck" # the cask is 7.x; the MCP server needs Stream Deck 8 (beta from elgato.com) over it
 cask "insta360-link-controller"
 cask "raspberry-pi-imager"
-cask "balenaetcher"
+cask "etcher"
 brew "wimlib" # echo-provision splits Windows 11 install.wim for FAT32
 brew "ykman"
 brew "avrdude"
