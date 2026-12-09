@@ -100,6 +100,7 @@ setup() {
   mark_done raycast_sync
   mark_done raycast_local
   mark_done zoom
+  mark_done streamdeck_perms
   mark_done widgets
   mark_done finder_sidebar
   printf 'device for EPSON_ET_3850_Series: dnssd://a\ndevice for Rollo_X1040: dnssd://b\n' > "$T/lpstat"
@@ -583,8 +584,9 @@ test_manual_steps_start_open() {
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
+  assert_open "Stream Deck allowed device control and the local network"
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
-  assert_has "33 step(s) left"
+  assert_has "34 step(s) left"
 }
 
 test_workstation_apps_missing() {
