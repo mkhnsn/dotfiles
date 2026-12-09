@@ -22,6 +22,8 @@ check "ha-session hooks present" '[.hooks[][].hooks[].command | select(test("ha-
 check "claude-memory hooks present" '[.hooks[][].hooks[].command | select(test("claude-memory hook-(start|end)"))] | length == 2'
 check "unst enabled" '.enabledPlugins["unst@unstable-studios"] == true'
 check "own plugin kept" '.enabledPlugins["mine@somewhere"] == true'
+check "unused synced plugin off" '.enabledPlugins["small-business@synced"] == false'
+check "playwright off" '.enabledPlugins["playwright@claude-plugins-official"] == false'
 check "unstable-studios source replaced whole" '.extraKnownMarketplaces["unstable-studios"].source == {"source": "github", "repo": "unstable-studios/claude-plugins"}'
 check "claude-plugins-official declared" '.extraKnownMarketplaces["claude-plugins-official"].source == {"source": "github", "repo": "anthropics/claude-plugins-official"}'
 check "both marketplaces auto-update" '[.extraKnownMarketplaces["unstable-studios", "claude-plugins-official"].autoUpdate] == [true, true]'
