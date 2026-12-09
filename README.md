@@ -363,6 +363,36 @@ Incoming SSH needs Remote Login, which `mac-setup` turns on for your user only. 
 SSH isn't used: the app build on workstations can't run its SSH server, and servers
 (`tailscaled`, which could) keep Remote Login until it's been tried there.
 
+### Claude Code sessions on GitHub
+
+In a Claude Code session, `gh` on `unstable-studios` repos runs as the **Unstable Studios
+Claude sessions** GitHub App, so comments, labels, issues and PRs show its bot as the author
+(the org tracker ignores bots) and Mike can approve a session's PRs. `~/.local/bin/gh` is a
+small wrapper: outside Claude Code (no `CLAUDECODE`), or with `GH_TOKEN`/`GITHUB_TOKEN` set,
+it is plain gh. In a session it hands the command to `claude-gh`, which picks the identity:
+
+- **The app**: commands on an `unstable-studios` repo (from `-R`/`--repo`, a github.com URL
+  argument, `gh api repos/<owner>/…`, `GH_REPO`, or the current checkout's remote). `@me` in
+  user flags (`--assignee`, `--author`, `--add-reviewer`, …) and `--search` becomes Mike's
+  login, since an installation token has no user of its own.
+- **Mike** (gh's own login): approvals (`gh pr review --approve`, or `APPROVE` in a `gh api`
+  call), admin merges (`gh pr merge --admin`), any command naming a repo outside the org
+  (`issue transfer` and `label clone` targets, a bare `repo clone name`), and what the app
+  can't do: `auth`, `search`, `status`, `project` and the `--project` flags, `secret`, `gist`,
+  `repo create/edit/fork/…`, `workflow run`, `run rerun`, `gh api` outside `repos/`, repo
+  admin, secrets and Actions-write endpoints, and GraphQL that asks for `viewer`.
+
+The app has no Workflows permission, so it can't merge a PR that changes `.github/workflows/`:
+run that merge with `CLAUDE_GH_AS=mike`.
+
+`claude-gh --which <gh args>` prints the choice; `CLAUDE_GH_AS=mike` (or `app`) forces one.
+The token is an installation token (an hour), minted with the app's ID and private key from
+Doppler (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`) and cached in `~/.cache/claude-gh` (0600).
+Without it (secrets missing, offline) gh runs as Mike and says so on stderr, then waits 10
+minutes before trying again. The wrapper is installed where the machine's Doppler config holds
+the app's secrets (`base`). The app has Contents, Issues and Pull requests (read and write),
+Actions and Metadata (read), and is installed on all org repos. Git pushes stay Mike's (SSH).
+
 ### Finding and cloning repos
 
 Repos are cloned with ghq under `~/src` (`gget owner/repo` clones and changes into it). `c`
@@ -726,7 +756,7 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
 
 | Secret | Lives in | Read by |
 |---|---|---|
-| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`) | Doppler, project `dotfiles`: config `base` (all five) for the Macs, echo-turbine and echo-macaroni; config `wsl` (its own environment, the ntfy pair only) for WSL boxes. Access per machine: [below](#doppler) | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers` |
+| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`), the Unstable Studios Claude sessions GitHub App (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`, its private key) | Doppler, project `dotfiles`: config `base` (all seven) for the Macs, echo-turbine and echo-macaroni; config `wsl` (its own environment, the ntfy pair only) for WSL boxes. Access per machine: [below](#doppler) | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers`, `claude-gh` (each time its hourly token runs out) |
 | Human secrets: SSH keys (agent), git commit signing, logins | 1Password (the app and its SSH agent) | ssh, `git-ssh`, `ssh-sign`, you |
 | Per-machine fallback key `~/.ssh/id_ed25519_remote` | On disk, one per machine | `git-ssh` and `ssh-sign` away from the desk (below) |
 | JFrog credentials (`dev_openshift` machines only, until #204) | 1Password, `Automation` vault | `dot_config/private_jfrog-env.tmpl` |
@@ -800,7 +830,9 @@ The Home Assistant secrets for Claude Code come from the same project, read with
 - mac-setup's `claude_ha` step writes the session hooks' webhook URL from `HA_CLAUDE_WEBHOOK`
   to `~/.config/claude-ha/webhook-url` (0600).
 
-Both fail at once with what to run when Doppler isn't signed in. The Cloudflare token's
+Both fail at once with what to run when Doppler isn't signed in. `claude-gh` reads the
+GitHub App's `CLAUDE_GH_CLIENT_ID` and `CLAUDE_GH_APP_KEY` the same way when it needs a new
+token ([Claude Code sessions on GitHub](#claude-code-sessions-on-github)). The Cloudflare token's
 `cf-mcp-headers --store-token` is in the `unst` plugin (unstable-studios/claude-plugins).
 
 ## 1Password Integration

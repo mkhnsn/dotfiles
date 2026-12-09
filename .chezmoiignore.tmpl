@@ -95,6 +95,12 @@ Library/LaunchAgents/com.unstablestudios.claude-memory.plist
 {{- if not (and $doppler (has "NTFY_USER_KEY" $dopplerKeys) (has "NTFY_API_TOKEN" $dopplerKeys)) }}
 .ntfy.yml
 {{- end -}}
+{{- /* gh for Claude Code sessions (runs org commands as the Unstable Studios Claude sessions
+       app): where the config holds the app's secrets. claude-gh reads them at run time. */ -}}
+{{- if not (and $doppler (has "CLAUDE_GH_CLIENT_ID" $dopplerKeys) (has "CLAUDE_GH_APP_KEY" $dopplerKeys)) }}
+.local/bin/gh
+.local/bin/claude-gh
+{{- end -}}
 
 {{- /* 1Password gating for the templates that still read it: not a full setup, service
        mode with no token in the env yet, or account mode over SSH (the desktop app isn't

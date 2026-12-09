@@ -1,0 +1,32 @@
+#!/bin/sh
+# gh, as Claude Code sessions see it. In a Claude Code session (CLAUDECODE set) it hands the
+# command to claude-gh, which runs it on unstable-studios repos as the "Unstable Studios
+# Claude sessions" GitHub App, so the org tracker sees a bot instead of Mike. Everywhere
+# else, and when GH_TOKEN or GITHUB_TOKEN already picks an identity, it is the real gh.
+self_dir="$(cd "$(dirname "$0")" && pwd -P)"
+
+# The first gh on PATH that isn't this one.
+real_gh() {
+  old_ifs="$IFS"; IFS=:
+  set -f
+  for d in $PATH; do
+    [ -n "$d" ] && [ -f "$d/gh" ] && [ -x "$d/gh" ] || continue
+    [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$self_dir" ] && continue
+    IFS="$old_ifs"; set +f
+    printf '%s\n' "$d/gh"
+    return 0
+  done
+  IFS="$old_ifs"; set +f
+  return 1
+}
+
+gh_bin="$(real_gh)" || { echo "gh: GitHub CLI not found on PATH (brew install gh)" >&2; exit 127; }
+if [ -z "${CLAUDECODE:-}" ] || [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
+  exec "$gh_bin" "$@"
+fi
+# A python3 that runs (a mise shim with no install, or the Command Line Tools stub, doesn't).
+if ! python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
+  echo "claude-gh: no working python3 (3.9+); running gh as Mike" >&2
+  exec "$gh_bin" "$@"
+fi
+CLAUDE_GH_REAL="$gh_bin" exec python3 -I "$self_dir/claude-gh" -- "$@"

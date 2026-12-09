@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Run gh for a Claude Code session as the "Unstable Studios Claude sessions" GitHub App.
+
+~/.local/bin/gh hands every gh command a Claude Code session runs (CLAUDECODE set, no
+GH_TOKEN) to this script, which picks an identity and runs the real gh (CLAUDE_GH_REAL):
+
+  app   commands on unstable-studios repos: gh runs with GH_TOKEN set to an installation
+        token of the app, so comments, labels, issues and PRs show its bot as the author
+        and the org tracker ignores them. @me in user flags becomes Mike's login.
+  mike  approvals (gh pr review --approve), admin merges (gh pr merge --admin), repos
+        outside the org, and what the app can't do (account and admin commands, search,
+        workflow runs, @me in search and status commands): gh's own login.
+
+When no token can be had (secrets missing, offline) it says so on stderr and runs as Mike.
+CLAUDE_GH_AS=app or CLAUDE_GH_AS=mike forces one. `claude-gh --which <gh args>` prints the
+choice without running anything.
+
+The app's client ID and private key are Doppler machine secrets: CLAUDE_GH_CLIENT_ID and
+CLAUDE_GH_APP_KEY in project dotfiles, this machine's config. Tokens last an hour and are
+cached in ~/.cache/claude-gh (0600); after a failed attempt it waits RETRY_AFTER seconds
+before trying again. Python 3.9+ stdlib and openssl.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from base64 import urlsafe_b64encode
+from datetime import datetime
+from pathlib import Path
+
+ORG = "unstable-studios"
+APP_NAME = "Unstable Studios Claude sessions"
+# Not DOPPLER_CONFIG: the Doppler CLI reads that from the environment.
+MACHINE_DOPPLER_CONFIG = {{ includeTemplate "doppler-config" . | quote }}
+API = "https://api.github.com"
+RETRY_AFTER = 600   # seconds between attempts after a failed mint
+MIN_LEFT = 300      # reuse a cached token while it has this many seconds left
+
+# Commands the app can't run (account-level, admin, or permissions it doesn't have) or
+# that read across repos (search, status): they run as Mike.
+MIKE_COMMANDS = {
+    "agent-task", "alias", "attestation", "auth", "cache", "codespace", "completion",
+    "config", "copilot", "extension", "gist", "gpg-key", "org", "preview", "project",
+    "ruleset", "search", "secret", "ssh-key", "status", "variable",
+}
+MIKE_SUBCOMMANDS = {
+    ("repo", s) for s in ("archive", "autolink", "create", "delete", "deploy-key",
+                          "edit", "fork", "rename", "unarchive")
+} | {
+    ("workflow", "run"), ("workflow", "enable"), ("workflow", "disable"),
+    ("run", "rerun"), ("run", "cancel"), ("run", "delete"),
+    ("pr", "status"), ("issue", "status"),
+}
+# Flags whose value is a user (gh resolves @me to the token's own user, which an
+# installation token doesn't have).
+USER_FLAGS = {
+    "--assignee", "-a", "--author", "-A", "--reviewer", "-r", "--add-assignee",
+    "--remove-assignee", "--add-reviewer", "--remove-reviewer", "--mention",
+}
+SEARCH_FLAGS = {"--search", "-S"}
+# gh api flags that take a value (so the value isn't read as the endpoint).
+API_VALUE_FLAGS = {
+    "-X", "--method", "-H", "--header", "-f", "--raw-field", "-F", "--field", "-q", "--jq",
+    "-t", "--template", "--input", "--hostname", "--cache", "-p", "--preview",
+}
+# A github.com remote or URL: https://, ssh://, git@github.com:OWNER/REPO. Anchored, so
+# another host with github.com in its path doesn't count.
+GITHUB_URL = re.compile(
+    r"^(?:(?:https?|ssh|git)://)?(?:[^@/\s]+@)?(?:www\.)?github\.com[/:]([A-Za-z0-9-]+)/[^/\s]+")
+URL_ARG = re.compile(r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9-]+)/[^\s]*")
+# Repo API areas past the app's permissions (admin, secrets, Actions writes): Mike's.
+REPO_ADMIN_PATHS = re.compile(
+    r"/(hooks|keys|collaborators|invitations|rulesets|environments|pages|autolinks|"
+    r"branches/.+/protection|actions/(secrets|variables|permissions|runners|caches|"
+    r"workflows/[^/]+/(dispatches|enable|disable)|"
+    r"runs/[^/]+/(rerun|rerun-failed-jobs|cancel|force-cancel)))(/|$)")
+# Flags that need permissions the app doesn't have (org projects).
+MIKE_FLAGS = ("--project", "--add-project", "--remove-project")
+# Commands whose positional arguments name repos: (command, subcommand) -> argument indexes
+# among the positionals after the subcommand, None for all of them.
+REPO_ARGS = {("repo", None): None, ("issue", "transfer"): [1], ("label", "clone"): [0]}
+# Flags whose value is free text, so a URL there doesn't name the repo.
+TEXT_FLAGS = {"--body", "-b", "--title", "-t", "--search", "-S", "--jq", "-q", "--template"}
+
+
+def cache_dir():
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "claude-gh"
+
+
+# ---- Which identity ---------------------------------------------------------------
+
+def owner_of(spec):
+    """The owner in a github.com repo spec: OWNER/REPO, github.com/OWNER/REPO or a URL.
+    None for another host or anything else, so the command runs as Mike."""
+    m = GITHUB_URL.match(spec)
+    if m:
+        return m.group(1)
+    if "://" in spec or "@" in spec or ":" in spec:
+        return None
+    parts = spec.strip("/").split("/")
+    if len(parts) == 2 and parts[0]:
+        return parts[0]
+    if len(parts) == 3 and parts[0].lower() == "github.com" and parts[1]:
+        return parts[1]
+    return None
+
+
+def has_flag(args, long, short=None):
+    """Whether a boolean flag is set: --long, --long=value, or -x alone or in a cluster
+    (-ab). Errs toward yes: a cluster that is really a short flag and its value counts."""
+    for a in args:
+        if a == "--":
+            break
+        if a == long or a.startswith(long + "="):
+            return True
+        if short and re.fullmatch(r"-[A-Za-z]+", a) and short in a[1:]:
+            return True
+    return False
+
+
+def flag_value(args, names):
+    """The value of the first of `names` (short or long, `--x=v`, `-Rv`) in args."""
+    for i, a in enumerate(args):
+        if a == "--":
+            break
+        for n in names:
+            if a == n and i + 1 < len(args):
+                return args[i + 1]
+            if n.startswith("--") and a.startswith(n + "="):
+                return a[len(n) + 1:]
+            if not n.startswith("--") and a.startswith(n) and len(a) > len(n):
+                return a[len(n):]
+    return None
+
+
+def api_target(args):
+    """For `gh api`: ('mike', reason), ('owner', name) or ('cwd', None)."""
+    host = flag_value(args, ["--hostname"])
+    if host and host != "github.com":
+        return "mike", "another GitHub host"
+    endpoint, skip = None, False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in API_VALUE_FLAGS:
+            skip = True
+        elif not a.startswith("-") and endpoint is None:
+            endpoint = a
+    if endpoint is None:
+        return "cwd", None
+    path = re.sub(r"^https://api\.github\.com", "", endpoint).lstrip("/")
+    text = " ".join(args)
+    if re.search(r"\bAPPROVE\b", text):
+        return "mike", "approvals are Mike's"
+    if path == "graphql":
+        if re.search(r"\bviewer\b", text):
+            return "mike", "graphql viewer"
+        m = re.search(r"\bowner=([A-Za-z0-9-]+)", text) or \
+            re.search(r"\bowner:\s*\\?\"([A-Za-z0-9-]+)", text)
+        return ("owner", m.group(1)) if m else ("cwd", None)
+    m = re.match(r"repos/([^/?]+)/[^/?]+(/[^?]*)?", path)
+    if not m:
+        return "mike", "not a repo endpoint"
+    rest = (m.group(2) or "").rstrip("/")
+    method = (flag_value(args, ["--method", "-X"]) or "GET").upper()
+    if REPO_ADMIN_PATHS.match(rest) or (not rest and method != "GET"):
+        return "mike", "needs permissions the app doesn't have"
+    return ("cwd", None) if m.group(1) == "{owner}" else ("owner", m.group(1))
+
+
+def named_owners(args):
+    """The owners of the repos the command names: -R/--repo, a github.com URL argument, and
+    the repo arguments of `repo`, `issue transfer` and `label clone`. '' stands for a repo
+    the owner can't be read from (another host, a bare name gh resolves to the viewer)."""
+    owners = []
+    spec = flag_value(args, ["--repo", "-R"])
+    if spec:
+        owners.append(owner_of(spec) or "")
+    # A URL argument on its own (gh pr view https://github.com/o/r/pull/1), not a URL
+    # inside a title, body or query.
+    prev = ""
+    for a in args[1:]:
+        if a == "--":
+            break
+        m = URL_ARG.fullmatch(a)
+        if m and prev not in TEXT_FLAGS:
+            owners.append(m.group(1))
+        prev = a
+    sub = args[1] if len(args) > 1 else ""
+    key = (args[0], None) if (args[0], None) in REPO_ARGS else (args[0], sub)
+    if key in REPO_ARGS:
+        positionals = [a for a in args[2:] if not a.startswith("-")]
+        picks = REPO_ARGS[key]
+        if picks is None:
+            # Flag values can't be told from positionals here, so only OWNER/REPO-looking
+            # ones count; a bare name right after the subcommand is the viewer's repo.
+            for a in positionals:
+                if re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", a):
+                    owners.append(a.split("/")[0])
+            if len(args) > 2 and re.fullmatch(r"[A-Za-z0-9._-]+", args[2]) and "/" not in args[2] \
+                    and not args[2].startswith("-"):
+                owners.append("")
+        else:
+            for i in picks:
+                if i < len(positionals) and not URL_ARG.fullmatch(positionals[i]):
+                    owners.append(owner_of(positionals[i]) or "")
+    return owners
+
+
+def cwd_owner(run=subprocess.run):
+    """The owner of the repo gh would pick here: the remote `gh repo set-default` marked,
+    else upstream, github or origin, else the first remote."""
+    def git(*a):
+        r = run(["git", *a], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    remotes = git("remote").split()
+    if not remotes:
+        return None
+    chosen = None
+    for line in git("config", "--get-regexp", r"^remote\..*\.gh-resolved$").splitlines():
+        key, _, value = line.partition(" ")
+        if value == "base":
+            chosen = key[len("remote."):-len(".gh-resolved")]
+        elif "/" in value:
+            # The default is a repo that isn't a remote (a fork's parent).
+            return owner_of(value)
+    if chosen not in remotes:
+        chosen = next((r for r in ("upstream", "github", "origin") if r in remotes), remotes[0])
+    return owner_of(git("remote", "get-url", chosen))
+
+
+def decide(args, env=None, cwd_owner_fn=cwd_owner):
+    """('app' or 'mike', reason) for a gh command line."""
+    env = os.environ if env is None else env
+    forced = env.get("CLAUDE_GH_AS", "")
+    if forced in ("app", "mike"):
+        return forced, "CLAUDE_GH_AS"
+    if env.get("GH_HOST", "github.com").lower() != "github.com":
+        return "mike", "GH_HOST isn't github.com"
+    if not args or args[0].startswith("-"):
+        return "mike", "no command"
+    cmd, sub = args[0], (args[1] if len(args) > 1 else "")
+    if cmd in MIKE_COMMANDS or (cmd, sub) in MIKE_SUBCOMMANDS:
+        return "mike", "gh %s" % " ".join(args[:2]).strip()
+    if (cmd, sub) == ("pr", "review") and has_flag(args, "--approve", "a"):
+        return "mike", "approvals are Mike's"
+    if (cmd, sub) == ("pr", "merge") and has_flag(args, "--admin"):
+        return "mike", "admin merges are Mike's"
+    if any(has_flag(args, f) for f in MIKE_FLAGS):
+        return "mike", "projects are Mike's"
+    owner = None
+    if cmd == "api":
+        kind, value = api_target(args[1:])
+        if kind == "mike":
+            return "mike", value
+        owner = value if kind == "owner" else None
+    else:
+        owners = named_owners(args)
+        others = [o for o in owners if o.lower() != ORG]
+        if others:
+            return "mike", "%s isn't %s" % (others[0] or "a repo outside github.com/" + ORG, ORG)
+        owner = owners[0] if owners else None
+    if owner is None and env.get("GH_REPO"):
+        owner = owner_of(env["GH_REPO"])
+    if owner is None:
+        owner = cwd_owner_fn()
+    if owner is None:
+        return "mike", "no repo"
+    if owner.lower() == ORG:
+        return "app", "%s repo" % ORG
+    return "mike", "%s isn't %s" % (owner, ORG)
+
+
+def replace_me(args, login):
+    """@me in user flags and --search qualifiers becomes `login`."""
+    out, i = list(args), 0
+    sub = lambda v: ",".join(login if p == "@me" else p for p in v.split(","))
+    while i < len(out):
+        a = out[i]
+        if a == "--":
+            break
+        if a in USER_FLAGS and i + 1 < len(out):
+            out[i + 1] = sub(out[i + 1])
+            i += 2
+            continue
+        if a in SEARCH_FLAGS and i + 1 < len(out):
+            out[i + 1] = re.sub(r"(?<=:)@me\b", login, out[i + 1])
+            i += 2
+            continue
+        name, eq, value = a.partition("=")
+        if eq and name in USER_FLAGS:
+            out[i] = name + "=" + sub(value)
+        elif eq and name in SEARCH_FLAGS:
+            out[i] = name + "=" + re.sub(r"(?<=:)@me\b", login, value)
+        i += 1
+    return out
+
+
+# ---- App token --------------------------------------------------------------------
+
+class MintError(Exception):
+    pass
+
+
+def b64(data):
+    return urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def doppler_get(name, run=subprocess.run):
+    try:
+        r = run(["doppler", "secrets", "get", name, "--plain", "-p", "dotfiles",
+                 "-c", MACHINE_DOPPLER_CONFIG, "--attempts", "1"],
+                cwd=str(Path.home()), capture_output=True, text=True, timeout=30)
+    except FileNotFoundError:
+        raise MintError("the Doppler CLI isn't installed")
+    except subprocess.TimeoutExpired:
+        raise MintError("Doppler didn't answer")
+    if r.returncode != 0 or not r.stdout.strip():
+        raise MintError("couldn't read %s from Doppler (dotfiles/%s)" % (name, MACHINE_DOPPLER_CONFIG))
+    return r.stdout.strip()
+
+
+def app_jwt(client_id, key_pem, now=None):
+    """An RS256 JWT for the app, signed by openssl. The key reaches openssl through a pipe,
+    never a file or argv."""
+    now = int(time.time() if now is None else now)
+    header = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    payload = b64(json.dumps({"iat": now - 60, "exp": now + 540, "iss": client_id}).encode())
+    signing_input = ("%s.%s" % (header, payload)).encode()
+    r_fd, w_fd = os.pipe()
+    try:
+        with os.fdopen(w_fd, "w") as w:
+            w.write(key_pem if key_pem.endswith("\n") else key_pem + "\n")
+        p = subprocess.run(["openssl", "dgst", "-sha256", "-sign", "/dev/fd/%d" % r_fd],
+                           input=signing_input, capture_output=True, pass_fds=(r_fd,))
+    except FileNotFoundError:
+        raise MintError("openssl isn't installed")
+    finally:
+        os.close(r_fd)
+    if p.returncode != 0 or not p.stdout:
+        raise MintError("openssl couldn't sign with CLAUDE_GH_APP_KEY")
+    return "%s.%s" % (signing_input.decode(), b64(p.stdout))
+
+
+def github(method, path, jwt, opener=urllib.request.urlopen):
+    req = urllib.request.Request(API + path, method=method, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + jwt,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "claude-gh",
+    })
+    try:
+        with opener(req, timeout=15) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        raise MintError("GitHub said %d to %s %s" % (e.code, method, path))
+    except (urllib.error.URLError, OSError) as e:
+        raise MintError("couldn't reach GitHub (%s)" % getattr(e, "reason", e))
+
+
+def mint(get=doppler_get, sign=app_jwt, call=github):
+    """A fresh installation token: (token, expires_at as a Unix time)."""
+    jwt = sign(get("CLAUDE_GH_CLIENT_ID"), get("CLAUDE_GH_APP_KEY"))
+    installation = call("GET", "/orgs/%s/installation" % ORG, jwt)
+    data = call("POST", "/app/installations/%s/access_tokens" % installation["id"], jwt)
+    expires = datetime.strptime(data["expires_at"], "%Y-%m-%dT%H:%M:%SZ")
+    return data["token"], int((expires - datetime(1970, 1, 1)).total_seconds())
+
+
+def write_private(path, text):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".%d" % os.getpid())
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.replace(str(tmp), str(path))
+
+
+def token(mint_fn=mint, now=None):
+    """A cached or new installation token; MintError when there is none."""
+    now = time.time() if now is None else now
+    d = cache_dir()
+    try:
+        cached = json.loads((d / "token.json").read_text())
+        if cached["expires_at"] - now > MIN_LEFT:
+            return cached["token"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    failed = d / "failed"
+    try:
+        if now - failed.stat().st_mtime < RETRY_AFTER:
+            raise MintError(failed.read_text().strip() + " (retrying after %d min)" % (RETRY_AFTER // 60))
+    except OSError:
+        pass
+    try:
+        tok, expires = mint_fn()
+    except MintError as e:
+        write_private(failed, str(e))
+        raise
+    except (KeyError, ValueError, TypeError) as e:
+        write_private(failed, "unexpected answer from GitHub (%s)" % e)
+        raise MintError("unexpected answer from GitHub (%s)" % e)
+    write_private(d / "token.json", json.dumps({"token": tok, "expires_at": expires}))
+    try:
+        failed.unlink()
+    except OSError:
+        pass
+    return tok
+
+
+def mike_login(real_gh, env):
+    """Mike's GitHub login, from gh's own sign-in, cached."""
+    path = cache_dir() / "login"
+    try:
+        login = path.read_text().strip()
+        if login:
+            return login
+    except OSError:
+        pass
+    r = subprocess.run([real_gh, "api", "user", "--jq", ".login"], env=env,
+                       capture_output=True, text=True)
+    login = r.stdout.strip()
+    if r.returncode != 0 or not re.fullmatch(r"[A-Za-z0-9-]+", login):
+        return None
+    write_private(path, login + "\n")
+    return login
+
+
+# ---- Main -------------------------------------------------------------------------
+
+def main(argv):
+    if argv[:1] == ["--which"]:
+        who, why = decide(argv[1:])
+        print("%s (%s)" % (who, why))
+        return 0
+    if argv[:1] == ["--"]:
+        argv = argv[1:]
+    real_gh = os.environ.get("CLAUDE_GH_REAL")
+    if not real_gh:
+        print("claude-gh: run it through gh (CLAUDE_GH_REAL isn't set)", file=sys.stderr)
+        return 2
+    env = dict(os.environ)
+    env.pop("CLAUDE_GH_REAL", None)
+    who, _ = decide(argv)
+    if who == "app":
+        try:
+            tok = token()
+        except MintError as e:
+            print("claude-gh: no %s token (%s); running gh as Mike" % (APP_NAME, e), file=sys.stderr)
+        else:
+            if any("@me" in a for a in argv):
+                login = mike_login(real_gh, env)
+                if login:
+                    argv = replace_me(argv, login)
+            env["GH_TOKEN"] = tok
+    os.execve(real_gh, [real_gh] + argv, env)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

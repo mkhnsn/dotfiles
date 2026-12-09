@@ -10,4 +10,5 @@ render() { chezmoi execute-template --source "$ROOT" --override-data "$2" < "$RO
 render dot_local/bin/executable_mac-setup.tmpl '{"hostname":"Test-Mac","is_server":false,"doppler_config":"base"}' > "$OUT/mac-setup"
 render dot_local/bin/executable_mac-setup.tmpl '{"hostname":"Test-Mac","is_server":true,"doppler_config":"base"}'  > "$OUT/mac-setup-server"
 render dot_local/bin/executable_ha-mcp.tmpl '{"doppler_config":"base"}' > "$OUT/ha-mcp"
+render dot_local/bin/executable_claude-gh.tmpl '{"doppler_config":"base"}' > "$OUT/claude-gh"
 echo "rendered into $OUT"

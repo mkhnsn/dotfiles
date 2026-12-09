@@ -19,7 +19,7 @@ case "$1" in
   me) [ -z "${DOPPLER_STUB_SIGNED_OUT:-}" ] || { echo "Doppler Error: you must provide a token" >&2; exit 1; }; echo '{}' ;;
   secrets)
     case "$*" in
-      *"--config base"*) echo '{"NTFY_USER_KEY":"base-user","NTFY_API_TOKEN":"base-token","CF_MCP_TOKEN":"cf","HA_MCP_TOKEN":"ha","HA_CLAUDE_WEBHOOK":"wh"}' ;;
+      *"--config base"*) echo '{"NTFY_USER_KEY":"base-user","NTFY_API_TOKEN":"base-token","CF_MCP_TOKEN":"cf","HA_MCP_TOKEN":"ha","HA_CLAUDE_WEBHOOK":"wh","CLAUDE_GH_CLIENT_ID":"1","CLAUDE_GH_APP_KEY":"k"}' ;;
       *"--config wsl"*)  echo '{"NTFY_USER_KEY":"wsl-user","NTFY_API_TOKEN":"wsl-token"}' ;;
       *) echo "Doppler Error: config not found" >&2; exit 1 ;;
     esac ;;
@@ -60,6 +60,12 @@ for c in base wsl; do
   [ "$(grep -c '^secrets' "$DOPPLER_STUB_LOG")" -eq 1 ] && ok "$c: one secrets download" || bad "$c: $(grep -c '^secrets' "$DOPPLER_STUB_LOG") downloads"
   ign="$(render "$T/bin" .chezmoiignore.tmpl)"
   printf '%s\n' "$ign" | grep -qxF .ntfy.yml && bad "$c: .ntfy.yml ignored" || ok "$c: .ntfy.yml kept"
+  # The Claude sessions app's gh wrapper: only where the config holds the app's secrets.
+  if [ "$c" = base ]; then
+    printf '%s\n' "$ign" | grep -qxE '\.local/bin/(gh|claude-gh)' && bad "base: gh wrapper ignored" || ok "base: gh wrapper kept"
+  else
+    [ "$(printf '%s\n' "$ign" | grep -cxE '\.local/bin/(gh|claude-gh)')" -eq 2 ] && ok "$c: gh wrapper skipped" || bad "$c: gh wrapper kept"
+  fi
 done
 
 # A config written before doppler_config existed (no `chezmoi init` since) still reads base.
@@ -73,6 +79,7 @@ config other; ign="$(render "$T/bin" .chezmoiignore.tmpl)"
 printf '%s\n' "$ign" | grep -qxF .ntfy.yml && ok "config without the ntfy keys: skipped" || bad "config without the keys: kept"
 config base; ign="$(render "$T/nodoppler" .chezmoiignore.tmpl)"
 printf '%s\n' "$ign" | grep -qxF .ntfy.yml && ok "no doppler CLI: skipped" || bad "no doppler CLI: kept"
+printf '%s\n' "$ign" | grep -qxF .local/bin/gh && ok "no doppler CLI: gh wrapper skipped" || bad "no doppler CLI: gh wrapper kept"
 config base false; ign="$(render "$T/bin" .chezmoiignore.tmpl)"
 printf '%s\n' "$ign" | grep -qxF .ntfy.yml && ok "lite setup: skipped" || bad "lite setup: kept"
 
