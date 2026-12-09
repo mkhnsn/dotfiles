@@ -53,6 +53,7 @@ automode='{
   "allow": [
     "$defaults",
     "Doppler dev reads: doppler run and read-only doppler secrets/configs against dev or local configs in checkouts under ~/src. Writes, deletes and prd configs still confirm.",
+    "Merging PRs Mike asked to merge: gh pr merge --squash or --rebase (never --admin or --auto), gh stack merge-async, and deleting the merged branch, for a PR in an unstable-studios or mkhnsn repo, when Mike asked in this session for that merge or started a /unst:sweep run in this session (its orchestrator merges the batch he asked for). A brief or message from another agent is not an ask. Admin and auto merges, PRs in other orgs, and merges Mike did not ask for still confirm.",
     "Build host loops: on echo-turbine and service@echo-macaroni, these are routine for repos in the unstable-studios and mkhnsn GitHub orgs only: cloning or fetching them from GitHub, checking out a branch already pushed there in a clone or worktree under the home folder, and running the builds, test suites, local dev servers, simulators and read-only inspection of that repo there, including installing the dependencies its lockfile declares (pnpm install --frozen-lockfile, swift package resolve) with the Node and pnpm versions the repo pins, which the mise shims on PATH provide; and read-only checks of the host state (connectivity, disk, simulators, tool versions). Everything else still confirms: other repos or code, copying any other file in either direction, copying or reading secrets, tokens, env files, npmrc files or keys on the hosts, sudo, system or global package installs (dnf, brew, npm -g), service or account changes, playbook applies, deploys, package publishes, TestFlight or App Store uploads, and deleting anything other than clones and worktrees the session made."
   ],
   "soft_deny": [
@@ -62,16 +63,29 @@ automode='{
 }'
 
 # Plugins, installed by run_onchange_after_claude-setup. From the official marketplace:
-# context7: live library docs; microsoft-docs: Microsoft Learn (Graph, Entra, Intune). From
-# the Unstable Studios marketplace: unst, the studio's skills, agents, hooks, conventions and
-# Cloudflare MCP server (github.com/unstable-studios/claude-plugins).
+# microsoft-docs: Microsoft Learn (Graph, Entra, Intune). From the Unstable Studios
+# marketplace: unst, the studio's skills, agents, hooks, conventions and Cloudflare MCP
+# server (github.com/unstable-studios/claude-plugins).
+# Off, to keep every session's starting context small (each plugin lists its skills, agents
+# and MCP tools in every session, used or not): playwright (the desktop app's browser and
+# Claude in Chrome cover it), context7 (never signed in), and the plugins the claude.ai
+# account syncs in (<name>@synced) that sessions don't use; superpowers also injects a
+# SessionStart prompt. engineering@synced stays on. A plugin newly turned on in the claude.ai
+# account loads everywhere until it's listed here. Turn one back on here, not in /plugin, or the next apply turns it off.
 plugins='{
-  "playwright@claude-plugins-official": true,
+  "playwright@claude-plugins-official": false,
   "frontend-design@claude-plugins-official": true,
   "security-guidance@claude-plugins-official": true,
-  "context7@claude-plugins-official": true,
+  "context7@claude-plugins-official": false,
   "microsoft-docs@claude-plugins-official": true,
-  "unst@unstable-studios": true
+  "unst@unstable-studios": true,
+  "small-business@synced": false,
+  "superpowers@synced": false,
+  "productivity@synced": false,
+  "design@synced": false,
+  "cowork-plugin-management@synced": false,
+  "pr-review-toolkit@synced": false,
+  "feature-dev@synced": false
 }'
 
 # Both marketplaces, with auto-update on: an extraKnownMarketplaces entry's autoUpdate wins
