@@ -414,9 +414,9 @@ For apps with no Homebrew cask it opens the download page, waits for the file in
 (or uses one already there) and installs it: the `.app` from a `.zip` or `.dmg` goes to
 `/Applications`, a `.pkg` runs through `installer`, and anything else opens in Finder.
 Fusion add-ins (`FUSION_ADDINS`) come from Autodesk's add-in store, which needs your Autodesk
-sign-in: it opens the add-in's store page, and the step is done once its bundle is in one of the
-folders the store's installer uses (`~/Library/Application Support/Autodesk/ApplicationPlugins`
-and the others in `fusion_addin_dirs`).
+sign-in: it opens the add-in's store page, and the step is done once its bundle is in
+`~/Library/Application Support/Autodesk/ApplicationPlugins` or one of the other places Autodesk
+has used for add-ins (`fusion_addin_dirs`).
 
 Answer `x` at a step's prompt to skip it and not be asked about it again on that Mac; it stays
 in the list, marked as skipped, and isn't counted as left, but the run then ends with

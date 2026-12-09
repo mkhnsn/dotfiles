@@ -110,7 +110,7 @@ vendor_pattern() { printf '%s\n' "$VENDOR_APPS" | awk -F'|' -v n="$1" '$1==n{pri
 DOWNLOADS="${MAC_SETUP_DOWNLOADS:-$HOME/Downloads}"
 # Fusion add-ins from Autodesk's add-in store, which needs a sign-in to download: name | store
 # page | its bundle's folder name (extended regex, case-insensitive, no "|").
-FUSION_ADDINS="SendCutSend|https://marketplace.autodesk.com/apps?id=8535628847564240667&appLang=en&os=Mac|sendcutsend"
+FUSION_ADDINS="SendCutSend|https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51|sendcutsend"
 fusion_addin_steps() { local name
   while IFS='|' read -r name _; do echo "fusion_addin:$name|Fusion add-in $name installed|Apps"; done <<EOF2
 $FUSION_ADDINS

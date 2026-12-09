@@ -785,8 +785,8 @@ test_fusion_addin_missing_opens_its_store_page() {
   stub open "echo \"open \$*\" >> '$T/opened'"
   printf 'y\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
-  assert_has "https://marketplace.autodesk.com/apps?id=8535628847564240667&appLang=en&os=Mac"
-  grep -qxF "open https://marketplace.autodesk.com/apps?id=8535628847564240667&appLang=en&os=Mac" "$T/opened" ||
+  assert_has "https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51"
+  grep -qxF "open https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51" "$T/opened" ||
     fail "act didn't open the store page"
 }
 
