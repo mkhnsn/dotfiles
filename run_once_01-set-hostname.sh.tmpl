@@ -3,8 +3,8 @@ set -euo pipefail
 
 {{- /* WSL servers only: the always-on Linux servers (echo-turbine) get their hostname from
        echo-core's Ansible (echo-turbine-base.yml, decision 0001). */}}
-{{- $wsl := contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) }}
-{{ if and (eq .chezmoi.os "linux") $wsl (dig "is_server" false .) -}}
+{{- $ansible := eq (includeTemplate "ansible-host" .) "true" }}
+{{ if and (eq .chezmoi.os "linux") (dig "is_server" false .) (not $ansible) -}}
 current="$(hostname)"
 desired="{{ dig "hostname" .chezmoi.hostname . }}"
 

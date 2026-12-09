@@ -13,8 +13,7 @@ set -euo pipefail
 {{- /* Not on the Linux servers echo-core's Ansible manages (echo-turbine: echo-turbine-base.yml
        masks the sleep targets and writes the GDM profile, decision 0001). WSL servers stay
        outside the inventory, so they keep this. */}}
-{{- $wsl := contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)) }}
-{{- $ansible := and (dig "is_server" false .) (not $wsl) }}
+{{- $ansible := eq (includeTemplate "ansible-host" .) "true" }}
 {{ if and (eq .chezmoi.os "linux") (not (env "CODESPACES")) (not $ansible) -}}
 
 {{ template "todo.sh" }}

@@ -1,0 +1,9 @@
+{{- /* "true" on the always-on servers echo-core's Ansible manages (echo-turbine, echo-macaroni):
+       is_server and not WSL. WSL servers stay outside its inventory (decision 0001, dotfiles#195).
+       Host-level setup skips these; their playbooks own it. Use:
+       {{ $ansible := eq (includeTemplate "ansible-host" .) "true" }} */ -}}
+{{- if and (dig "is_server" false .) (not (contains "microsoft" (lower (dig "kernel" "osrelease" "" .chezmoi)))) -}}
+true
+{{- else -}}
+false
+{{- end -}}
