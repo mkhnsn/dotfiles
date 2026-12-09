@@ -1,6 +1,6 @@
 #!/bin/bash
-# Which machines run the role-gated setup scripts (dotfiles#195): Tailscale on Linux
-# workstations and WSL boxes, not on the hosts echo-core's Ansible manages; the claude-memory
+# Which machines run the role-gated setup scripts (dotfiles#195): Tailscale, the hostname and
+# no-suspend scripts on Linux workstations and WSL boxes, not on the hosts echo-core's Ansible manages; the claude-memory
 # timer on workstation Macs only.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,6 +25,16 @@ expect $TS "a Mac server (Ansible)" '{"chezmoi":{"os":"darwin"},"full_setup":tru
 expect $TS "a Mac workstation"    '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":false}'  "tailscale up" skips
 expect $TS "a lite setup"         "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":false,\"is_server\":false}" "tailscale up" skips
 CS=1 expect $TS "a Codespace"     "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":false}" "tailscale up" skips
+
+HN=run_once_01-set-hostname.sh.tmpl
+NS=run_no-suspend.sh.tmpl
+for S in "$HN:hostnamectl set-hostname" "$NS:masked"; do
+  F="${S%%:*}"; P="${S#*:}"
+  expect $F "a WSL server"        "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"is_server\":true}"  "$P" runs
+  expect $F "echo-turbine (Ansible)" "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":true}" "$P" skips
+done
+expect $HN "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":false}" "hostnamectl set-hostname" skips
+expect $NS "a Linux workstation"  "{\"chezmoi\":{\"os\":\"linux\",$FED},\"is_server\":false}" "masked" runs
 
 MEM=run_onchange_after_claude-memory-timer.sh.tmpl
 expect $MEM "a Mac workstation"   '{"chezmoi":{"os":"darwin"},"is_server":false}' "launchctl bootstrap" runs
