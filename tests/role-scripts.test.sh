@@ -47,6 +47,8 @@ for S in "run_03-fedora-repos.sh.tmpl:rpmfusion-free" "run_07-fedora-gpu.sh.tmpl
   expect $F "a WSL server"           "{\"chezmoi\":{\"os\":\"linux\",$WSL},\"full_setup\":true,\"is_server\":true}"  "$P" runs
   expect $F "echo-turbine (Ansible)" "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":true,\"is_server\":true}"  "$P" skips
   expect $F "a lite setup"           "{\"chezmoi\":{\"os\":\"linux\",$FED},\"full_setup\":false,\"is_server\":false}" "$P" skips
+  expect $F "Linux, no is_server key" '{"chezmoi":{"os":"linux"},"full_setup":true}' "$P" runs
+  expect $F "a Mac server"           '{"chezmoi":{"os":"darwin"},"full_setup":true,"is_server":true}' "$P" skips
 done
 
 MEM=run_onchange_after_claude-memory-timer.sh.tmpl
