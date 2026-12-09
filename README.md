@@ -391,7 +391,8 @@ Doppler (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`) and cached in `~/.cache/cla
 Without it (secrets missing, offline) gh runs as Mike and says so on stderr, then waits 10
 minutes before trying again. The wrapper is installed where the machine's Doppler config holds
 the app's secrets (`base`). The app has Contents, Issues and Pull requests (read and write),
-Actions and Metadata (read), and is installed on all org repos. Git pushes stay Mike's (SSH).
+Actions, Checks, Commit statuses and Metadata (read; `gh pr checks` needs the middle two), and
+is installed on all org repos. Git pushes stay Mike's (SSH).
 
 ### Finding and cloning repos
 
