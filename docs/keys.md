@@ -6,7 +6,8 @@ Which key does what, and where each one lives. No private keys are in this repo.
 
 - **Machine secrets** (what templates and helpers read without a person): Doppler, project
   `dotfiles`. Config `base` holds all of them (`NTFY_USER_KEY`, `NTFY_API_TOKEN`,
-  `HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`, `CF_MCP_TOKEN`) for the Macs, echo-turbine and
+  `HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`, `CF_MCP_TOKEN`, and the Unstable Studios Claude sessions
+  GitHub App's `CLAUDE_GH_APP_ID` and private key `CLAUDE_GH_APP_KEY`) for the Macs, echo-turbine and
   echo-macaroni; config `wsl` holds only the ntfy pair, for WSL boxes. Which config holds which
   keys: `.chezmoitemplates/doppler-keys`.
 - **Human secrets** (the SSH agent and the keys below, git commit signing, logins): 1Password,
