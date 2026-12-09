@@ -14,7 +14,7 @@ Node, Cloudflare, CI) live in `~/.claude/rules/` and load with matching files.
 
 ## Git and PRs
 - Don't merge PRs unless I ask. An ask covers that batch of work only. After a PR merges, delete its branch locally and on the remote without asking.
-- Never add the `claude` label unless I ask: it starts a Claude run.
+- Don't add the `claude` label: on org repos a session adds it as the Claude Sessions bot, which starts no run. Only my own label does; ask me to add it.
 
 ## Environment
 - Repos live under `~/src` (ghq). Resolve a repo name to its path with `find-repo <name>`.
