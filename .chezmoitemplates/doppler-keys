@@ -1,8 +1,8 @@
 {{- /* The secrets this machine's Doppler config holds (project "dotfiles"), space-separated.
        Keep in step with Doppler:
          base  every machine secret (the Macs, echo-turbine, echo-macaroni), including the
-               Claude sessions GitHub App (CLAUDE_GH_APP_ID, CLAUDE_GH_APP_KEY) for claude-gh
+               Claude sessions GitHub App (CLAUDE_GH_CLIENT_ID, CLAUDE_GH_APP_KEY) for claude-gh
          wsl   the ntfy keys only (the Enfuse WSL laptop)
        Use: splitList " " (includeTemplate "doppler-keys" .) */ -}}
-{{- $configs := dict "base" "NTFY_USER_KEY NTFY_API_TOKEN CF_MCP_TOKEN HA_MCP_TOKEN HA_CLAUDE_WEBHOOK CLAUDE_GH_APP_ID CLAUDE_GH_APP_KEY" "wsl" "NTFY_USER_KEY NTFY_API_TOKEN" -}}
+{{- $configs := dict "base" "NTFY_USER_KEY NTFY_API_TOKEN CF_MCP_TOKEN HA_MCP_TOKEN HA_CLAUDE_WEBHOOK CLAUDE_GH_CLIENT_ID CLAUDE_GH_APP_KEY" "wsl" "NTFY_USER_KEY NTFY_API_TOKEN" -}}
 {{- get $configs (includeTemplate "doppler-config" .) -}}

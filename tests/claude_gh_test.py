@@ -194,13 +194,13 @@ class Token(unittest.TestCase):
     def test_failure_waits_before_retrying(self):
         def fail():
             self.calls += 1
-            raise G.MintError("couldn't read CLAUDE_GH_APP_ID from Doppler (dotfiles/base)")
+            raise G.MintError("couldn't read CLAUDE_GH_CLIENT_ID from Doppler (dotfiles/base)")
         with self.assertRaises(G.MintError):
             G.token(fail)
         with self.assertRaises(G.MintError) as e:
             G.token(fail)
         self.assertEqual(self.calls, 1)
-        self.assertIn("CLAUDE_GH_APP_ID", str(e.exception))
+        self.assertIn("CLAUDE_GH_CLIENT_ID", str(e.exception))
         self.assertEqual(G.token(self.mint(), now=time.time() + G.RETRY_AFTER + 1), "tok2")
         self.assertFalse((Path(self.tmp) / "claude-gh" / "failed").exists())
 
@@ -209,7 +209,7 @@ class Token(unittest.TestCase):
         def call(method, path, jwt):
             seen.append((method, path, jwt))
             return {"id": 42} if method == "GET" else {"token": "ghs_x", "expires_at": "2026-12-08T18:00:00Z"}
-        tok, exp = G.mint(get=lambda n: {"CLAUDE_GH_APP_ID": "7", "CLAUDE_GH_APP_KEY": "k"}[n],
+        tok, exp = G.mint(get=lambda n: {"CLAUDE_GH_CLIENT_ID": "7", "CLAUDE_GH_APP_KEY": "k"}[n],
                           sign=lambda i, k: "jwt-%s-%s" % (i, k), call=call)
         self.assertEqual(seen, [("GET", "/orgs/unstable-studios/installation", "jwt-7-k"),
                                 ("POST", "/app/installations/42/access_tokens", "jwt-7-k")])

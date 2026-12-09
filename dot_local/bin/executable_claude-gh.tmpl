@@ -15,7 +15,7 @@ When no token can be had (secrets missing, offline) it says so on stderr and run
 CLAUDE_GH_AS=app or CLAUDE_GH_AS=mike forces one. `claude-gh --which <gh args>` prints the
 choice without running anything.
 
-The app's ID and private key are Doppler machine secrets: CLAUDE_GH_APP_ID and
+The app's client ID and private key are Doppler machine secrets: CLAUDE_GH_CLIENT_ID and
 CLAUDE_GH_APP_KEY in project dotfiles, this machine's config. Tokens last an hour and are
 cached in ~/.cache/claude-gh (0600); after a failed attempt it waits RETRY_AFTER seconds
 before trying again. Python 3.9+ stdlib and openssl.
@@ -326,12 +326,12 @@ def doppler_get(name, run=subprocess.run):
     return r.stdout.strip()
 
 
-def app_jwt(app_id, key_pem, now=None):
+def app_jwt(client_id, key_pem, now=None):
     """An RS256 JWT for the app, signed by openssl. The key reaches openssl through a pipe,
     never a file or argv."""
     now = int(time.time() if now is None else now)
     header = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
-    payload = b64(json.dumps({"iat": now - 60, "exp": now + 540, "iss": app_id}).encode())
+    payload = b64(json.dumps({"iat": now - 60, "exp": now + 540, "iss": client_id}).encode())
     signing_input = ("%s.%s" % (header, payload)).encode()
     r_fd, w_fd = os.pipe()
     try:
@@ -366,7 +366,7 @@ def github(method, path, jwt, opener=urllib.request.urlopen):
 
 def mint(get=doppler_get, sign=app_jwt, call=github):
     """A fresh installation token: (token, expires_at as a Unix time)."""
-    jwt = sign(get("CLAUDE_GH_APP_ID"), get("CLAUDE_GH_APP_KEY"))
+    jwt = sign(get("CLAUDE_GH_CLIENT_ID"), get("CLAUDE_GH_APP_KEY"))
     installation = call("GET", "/orgs/%s/installation" % ORG, jwt)
     data = call("POST", "/app/installations/%s/access_tokens" % installation["id"], jwt)
     expires = datetime.strptime(data["expires_at"], "%Y-%m-%dT%H:%M:%SZ")

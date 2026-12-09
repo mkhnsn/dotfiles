@@ -19,7 +19,7 @@ case "$1" in
   me) [ -z "${DOPPLER_STUB_SIGNED_OUT:-}" ] || { echo "Doppler Error: you must provide a token" >&2; exit 1; }; echo '{}' ;;
   secrets)
     case "$*" in
-      *"--config base"*) echo '{"NTFY_USER_KEY":"base-user","NTFY_API_TOKEN":"base-token","CF_MCP_TOKEN":"cf","HA_MCP_TOKEN":"ha","HA_CLAUDE_WEBHOOK":"wh","CLAUDE_GH_APP_ID":"1","CLAUDE_GH_APP_KEY":"k"}' ;;
+      *"--config base"*) echo '{"NTFY_USER_KEY":"base-user","NTFY_API_TOKEN":"base-token","CF_MCP_TOKEN":"cf","HA_MCP_TOKEN":"ha","HA_CLAUDE_WEBHOOK":"wh","CLAUDE_GH_CLIENT_ID":"1","CLAUDE_GH_APP_KEY":"k"}' ;;
       *"--config wsl"*)  echo '{"NTFY_USER_KEY":"wsl-user","NTFY_API_TOKEN":"wsl-token"}' ;;
       *) echo "Doppler Error: config not found" >&2; exit 1 ;;
     esac ;;

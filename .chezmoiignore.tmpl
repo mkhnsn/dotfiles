@@ -97,7 +97,7 @@ Library/LaunchAgents/com.unstablestudios.claude-memory.plist
 {{- end -}}
 {{- /* gh for Claude Code sessions (runs org commands as the Unstable Studios Claude sessions
        app): where the config holds the app's secrets. claude-gh reads them at run time. */ -}}
-{{- if not (and $doppler (has "CLAUDE_GH_APP_ID" $dopplerKeys) (has "CLAUDE_GH_APP_KEY" $dopplerKeys)) }}
+{{- if not (and $doppler (has "CLAUDE_GH_CLIENT_ID" $dopplerKeys) (has "CLAUDE_GH_APP_KEY" $dopplerKeys)) }}
 .local/bin/gh
 .local/bin/claude-gh
 {{- end -}}
