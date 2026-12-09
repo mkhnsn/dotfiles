@@ -795,11 +795,18 @@ test_fusion_addin_found_in_any_plugin_folder() {
   for d in "$HOME/Library/Application Support/Autodesk/Application Plugins" \
            "$MAC_SETUP_LIBRARY/Application Support/Autodesk/ApplicationPlugins" \
            "$HOME/Library/Containers/com.autodesk.mas.fusion360/Data/Library/Application Support/Autodesk/ApplicationPlugins"; do
-    mkdir -p "$d/sendcutsend-fusion.bundle"
+    mkdir -p "$d/SendCutSend.bundle"
     run "$SCRIPT" --status
     assert_done "Fusion add-in SendCutSend installed"
-    rm -rf "$d/sendcutsend-fusion.bundle"
+    rm -rf "$d/SendCutSend.bundle"
   done
+}
+
+test_fusion_addin_needs_its_own_bundle() {
+  rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
+  mkdir -p "$FUSION_PLUGINS/SendCutSend Helper.bundle"
+  run "$SCRIPT" --status
+  assert_open "Fusion add-in SendCutSend installed"
 }
 
 test_fusion_addins_left_out_on_servers() {
