@@ -83,6 +83,9 @@ setup() {
   for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings "Gridfinity Studio"; do
     mkdir -p "$MAC_SETUP_APPS/$a.app"
   done
+  export MAC_SETUP_LIBRARY="$T/Library"
+  FUSION_PLUGINS="$HOME/Library/Application Support/Autodesk/ApplicationPlugins"
+  mkdir -p "$FUSION_PLUGINS/SendCutSend.bundle"
   mark_done escrow
   mark_done remote
   mark_done ninja_backup_run
@@ -773,6 +776,36 @@ test_login_app_not_installed() {
   assert_has "BetterDisplay isn't installed yet"
   assert_lacks "Approve"
   ! grep -qF "BetterDisplay.app" "$T/opened" 2>/dev/null || fail "opened a missing app"
+}
+
+test_fusion_addin_missing_opens_its_store_page() {
+  rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
+  run "$SCRIPT" --status
+  assert_open "Fusion add-in SendCutSend installed"
+  stub open "echo \"open \$*\" >> '$T/opened'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51"
+  grep -qxF "open https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51" "$T/opened" ||
+    fail "act didn't open the store page"
+}
+
+test_fusion_addin_found_in_any_plugin_folder() {
+  rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
+  for d in "$HOME/Library/Application Support/Autodesk/Application Plugins" \
+           "$MAC_SETUP_LIBRARY/Application Support/Autodesk/ApplicationPlugins" \
+           "$HOME/Library/Containers/com.autodesk.mas.fusion360/Data/Library/Application Support/Autodesk/ApplicationPlugins"; do
+    mkdir -p "$d/sendcutsend-fusion.bundle"
+    run "$SCRIPT" --status
+    assert_done "Fusion add-in SendCutSend installed"
+    rm -rf "$d/sendcutsend-fusion.bundle"
+  done
+}
+
+test_fusion_addins_left_out_on_servers() {
+  rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Fusion add-in SendCutSend"
 }
 
 test_login_apps_left_out_on_servers() {

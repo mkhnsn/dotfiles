@@ -108,6 +108,21 @@ EOF2
 vendor_url() { printf '%s\n' "$VENDOR_APPS" | awk -F'|' -v n="$1" '$1==n{print $2}'; }
 vendor_pattern() { printf '%s\n' "$VENDOR_APPS" | awk -F'|' -v n="$1" '$1==n{print $3}'; }
 DOWNLOADS="${MAC_SETUP_DOWNLOADS:-$HOME/Downloads}"
+# Fusion add-ins from Autodesk's add-in store, which needs a sign-in to download: name | store
+# page | its bundle's folder name (extended regex, case-insensitive, no "|").
+FUSION_ADDINS="SendCutSend|https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51|sendcutsend"
+fusion_addin_steps() { local name
+  while IFS='|' read -r name _; do echo "fusion_addin:$name|Fusion add-in $name installed|Apps"; done <<EOF2
+$FUSION_ADDINS
+EOF2
+}
+fusion_addin_url() { printf '%s\n' "$FUSION_ADDINS" | awk -F'|' -v n="$1" '$1==n{print $2}'; }
+fusion_addin_pattern() { printf '%s\n' "$FUSION_ADDINS" | awk -F'|' -v n="$1" '$1==n{print $3}'; }
+# Where the store's installer puts add-in bundles: Autodesk's docs and blog spell the per-user
+# folder two ways; the container is the old Mac App Store build's.
+fusion_addin_dirs() { local lib="${MAC_SETUP_LIBRARY:-/Library}" ad="$HOME/Library/Application Support/Autodesk"
+  printf '%s\n' "$ad/ApplicationPlugins" "$ad/Application Plugins" "$lib/Application Support/Autodesk/ApplicationPlugins" \
+    "$HOME/Library/Containers/com.autodesk.mas.fusion360/Data/Library/Application Support/Autodesk/ApplicationPlugins"; }
 # HueForge plugins you have licenses for (installed by hand inside HueForge).
 HUEFORGE_PLUGINS="FlatForge, HugeForge"
 # The newest finished download (.dmg, .zip or .pkg) in ~/Downloads matching the app's pattern.
@@ -444,6 +459,13 @@ ws_skip()          { command -v brew-why >/dev/null 2>&1 && brew-why --skip --br
 check_ws_apps()    {
                      HOMEBREW_BUNDLE_CASK_SKIP="$(ws_skip)" brew bundle check --no-upgrade --file "$(chezmoi source-path)/Brewfile.workstation" >/dev/null 2>&1; }
 check_vendor()     { [ -d "$APPS/$1.app" ]; }
+check_fusion_addin() { local d p; p="$(fusion_addin_pattern "$1")"
+                    while IFS= read -r d; do
+                      [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth 1 2>/dev/null | sed 's|.*/||' | grep -Eiq -- "$p" && return 0
+                    done <<EOF2
+$(fusion_addin_dirs)
+EOF2
+                    return 1; }
 # Apps replaced by another: Rectangle (window management is BTT), Bartender 6 (Bartender 7 shares
 # its settings file), Docker Desktop (Colima + the docker CLI).
 REPLACED_APPS="Rectangle|Bartender 6|Docker"
@@ -579,6 +601,7 @@ help_vendor()     { local f; f="$(vendor_download "$1")"
                     if [ -n "$f" ]; then echo "$1 has no Homebrew cask. Found $(basename "$f") in Downloads; install from it."
                     else echo "$1 has no Homebrew cask. Download it from $(vendor_url "$1"); mac-setup then installs it from Downloads."; fi
                     echo "    If macOS blocks it on first open, allow it in System Settings > Privacy & Security > Open Anyway."; }
+help_fusion_addin() { echo "$1 is a Fusion add-in from Autodesk's add-in store: open $(fusion_addin_url "$1"), sign in with your Autodesk account, get it, then open the installer it downloads. It shows under Fusion's Add-Ins tab."; }
 help_hueforge_plugins() { echo "Install your HueForge plugins ($HUEFORGE_PLUGINS): Plugins > Install Plugin in HueForge, pick each plugin's zip (from the same download page), then accept its signature. HueForge itself has no license to enter: the download from your account is the license."; }
 help_gridfinity() { echo "Gridfinity Studio, from the latest GitHub release of unstable-studios/gridfinity-studio."; }
 help_license()    { local n; n="$(license_field "$1" 3)"; echo "Open $1 and sign in or enter its license.${n:+ $n}"; }
@@ -706,6 +729,8 @@ act_vendor()      { local f; f="$(vendor_download "$1")"
                       while [ -z "$f" ]; do read -r -t 3 _; [ $? -le 128 ] && return 0; f="$(vendor_download "$1")"; done
                     fi
                     install_download "$f" "$1"; }
+act_fusion_addin() { open "$(fusion_addin_url "$1")"
+                    echo "    Sign in, get $1, then open the installer it downloads."; }
 act_hueforge_plugins() { local z; [ -d "$APPS/HueForge.app" ] || { echo "    Install HueForge first."; return 0; }
                     for z in "$DOWNLOADS"/*Plugin_MacOS*.zip; do [ -f "$z" ] && open -a HueForge "$z"; done
                     echo "    If HueForge didn't offer to install them, use Plugins > Install Plugin."; }
@@ -834,6 +859,7 @@ $(license_steps)
 app_prefs|Saved app settings applied (Bartender, BetterMouse, AltTab, ...)|Apps
 $(login_steps)
 hueforge_plugins|HueForge plugins installed ($HUEFORGE_PLUGINS)|Apps
+$(fusion_addin_steps)
 spacemouse|SpaceMouse settings applied (macos/3dconnexion)|Apps
 onedrive|OneDrive signed in (Unstable Studios)|Apps
 $(export_steps)
@@ -857,7 +883,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins license app_prefs login spacemouse onedrive raycast_backup export vm streamdeck finder_sidebar printer defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin license app_prefs login spacemouse onedrive raycast_backup export vm streamdeck finder_sidebar printer defaults timemachine tm_no_vms browser "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
