@@ -334,7 +334,9 @@ class ReadsOnly(unittest.TestCase):
         for args in (["issue", "view", "1"], ["pr", "list"], ["pr", "diff", "2"], ["pr", "checks", "3"],
                      ["run", "watch", "4"], ["release", "download", "v1"], ["repo", "clone", "o/r"],
                      ["api", "repos/o/r/pulls"], ["api", "-X", "GET", "repos/o/r"],
-                     ["api", "graphql", "-f", "query=query { repository(owner:\"o\") { id } }"]):
+                     ["api", "graphql", "-f", "query=query { repository(owner:\"o\") { id } }"],
+                     ["api", "graphql", "-f", "query=query($o:String!){ repository(owner:$o) { id } }", "-f", "o=x"],
+                     ["api", "-i", "repos/o/r/pulls", "--jq", ".[].number"], ["api", "-XGET", "repos/o/r"]):
             self.assertTrue(G.reads_only(args), args)
 
     def test_writes(self):
@@ -343,7 +345,18 @@ class ReadsOnly(unittest.TestCase):
                      ["label", "create", "x"], ["api", "-X", "POST", "repos/o/r/issues/1/comments"],
                      ["api", "repos/o/r/issues/1/comments", "-f", "body=x"],
                      ["api", "repos/o/r/issues/1/labels", "--input=-"],
-                     ["api", "graphql", "-f", "query=mutation { addComment(input:{}) { clientMutationId } }"]):
+                     ["api", "graphql", "-f", "query=mutation { addComment(input:{}) { clientMutationId } }"],
+                     # From review: attached values, repeated and clustered methods, loose graphql.
+                     ["api", "repos/o/r/issues/1/comments", "-fbody=hi"],
+                     ["api", "repos/o/r/issues/1/comments", "-Fbody=hi"],
+                     ["api", "-X", "GET", "-X", "PUT", "repos/o/r/pulls/1/merge"],
+                     ["api", "-iXPOST", "repos/o/r/issues/1/comments"],
+                     ["api", "repos/o/r/issues/1/comments", "-f", "body=hi", "--jq", "graphql"],
+                     ["api", "graphql", "-F", "query=@m.graphql"],
+                     ["api", "graphql", "-F", "query=@-"],
+                     ["api", "graphql", "--input", "m.json"],
+                     ["api", "--method=POST", "repos/o/r/issues"], ["api", "-XPOST", "repos/o/r/issues"],
+                     ["api", "--field=body=x", "repos/o/r/issues/1/comments"]):
             self.assertFalse(G.reads_only(args), args)
 
 if __name__ == "__main__":

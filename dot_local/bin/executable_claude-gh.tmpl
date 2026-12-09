@@ -88,8 +88,6 @@ REPO_ARGS = {("repo", None): None, ("issue", "transfer"): [1], ("label", "clone"
 # Subcommands that only read: without a token these may still run as Mike.
 READ_SUBCOMMANDS = {"view", "list", "diff", "checks", "status", "watch", "download", "browse",
                     "clone", "checkout"}
-# gh api flags that send a body, which makes the request a POST.
-API_BODY_FLAGS = {"-f", "--raw-field", "-F", "--field", "--input"}
 # Flags whose value is free text, so a URL there doesn't name the repo.
 TEXT_FLAGS = {"--body", "-b", "--title", "-t", "--search", "-S", "--jq", "-q", "--template"}
 
@@ -284,20 +282,59 @@ def decide(args, env=None, cwd_owner_fn=cwd_owner):
     return "mike", "%s isn't %s" % (owner, ORG)
 
 
+def api_reads_only(args):
+    """For `gh api`: whether it only reads. Allowlist: GET with no body, or a graphql query
+    given inline (-f/--raw-field, no mutation). Errs toward no: a short-flag cluster with X, f
+    or F, a repeated or non-GET method, -F (it reads @files), --input or any other body."""
+    endpoint, methods, body, skip = None, [], [], False
+    for i, a in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        if a == "--":
+            break
+        if a in ("-X", "--method"):
+            methods.append(nxt)
+            skip = True
+        elif a.startswith("--method="):
+            methods.append(a[len("--method="):])
+        elif a in ("-f", "--raw-field", "-F", "--field"):
+            body.append((a, nxt))
+            skip = True
+        elif a.startswith(("--raw-field=", "--field=")):
+            flag, _, val = a.partition("=")
+            body.append((flag, val))
+        elif a.startswith("--input"):
+            return False
+        elif re.match(r"^-[fFX].", a):
+            if a[1] == "X":
+                methods.append(a[2:])
+            else:
+                body.append((a[:2], a[2:]))
+        elif re.match(r"^-[A-Za-z]{2,}", a) and re.search(r"[XfF]", a):
+            return False
+        elif a in API_VALUE_FLAGS:
+            skip = True
+        elif not a.startswith("-") and endpoint is None:
+            endpoint = a
+    if len(methods) > 1 or any(m.upper() != "GET" for m in methods):
+        return False
+    if not body:
+        return True
+    if (endpoint or "").strip("/") != "graphql":
+        return False
+    if any(flag not in ("-f", "--raw-field") for flag, _ in body):
+        return False
+    return not re.search(r"\bmutation\b", " ".join(v for _, v in body))
+
+
 def reads_only(args):
     """Whether a gh command only reads. Errs toward no: an unknown subcommand writes."""
     if not args:
         return False
     if args[0] == "api":
-        rest = args[1:]
-        method = (flag_value(rest, ["--method", "-X"]) or "GET").upper()
-        if method != "GET":
-            return False
-        if any(a in API_BODY_FLAGS or any(a.startswith(f + "=") for f in API_BODY_FLAGS
-                                          if f.startswith("--")) for a in rest):
-            # -f/-F make it a POST, except a graphql query, which is still a read.
-            return "graphql" in rest and not re.search(r"\bmutation\b", " ".join(rest))
-        return True
+        return api_reads_only(args[1:])
     return len(args) > 1 and args[1] in READ_SUBCOMMANDS
 
 

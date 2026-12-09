@@ -388,7 +388,8 @@ run that merge with `CLAUDE_GH_AS=mike`.
 `claude-gh --which <gh args>` prints the choice; `CLAUDE_GH_AS=mike` (or `app`) forces one.
 The token is an installation token (an hour), minted with the app's ID and private key from
 Doppler (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`) and cached in `~/.cache/claude-gh` (0600).
-Without it (secrets missing, offline) a read (`view`, `list`, `diff`, `checks`, a GET `gh api`)
+Without it (secrets missing, offline) a read (`view`, `list`, `diff`, `checks`, a `gh api` GET with no body, an inline
+graphql query)
 runs as Mike and says so on stderr; anything else is refused, since as Mike a comment or label
 on an org issue would read as his answer. `CLAUDE_GH_AS=mike` runs it anyway. After a failed
 mint it waits 10 minutes before trying again. The wrapper is installed where the machine's Doppler config holds
