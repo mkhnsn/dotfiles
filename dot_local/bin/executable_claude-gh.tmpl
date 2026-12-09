@@ -11,7 +11,9 @@ GH_TOKEN) to this script, which picks an identity and runs the real gh (CLAUDE_G
         outside the org, and what the app can't do (account and admin commands, search,
         workflow runs, @me in search and status commands): gh's own login.
 
-When no token can be had (secrets missing, offline) it says so on stderr and runs as Mike.
+When no token can be had (secrets missing, offline), a read (view, list, diff, checks, a GET
+`gh api`) runs as Mike and says so on stderr. Anything else is refused: as Mike, a comment or
+label on an org issue would read as his answer and start a tracker run.
 CLAUDE_GH_AS=app or CLAUDE_GH_AS=mike forces one. `claude-gh --which <gh args>` prints the
 choice without running anything.
 
@@ -83,6 +85,11 @@ MIKE_FLAGS = ("--project", "--add-project", "--remove-project")
 # Commands whose positional arguments name repos: (command, subcommand) -> argument indexes
 # among the positionals after the subcommand, None for all of them.
 REPO_ARGS = {("repo", None): None, ("issue", "transfer"): [1], ("label", "clone"): [0]}
+# Subcommands that only read: without a token these may still run as Mike.
+READ_SUBCOMMANDS = {"view", "list", "diff", "checks", "status", "watch", "download", "browse",
+                    "clone", "checkout"}
+# gh api flags that send a body, which makes the request a POST.
+API_BODY_FLAGS = {"-f", "--raw-field", "-F", "--field", "--input"}
 # Flags whose value is free text, so a URL there doesn't name the repo.
 TEXT_FLAGS = {"--body", "-b", "--title", "-t", "--search", "-S", "--jq", "-q", "--template"}
 
@@ -277,6 +284,23 @@ def decide(args, env=None, cwd_owner_fn=cwd_owner):
     return "mike", "%s isn't %s" % (owner, ORG)
 
 
+def reads_only(args):
+    """Whether a gh command only reads. Errs toward no: an unknown subcommand writes."""
+    if not args:
+        return False
+    if args[0] == "api":
+        rest = args[1:]
+        method = (flag_value(rest, ["--method", "-X"]) or "GET").upper()
+        if method != "GET":
+            return False
+        if any(a in API_BODY_FLAGS or any(a.startswith(f + "=") for f in API_BODY_FLAGS
+                                          if f.startswith("--")) for a in rest):
+            # -f/-F make it a POST, except a graphql query, which is still a read.
+            return "graphql" in rest and not re.search(r"\bmutation\b", " ".join(rest))
+        return True
+    return len(args) > 1 and args[1] in READ_SUBCOMMANDS
+
+
 def replace_me(args, login):
     """@me in user flags and --search qualifiers becomes `login`."""
     out, i = list(args), 0
@@ -452,7 +476,13 @@ def main(argv):
         try:
             tok = token()
         except MintError as e:
-            print("claude-gh: no %s token (%s); running gh as Mike" % (APP_NAME, e), file=sys.stderr)
+            if not reads_only(argv):
+                print("claude-gh: no %s token (%s). Not running this as Mike: on an %s repo his "
+                      "comments and labels start tracker runs. Set CLAUDE_GH_AS=mike to run it "
+                      "as him anyway." % (APP_NAME, e, ORG), file=sys.stderr)
+                return 1
+            print("claude-gh: no %s token (%s); running this read as Mike" % (APP_NAME, e),
+                  file=sys.stderr)
         else:
             if any("@me" in a for a in argv):
                 login = mike_login(real_gh, env)

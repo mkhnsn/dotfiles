@@ -388,8 +388,10 @@ run that merge with `CLAUDE_GH_AS=mike`.
 `claude-gh --which <gh args>` prints the choice; `CLAUDE_GH_AS=mike` (or `app`) forces one.
 The token is an installation token (an hour), minted with the app's ID and private key from
 Doppler (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`) and cached in `~/.cache/claude-gh` (0600).
-Without it (secrets missing, offline) gh runs as Mike and says so on stderr, then waits 10
-minutes before trying again. The wrapper is installed where the machine's Doppler config holds
+Without it (secrets missing, offline) a read (`view`, `list`, `diff`, `checks`, a GET `gh api`)
+runs as Mike and says so on stderr; anything else is refused, since as Mike a comment or label
+on an org issue would read as his answer. `CLAUDE_GH_AS=mike` runs it anyway. After a failed
+mint it waits 10 minutes before trying again. The wrapper is installed where the machine's Doppler config holds
 the app's secrets (`base`). The app has Contents, Issues and Pull requests (read and write),
 Actions, Checks, Commit statuses and Metadata (read; `gh pr checks` needs the middle two), and
 is installed on all org repos. Git pushes stay Mike's (SSH).
