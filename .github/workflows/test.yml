@@ -24,7 +24,7 @@ jobs:
 
       - name: shellcheck
         run: |
-          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake dot_config/git/executable_git-ssh dot_config/git/executable_ssh-sign dot_config/git/away-from-desk.sh
+          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake dot_local/bin/executable_claude-plugins-update dot_config/git/executable_git-ssh dot_config/git/executable_ssh-sign dot_config/git/away-from-desk.sh
           shellcheck -S warning -s bash tests/*.sh install.sh
           shellcheck -s sh tests/.build/ha-mcp
 
@@ -69,6 +69,9 @@ jobs:
 
       - name: claude-sync tests
         run: bash tests/claude-sync.test.sh
+
+      - name: claude-plugins-update tests (stub claude CLI)
+        run: bash tests/claude-plugins-update.test.sh
 
       - name: 3dx-sync tests (SpaceMouse settings folders)
         run: bash tests/3dx-sync.test.sh
