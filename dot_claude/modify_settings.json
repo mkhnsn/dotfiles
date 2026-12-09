@@ -125,6 +125,8 @@ echo "$existing" | jq \
     .extraKnownMarketplaces = (reduce ($marketplaces | to_entries[]) as $m
       (.extraKnownMarketplaces // {}; .[$m.key] = ((.[$m.key] // {}) + $m.value))) |
     .remoteControlAtStartup = true |
+    .agentPushNotifEnabled = true |
+    .inputNeededNotifEnabled = true |
     .attribution = {"commit": "", "pr": ""} |
     (.env // {} | del(.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS)) as $env |
     (if $env == {} then del(.env) else .env = $env end)

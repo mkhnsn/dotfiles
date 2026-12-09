@@ -31,6 +31,7 @@ check "both marketplaces auto-update" '[.extraKnownMarketplaces["unstable-studio
 check "hand-added key kept" '.extraKnownMarketplaces["unstable-studios"].note == "hand-added"'
 check "other marketplace untouched" '.extraKnownMarketplaces.somewhere == {"source": {"source": "github", "repo": "someone/plugins"}}'
 check "unrelated key kept" '.model == "opus"'
+check "session pushes on" '[.agentPushNotifEnabled, .inputNeededNotifEnabled] == [true, true]'
 OUT="$(printf '' | bash "$ROOT/dot_claude/modify_settings.json")" || { echo "FAIL merge of empty settings exited non-zero"; exit 1; }
 check "empty settings get both marketplaces" '.extraKnownMarketplaces | keys == ["claude-plugins-official", "unstable-studios"]'
 exit "$FAIL"
