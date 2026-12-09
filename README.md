@@ -358,10 +358,13 @@ On Macs chezmoi also writes:
   stale one; `-o ControlPath=none` forces a fresh login.
 - `~/.ssh/authorized_keys`: the public keys committed in `private_dot_ssh/private_authorized_keys.tmpl`
   (no secret manager): the Echo-Net Admin key and Blink Shell's keys on the iPad and iPhone.
+  Blink's hosts, appearance and keyboard settings, and how to set up a new device:
+  [docs/blink.md](docs/blink.md).
 
 Incoming SSH needs Remote Login, which `mac-setup` turns on for your user only. Tailscale
-SSH isn't used: the app build on workstations can't run its SSH server, and servers
-(`tailscaled`, which could) keep Remote Login until it's been tried there.
+SSH isn't used on the Macs: the app build on workstations can't run its SSH server, and server
+Macs (`tailscaled`, which could) keep Remote Login until it's been tried there. echo-turbine
+(Linux) does take Tailscale SSH, so the tailnet's ACL, not `authorized_keys`, decides who logs in.
 
 ### Claude Code sessions on GitHub
 
