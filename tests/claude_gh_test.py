@@ -294,12 +294,24 @@ class Wrapper(unittest.TestCase):
         r = self.run_gh("issue", "list", "-R", "unstable-studios/x", CLAUDECODE="1", GH_TOKEN="mine")
         self.assertEqual(r.stdout.strip(), "token=mine args=issue list -R unstable-studios/x")
 
-    def test_no_token_falls_back_to_mike_and_says_so(self):
+    def test_no_token_refuses_a_write_as_mike(self):
         # No doppler on PATH.
         r = self.run_gh("issue", "comment", "1", "-R", "unstable-studios/x", "-b", "hi", CLAUDECODE="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout.strip(), "")
+        self.assertIn("no Unstable Studios Claude sessions token (the Doppler CLI isn't installed). "
+                      "Not running this as Mike", r.stderr)
+        self.assertIn("CLAUDE_GH_AS=mike", r.stderr)
+
+    def test_no_token_runs_a_read_as_mike_and_says_so(self):
+        r = self.run_gh("issue", "view", "1", "-R", "unstable-studios/x", CLAUDECODE="1")
+        self.assertEqual(r.stdout.strip(), "token=none args=issue view 1 -R unstable-studios/x")
+        self.assertIn("running this read as Mike", r.stderr)
+
+    def test_no_token_mike_forced_runs_a_write(self):
+        r = self.run_gh("issue", "comment", "1", "-R", "unstable-studios/x", "-b", "hi",
+                        CLAUDECODE="1", CLAUDE_GH_AS="mike")
         self.assertEqual(r.stdout.strip(), "token=none args=issue comment 1 -R unstable-studios/x -b hi")
-        self.assertIn("no Unstable Studios Claude sessions token (the Doppler CLI isn't installed); running gh as Mike",
-                      r.stderr)
 
     def test_broken_python_falls_back_to_plain_gh(self):
         self.cache_token()
@@ -315,6 +327,37 @@ class Wrapper(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.stdout.strip(), "mike (approvals are Mike's)")
 
+
+
+class ReadsOnly(unittest.TestCase):
+    def test_reads(self):
+        for args in (["issue", "view", "1"], ["pr", "list"], ["pr", "diff", "2"], ["pr", "checks", "3"],
+                     ["run", "watch", "4"], ["release", "download", "v1"], ["repo", "clone", "o/r"],
+                     ["api", "repos/o/r/pulls"], ["api", "-X", "GET", "repos/o/r"],
+                     ["api", "graphql", "-f", "query=query { repository(owner:\"o\") { id } }"],
+                     ["api", "graphql", "-f", "query=query($o:String!){ repository(owner:$o) { id } }", "-f", "o=x"],
+                     ["api", "-i", "repos/o/r/pulls", "--jq", ".[].number"], ["api", "-XGET", "repos/o/r"]):
+            self.assertTrue(G.reads_only(args), args)
+
+    def test_writes(self):
+        for args in ([], ["issue", "comment", "1", "-b", "x"], ["issue", "edit", "1", "--add-label", "claude"],
+                     ["pr", "create"], ["pr", "merge", "1"], ["issue", "close", "1", "-c", "done"],
+                     ["label", "create", "x"], ["api", "-X", "POST", "repos/o/r/issues/1/comments"],
+                     ["api", "repos/o/r/issues/1/comments", "-f", "body=x"],
+                     ["api", "repos/o/r/issues/1/labels", "--input=-"],
+                     ["api", "graphql", "-f", "query=mutation { addComment(input:{}) { clientMutationId } }"],
+                     # From review: attached values, repeated and clustered methods, loose graphql.
+                     ["api", "repos/o/r/issues/1/comments", "-fbody=hi"],
+                     ["api", "repos/o/r/issues/1/comments", "-Fbody=hi"],
+                     ["api", "-X", "GET", "-X", "PUT", "repos/o/r/pulls/1/merge"],
+                     ["api", "-iXPOST", "repos/o/r/issues/1/comments"],
+                     ["api", "repos/o/r/issues/1/comments", "-f", "body=hi", "--jq", "graphql"],
+                     ["api", "graphql", "-F", "query=@m.graphql"],
+                     ["api", "graphql", "-F", "query=@-"],
+                     ["api", "graphql", "--input", "m.json"],
+                     ["api", "--method=POST", "repos/o/r/issues"], ["api", "-XPOST", "repos/o/r/issues"],
+                     ["api", "--field=body=x", "repos/o/r/issues/1/comments"]):
+            self.assertFalse(G.reads_only(args), args)
 
 if __name__ == "__main__":
     unittest.main()

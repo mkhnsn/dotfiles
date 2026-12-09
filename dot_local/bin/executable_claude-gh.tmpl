@@ -11,7 +11,9 @@ GH_TOKEN) to this script, which picks an identity and runs the real gh (CLAUDE_G
         outside the org, and what the app can't do (account and admin commands, search,
         workflow runs, @me in search and status commands): gh's own login.
 
-When no token can be had (secrets missing, offline) it says so on stderr and runs as Mike.
+When no token can be had (secrets missing, offline), a read (view, list, diff, checks, a GET
+`gh api`) runs as Mike and says so on stderr. Anything else is refused: as Mike, a comment or
+label on an org issue would read as his answer and start a tracker run.
 CLAUDE_GH_AS=app or CLAUDE_GH_AS=mike forces one. `claude-gh --which <gh args>` prints the
 choice without running anything.
 
@@ -83,6 +85,9 @@ MIKE_FLAGS = ("--project", "--add-project", "--remove-project")
 # Commands whose positional arguments name repos: (command, subcommand) -> argument indexes
 # among the positionals after the subcommand, None for all of them.
 REPO_ARGS = {("repo", None): None, ("issue", "transfer"): [1], ("label", "clone"): [0]}
+# Subcommands that only read: without a token these may still run as Mike.
+READ_SUBCOMMANDS = {"view", "list", "diff", "checks", "status", "watch", "download", "browse",
+                    "clone", "checkout"}
 # Flags whose value is free text, so a URL there doesn't name the repo.
 TEXT_FLAGS = {"--body", "-b", "--title", "-t", "--search", "-S", "--jq", "-q", "--template"}
 
@@ -277,6 +282,62 @@ def decide(args, env=None, cwd_owner_fn=cwd_owner):
     return "mike", "%s isn't %s" % (owner, ORG)
 
 
+def api_reads_only(args):
+    """For `gh api`: whether it only reads. Allowlist: GET with no body, or a graphql query
+    given inline (-f/--raw-field, no mutation). Errs toward no: a short-flag cluster with X, f
+    or F, a repeated or non-GET method, -F (it reads @files), --input or any other body."""
+    endpoint, methods, body, skip = None, [], [], False
+    for i, a in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        nxt = args[i + 1] if i + 1 < len(args) else ""
+        if a == "--":
+            break
+        if a in ("-X", "--method"):
+            methods.append(nxt)
+            skip = True
+        elif a.startswith("--method="):
+            methods.append(a[len("--method="):])
+        elif a in ("-f", "--raw-field", "-F", "--field"):
+            body.append((a, nxt))
+            skip = True
+        elif a.startswith(("--raw-field=", "--field=")):
+            flag, _, val = a.partition("=")
+            body.append((flag, val))
+        elif a.startswith("--input"):
+            return False
+        elif re.match(r"^-[fFX].", a):
+            if a[1] == "X":
+                methods.append(a[2:])
+            else:
+                body.append((a[:2], a[2:]))
+        elif re.match(r"^-[A-Za-z]{2,}", a) and re.search(r"[XfF]", a):
+            return False
+        elif a in API_VALUE_FLAGS:
+            skip = True
+        elif not a.startswith("-") and endpoint is None:
+            endpoint = a
+    if len(methods) > 1 or any(m.upper() != "GET" for m in methods):
+        return False
+    if not body:
+        return True
+    if (endpoint or "").strip("/") != "graphql":
+        return False
+    if any(flag not in ("-f", "--raw-field") for flag, _ in body):
+        return False
+    return not re.search(r"\bmutation\b", " ".join(v for _, v in body))
+
+
+def reads_only(args):
+    """Whether a gh command only reads. Errs toward no: an unknown subcommand writes."""
+    if not args:
+        return False
+    if args[0] == "api":
+        return api_reads_only(args[1:])
+    return len(args) > 1 and args[1] in READ_SUBCOMMANDS
+
+
 def replace_me(args, login):
     """@me in user flags and --search qualifiers becomes `login`."""
     out, i = list(args), 0
@@ -452,7 +513,13 @@ def main(argv):
         try:
             tok = token()
         except MintError as e:
-            print("claude-gh: no %s token (%s); running gh as Mike" % (APP_NAME, e), file=sys.stderr)
+            if not reads_only(argv):
+                print("claude-gh: no %s token (%s). Not running this as Mike: on an %s repo his "
+                      "comments and labels start tracker runs. Set CLAUDE_GH_AS=mike to run it "
+                      "as him anyway." % (APP_NAME, e, ORG), file=sys.stderr)
+                return 1
+            print("claude-gh: no %s token (%s); running this read as Mike" % (APP_NAME, e),
+                  file=sys.stderr)
         else:
             if any("@me" in a for a in argv):
                 login = mike_login(real_gh, env)
