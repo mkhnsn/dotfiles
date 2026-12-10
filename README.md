@@ -762,6 +762,17 @@ Shortcuts › Start/Stop Video to ⌃⇧⌘V (Zoom's default ⇧⌘V is Raycast'
 BTT's MCP server (port 64832, turned on in BTT's settings) lets Claude Code read and change
 triggers; `mac-setup` checks it's on.
 
+VCarve Pro runs in a Parallels Windows VM (`vWindows 11`; `VCARVE_VM` overrides it). Its MCP
+bridge (`McpBridge.exe`, which VCarve installs under `%LOCALAPPDATA%\Vectric\Mcp`) speaks stdio,
+so `~/.local/bin/vcarve-mcp` runs it in the VM with `prlctl exec --current-user` and Claude Code
+talks to it as the `Vectric-VCarve-Pro` server. mac-setup's `vcarve_mcp` step shows only on a
+Mac whose Parallels has that VM; it stores the token (see [Doppler](#doppler)) and registers the
+server, carrying `VCARVE_VM` into the registration. VCarve must be open with its AI integration
+on; the wrapper resumes a paused VM but doesn't boot a stopped or restore a suspended one. Put the token from VCarve's MCP setup screen in Doppler with
+`doppler secrets set VCARVE_MCP_TOKEN -p dotfiles -c base`; it is passed to the bridge on its
+command line, the only way the bridge takes it. The post processors and other VCarve files are in
+unstable-studios/vectric-config.
+
 This repo is public: keep secrets out of BTT triggers.
 
 ## Raycast
@@ -791,7 +802,7 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
 
 | Secret | Lives in | Read by |
 |---|---|---|
-| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`), the Unstable Studios Claude sessions GitHub App (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`, its private key) | Doppler, project `dotfiles`: config `base` (all seven) for the Macs, echo-turbine and echo-macaroni; config `wsl` (its own environment, the ntfy pair only) for WSL boxes. Access per machine: [below](#doppler) | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers`, `claude-gh` (each time its hourly token runs out) |
+| Machine secrets: ntfy (`NTFY_USER_KEY`, `NTFY_API_TOKEN`), Home Assistant (`HA_MCP_TOKEN`, `HA_CLAUDE_WEBHOOK`), Cloudflare read-only (`CF_MCP_TOKEN`), VCarve Pro's MCP bridge (`VCARVE_MCP_TOKEN`, only on the Mac with the VCarve VM), the Unstable Studios Claude sessions GitHub App (`CLAUDE_GH_CLIENT_ID`, `CLAUDE_GH_APP_KEY`, its private key) | Doppler, project `dotfiles`: config `base` (all seven) for the Macs, echo-turbine and echo-macaroni; config `wsl` (its own environment, the ntfy pair only) for WSL boxes. Access per machine: [below](#doppler) | `chezmoi apply` (`~/.ntfy.yml`), `ha-mcp --store-token`, `vcarve-mcp --store-token` and mac-setup (copied to the Keychain or `~/.config/claude-ha`), the `unst` plugin's `cf-mcp-headers`, `claude-gh` (each time its hourly token runs out) |
 | Human secrets: SSH keys (agent), git commit signing, logins | 1Password (the app and its SSH agent) | ssh, `git-ssh`, `ssh-sign`, you |
 | Per-machine fallback key `~/.ssh/id_ed25519_remote` | On disk, one per machine | `git-ssh` and `ssh-sign` away from the desk (below) |
 | JFrog credentials (`dev_openshift` machines only, until #204) | 1Password, `Automation` vault | `dot_config/private_jfrog-env.tmpl` |
@@ -866,6 +877,9 @@ The Home Assistant secrets for Claude Code come from the same project, read with
   nor the network.
 - mac-setup's `claude_ha` step writes the session hooks' webhook URL from `HA_CLAUDE_WEBHOOK`
   to `~/.config/claude-ha/webhook-url` (0600).
+- `vcarve-mcp --store-token` (mac-setup's `vcarve_mcp` step) copies `VCARVE_MCP_TOKEN` to the
+  Keychain the same way. It isn't in `.chezmoitemplates/doppler-keys`: no rendered file needs
+  it, and only the Mac with the VCarve VM has it.
 
 Both fail at once with what to run when Doppler isn't signed in. `claude-gh` reads the
 GitHub App's `CLAUDE_GH_CLIENT_ID` and `CLAUDE_GH_APP_KEY` the same way when it needs a new
