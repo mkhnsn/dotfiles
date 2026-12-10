@@ -1,0 +1,601 @@
+#!/usr/bin/env python3
+"""streamdeck-apply: Stream Deck profiles from text specs, replayed through the app's MCP helper.
+
+Each macos/streamdeck/profiles/*.toml describes one profile: its device, the app it follows, a
+default title style and pages of keys. A key is a hotkey (`hotkey = "⌃⌥⇧⌘H"`, the glyphs of
+macos/btt/triggers.toml) or a multi action of hotkeys (`steps = ["⌃A", "C"]`), with a title and a
+`group` that picks its background (macos/streamdeck/icons/<group>.png). See docs/streamdeck.md.
+
+Stream Deck 8 has no profile import or export, but its app runs an MCP server (a stdio helper in
+the app bundle) that can build a profile key by key. This tool is a client of that helper.
+
+Commands:
+  check    validate every spec (known keys, positions on the device, hotkeys, icons); needs no app
+  plan     print the tool calls apply would make
+  apply    (the default) create the profiles this device doesn't have; the app must be running
+
+A profile whose name already exists on the device is skipped: apply never deletes or changes one.
+`--replace` says so and stops there: remove the profile in the app first, then run it again.
+
+Environment: STREAMDECK_MCP (the helper's path), STREAMDECK_TIMEOUT (seconds per call, default
+60), STREAMDECK_SETTLE (seconds to wait after switching a page back on screen, default 0.3).
+
+Usage: streamdeck-apply [check|plan|apply] [--source DIR] [--replace]
+Python 3.11+ standard library only (tomllib).
+"""
+import argparse, glob, json, os, queue, re, subprocess, sys, threading, time
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    # A bare PATH can find macOS's Python 3.9 (no tomllib).
+    if not os.environ.get("STREAMDECK_APPLY_REEXEC"):  # once: two old Pythons mustn't exec each other forever
+        os.environ["STREAMDECK_APPLY_REEXEC"] = "1"
+        for py in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
+            if os.path.exists(py) and os.path.realpath(py) != os.path.realpath(sys.executable):
+                os.execv(py, [py, *sys.argv])
+    sys.exit("streamdeck-apply: needs Python 3.11 or later (brew install python)")
+
+HELPER = "/Applications/Elgato Stream Deck.app/Contents/Helpers/streamdeck-mcp"
+SPECS = "macos/streamdeck/profiles"
+ICONS = "macos/streamdeck/icons"
+HOTKEY = "com.elgato.streamdeck.system.hotkey"
+ROUTINE = "com.elgato.streamdeck.multiactions.routine"
+TASK = ("Build a profile from a text spec: create the profile and its pages, place hotkey and "
+        "multi action keys, set key backgrounds and link the profile to an app.")
+
+# Button grid (columns, rows) per device type, as device_list reports its `type`.
+DEVICES = {"Stream Deck": (5, 3), "Stream Deck Mini": (3, 2), "Stream Deck XL": (8, 4),
+           "Stream Deck +": (4, 2), "Stream Deck Neo": (4, 2)}
+MAX_PAGES = 10
+
+# Modifier glyphs and the helper's names for them. The order is ours: the settings are a set.
+MODS = (("⌃", "Ctrl"), ("⌥", "Opt"), ("⇧", "Shift"), ("⌘", "Cmd"))
+KEYS = {**{c: c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"},
+        **{f"F{n}": f"F{n}" for n in range(1, 21)},
+        "←": "Left", "→": "Right", "↑": "Up", "↓": "Down", "↩": "Return", "-": "Minus",
+        "=": "Equal", ",": "Comma", "/": "Slash", "\\": "Backslash", "[": "BracketLeft",
+        "]": "BracketRight"}
+
+STYLE_DEFAULT = {"font_family": "Arial", "font_size": 12, "bold": True, "italic": False,
+                 "underline": False, "alignment": "middle", "color": "#d8d8d8", "outline": 0}
+STYLE_KEYS = tuple(STYLE_DEFAULT)
+TOP_KEYS = ("name", "device", "app", "style", "page")
+KEY_KEYS = ("at", "title", "group", "hotkey", "steps", "size")
+
+
+class Ref(str):
+    """A value a later call takes from an earlier result (the profile, a page, a key): "$name"."""
+
+    @property
+    def name(self):
+        return self[1:]
+
+
+# --- pure: hotkeys, validation, the plan ---------------------------------------------------------
+
+def parse_hotkey(glyphs):
+    """'⌃⌥⇧⌘H' -> {"press": {"modifiers": ["Ctrl", "Opt", "Shift", "Cmd"], "key": "H"}}, or None."""
+    if not isinstance(glyphs, str):
+        return None
+    mods, rest = set(), glyphs
+    while rest and rest[0] in dict(MODS):
+        if rest[0] in mods:
+            return None
+        mods.add(rest[0])
+        rest = rest[1:]
+    if rest not in KEYS:
+        return None
+    return {"press": {"modifiers": [name for glyph, name in MODS if glyph in mods], "key": KEYS[rest]}}
+
+
+def style_of(spec, key):
+    """The key's title format: the built-in default, the spec's [style], the key's `size`."""
+    s = {**STYLE_DEFAULT, **spec.get("style", {})}
+    if "size" in key:
+        s["font_size"] = key["size"]
+    return {"alignment": s["alignment"], "bold": s["bold"], "color": s["color"],
+            "font_family": s["font_family"], "font_size": s["font_size"], "italic": s["italic"],
+            "outline": s["outline"], "underline": s["underline"], "visible": True}
+
+
+def is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def check_style(style, where, problems):
+    if not isinstance(style, dict):
+        problems.append(f"{where}: must be a table")
+        return
+    for k in style:
+        if k not in STYLE_KEYS:
+            problems.append(f"{where}: unknown style key {k!r}")
+    t = {**STYLE_DEFAULT, **style}
+    if t["alignment"] not in ("top", "middle", "bottom"):
+        problems.append(f"{where}: alignment must be top, middle or bottom")
+    if not (is_int(t["font_size"]) and 6 <= t["font_size"] <= 18):
+        problems.append(f"{where}: font_size must be a whole number from 6 to 18")
+    if not (is_int(t["outline"]) and 0 <= t["outline"] <= 5):
+        problems.append(f"{where}: outline must be a whole number from 0 to 5")
+    if not (isinstance(t["color"], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", t["color"])):
+        problems.append(f"{where}: color must look like \"#d8d8d8\"")
+    if not (isinstance(t["font_family"], str) and t["font_family"]):
+        problems.append(f"{where}: font_family must be a name")
+    for k in ("bold", "italic", "underline"):
+        if not isinstance(t[k], bool):
+            problems.append(f"{where}: {k} must be true or false")
+
+
+def validate(spec, name, src):
+    """One line per problem in a parsed spec; `name` is the file's name, for the lines."""
+    problems = []
+
+    def bad(msg):
+        problems.append(f"{name}: {msg}")
+
+    for k in spec:
+        if k not in TOP_KEYS:
+            bad(f"unknown key {k!r}")
+    if not (isinstance(spec.get("name"), str) and spec["name"]):
+        bad("name is missing")
+    device = spec.get("device")
+    if not (isinstance(device, str) and device in DEVICES):
+        bad(f"device must be one of {', '.join(sorted(DEVICES))}")
+        device = None
+    app = spec.get("app", "")
+    if not isinstance(app, str) or (app not in ("", "*") and not app.startswith("/")):
+        bad('app must be an absolute path like "/Applications/Ghostty.app", "*" or ""')
+    check_style(spec.get("style", {}), f"{name} [style]", problems)
+    pages = spec.get("page")
+    if not (isinstance(pages, list) and pages and all(isinstance(p, dict) for p in pages)):
+        bad("needs at least one [[page]] table")
+        return problems
+    if len(pages) > MAX_PAGES:
+        bad(f"at most {MAX_PAGES} pages")
+    cols, rows = DEVICES.get(device, (0, 0))
+    for pi, page in enumerate(pages, 1):
+        for k in page:
+            if k != "key":
+                problems.append(f"{name} page {pi}: unknown key {k!r}")
+        keys = page.get("key", [])
+        if not (isinstance(keys, list) and all(isinstance(k, dict) for k in keys)):
+            problems.append(f"{name} page {pi}: key must be [[page.key]] tables")
+            continue
+        taken = {}
+        for ki, key in enumerate(keys, 1):
+            where = f"{name} page {pi} key {ki}"
+            for k in key:
+                if k not in KEY_KEYS:
+                    problems.append(f"{where}: unknown key {k!r}")
+            at = key.get("at")
+            if not (isinstance(at, list) and len(at) == 2 and all(is_int(n) for n in at)):
+                problems.append(f"{where}: at must be [column, row]")
+            else:
+                if device and not (0 <= at[0] < cols and 0 <= at[1] < rows):
+                    problems.append(f"{where}: at {at} is outside {device}'s {cols}×{rows} keys")
+                if tuple(at) in taken:
+                    problems.append(f"{where}: at {at} is already key {taken[tuple(at)]}")
+                taken[tuple(at)] = ki
+            if "title" in key and not isinstance(key["title"], str):
+                problems.append(f"{where}: title must be text")
+            if "size" in key:
+                check_style({"font_size": key["size"]}, where, problems)
+            group = key.get("group")
+            if group is not None:
+                if not isinstance(group, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", group):
+                    problems.append(f"{where}: group must be a plain name")
+                elif not os.path.isfile(os.path.join(src, ICONS, group + ".png")):
+                    problems.append(f"{where}: no background {ICONS}/{group}.png")
+            if ("hotkey" in key) == ("steps" in key):
+                problems.append(f"{where}: needs one of hotkey or steps")
+            elif "hotkey" in key and parse_hotkey(key["hotkey"]) is None:
+                problems.append(f"{where}: can't read hotkey {key['hotkey']!r}")
+            elif "steps" in key:
+                steps = key["steps"]
+                if not (isinstance(steps, list) and steps):
+                    problems.append(f"{where}: steps must be a list of hotkeys")
+                else:
+                    for s in steps:
+                        if parse_hotkey(s) is None:
+                            problems.append(f"{where}: can't read step {s!r}")
+    return problems
+
+
+def step(tool, args, bind=None, layer=None):
+    """One planned call. `bind` names what its result gives later calls; `layer` is the page
+    that must be on screen for it (the executor switches back to it and retries)."""
+    return {"tool": tool, "args": args, "bind": bind, "layer": layer}
+
+
+def plan(spec, src):
+    """The calls that build one profile, in order. device_id comes from Ref('$device')."""
+    profile = Ref("$profile")
+    steps = [step("profile_create", {"device_id": Ref("$device"), "name": spec["name"]}, bind="profile")]
+    for pi, page in enumerate(spec["page"]):
+        layer = Ref(f"$page{pi}")
+        if pi:
+            steps.append(step("layer_create", {"profile_id": profile}, bind=f"page{pi}"))
+        steps.append(step("profile_switch", {"profile_id": profile, "layer_id": layer}))
+        for ki, key in enumerate(page.get("key", [])):
+            col, row = key["at"]
+            kref = f"key{pi}_{ki}"
+            args = {"layer_id": layer, "col": col, "row": row}
+            if "title" in key:
+                args["title"] = key["title"]
+            args["style"] = style_of(spec, key)
+            if "hotkey" in key:
+                args.update(action_type=HOTKEY, settings=parse_hotkey(key["hotkey"]))
+            else:
+                args["action_type"] = ROUTINE
+            steps.append(step("action_place", args, bind=kref, layer=layer))
+            for s in key.get("steps", []):
+                steps.append(step("container_add_action", {"container_id": Ref("$" + kref), "action_type": HOTKEY,
+                                                           "settings": parse_hotkey(s)}, layer=layer))
+            if "group" in key:
+                icon = os.path.join(src, ICONS, key["group"] + ".png")
+                steps.append(step("action_set_icon", {"action_id": Ref("$" + kref), "icon": icon}, layer=layer))
+    if spec.get("app"):
+        steps.append(step("profile_set_app", {"profile_id": profile, "app_path": spec["app"]}))
+    return steps
+
+
+def describe(s):
+    return f"{s['tool']} {json.dumps(s['args'], ensure_ascii=False, separators=(',', ':'))}"
+
+
+def plan_lines(specs, src):
+    """What `plan` prints: the shared calls, then each spec's."""
+    out = ["# every call also carries the generation_id from generation_start",
+           f"generation_start {json.dumps({'task_description': TASK})}", "device_list {}"]
+    for _, spec in specs:
+        n = sum(len(p.get("key", [])) for p in spec["page"])
+        out.append(f"# {spec['name']}: {spec['device']}, {len(spec['page'])} page(s), {n} keys; "
+                   "skipped when the device has a profile of that name")
+        out.append(f"profile_list {json.dumps({'device_id': '$device'})}")
+        out.extend(describe(s) for s in plan(spec, src))
+    return out
+
+
+def find_id(data, *names):
+    """The id in a tool result: {"id": ...} or one of `names`."""
+    if isinstance(data, dict):
+        for k in ("id", *names):
+            if isinstance(data.get(k), str):
+                return data[k]
+    return None
+
+
+def list_of(data, name):
+    """The list in a result that is a list or an object holding it under `name`, or None."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict) and isinstance(data.get(name), list):
+        return data[name]
+    return None
+
+
+def seconds(var, default):
+    try:
+        return float(os.environ.get(var, default))
+    except ValueError:
+        raise ApplyError(f"{var} must be a number of seconds")
+
+
+# --- I/O: the specs on disk, the helper ----------------------------------------------------------
+
+def source_dir(given):
+    src = given or os.environ.get("CHEZMOI_SOURCE_DIR")
+    if not src:
+        try:
+            src = subprocess.run(["chezmoi", "source-path"], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            src = ""  # no chezmoi: the current directory
+    return os.path.abspath(src or ".")
+
+
+def load_specs(src):
+    """([(file name, spec)], problems): every spec that parsed, and the lines for those that didn't."""
+    specs, problems = [], []
+    for path in sorted(glob.glob(os.path.join(src, SPECS, "*.toml"))):
+        name = os.path.basename(path)
+        try:
+            with open(path, "rb") as f:
+                spec = tomllib.load(f)
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            problems.append(f"{name}: {e}")
+            continue
+        problems.extend(validate(spec, name, src))
+        specs.append((name, spec))
+    names = [s["name"] for _, s in specs if isinstance(s.get("name"), str)]
+    for n in sorted({n for n in names if names.count(n) > 1}):
+        problems.append(f"{n!r} is the name of more than one spec")
+    return specs, problems
+
+
+class ApplyError(Exception):
+    pass
+
+
+class Helper:
+    """The app's MCP helper: newline-delimited JSON-RPC on stdio."""
+
+    def __init__(self, path, timeout):
+        self.timeout, self.n = timeout, 0
+        self.proc = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+        try:
+            r = self.rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                        "clientInfo": {"name": "streamdeck-apply", "version": "1"}})
+            if "error" in r:
+                raise ApplyError(f"the Stream Deck helper refused to start: {r['error']}")
+            self.rpc("notifications/initialized", notify=True)
+        except ApplyError:
+            self.close()
+            raise
+
+    def _read(self):
+        for line in self.proc.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def rpc(self, method, params=None, notify=False):
+        msg = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            msg["params"] = params
+        if not notify:
+            self.n += 1
+            msg["id"] = self.n
+        try:
+            self.proc.stdin.write(json.dumps(msg) + "\n")
+            self.proc.stdin.flush()
+        except OSError:
+            raise ApplyError("the Stream Deck helper closed its pipe; is the Stream Deck app running?")
+        if notify:
+            return None
+        deadline = time.monotonic() + self.timeout
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                raise ApplyError(f"the Stream Deck helper didn't answer in {self.timeout:g}s; is the app running?")
+            if line is None:
+                raise ApplyError("the Stream Deck helper exited; is the Stream Deck app running?")
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and r.get("id") == self.n and "method" not in r:
+                return r
+
+    def call(self, tool, /, **args):
+        """(ok, text) of one tools/call."""
+        r = self.rpc("tools/call", {"name": tool, "arguments": args})
+        if "error" in r:
+            err = r["error"]
+            return False, str(err.get("message", err)) if isinstance(err, dict) else str(err)
+        res = r.get("result")
+        if not isinstance(res, dict):
+            return False, "no result"
+        text = "".join(c.get("text", "") for c in res.get("content", []) if isinstance(c, dict))
+        return not res.get("isError"), text
+
+    def close(self):
+        try:
+            self.proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+
+
+def parse(text, what):
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise ApplyError(f"{what} answered something that isn't JSON: {text[:200]}")
+
+
+class Session:
+    """The calls of one apply run: carries the generation id and the ids earlier calls returned."""
+
+    def __init__(self, helper, settle):
+        self.h, self.settle, self.ctx, self.gen = helper, settle, {}, None
+
+    def tool(self, name, /, **args):
+        return self.h.call(name, generation_id=self.gen, **args)
+
+    def need(self, name, /, **args):
+        ok, text = self.tool(name, **args)
+        if not ok:
+            raise ApplyError(f"{name} failed: {text[:200]}")
+        return parse(text, name)
+
+    def resolve(self, v):
+        if isinstance(v, Ref):
+            if v.name not in self.ctx:
+                raise ApplyError(f"internal: {v} was never returned by an earlier call")
+            return self.ctx[v.name]
+        if isinstance(v, dict):
+            return {k: self.resolve(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [self.resolve(x) for x in v]
+        return v
+
+    def start(self):
+        ok, text = self.h.call("generation_start", task_description=TASK)
+        data = parse(text, "generation_start") if ok else None
+        if not (isinstance(data, dict) and isinstance(data.get("generation_id"), str)):
+            raise ApplyError(f"generation_start returned no generation_id: {text[:200]}")
+        self.gen = data["generation_id"]
+
+    def back_on_screen(self, s):
+        self.tool("profile_switch", profile_id=self.ctx["profile"], layer_id=self.ctx[s["layer"].name])
+        time.sleep(self.settle)
+
+    def layer_ids(self):
+        """{layer id} of the profile being built, from layer_list."""
+        data = self.need("layer_list", profile_id=self.ctx["profile"])
+        layers = list_of(data, "layers")
+        if layers is None or not all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in layers):
+            raise ApplyError(f"layer_list answered an unknown shape: {json.dumps(data)[:200]}")
+        return {x["id"] for x in layers}
+
+    def run(self, s):
+        if s["tool"] == "layer_create":
+            before = self.layer_ids()
+            self.need("layer_create", **self.resolve(s["args"]))
+            new = self.layer_ids() - before
+            if len(new) != 1:
+                raise ApplyError(f"layer_create added {len(new)} pages, expected 1")
+            self.ctx[s["bind"]] = new.pop()
+            return
+        args = self.resolve(s["args"])
+        for _ in range(5):
+            ok, text = self.tool(s["tool"], **args)
+            if ok:
+                break
+            if "not displayed" in text and s["layer"] is not None:
+                self.back_on_screen(s)
+                continue
+            raise ApplyError(f"{s['tool']} failed: {text[:200]}")
+        else:
+            raise ApplyError(f"{s['tool']} failed: the page wouldn't stay on screen")
+        if s["tool"] == "profile_create":
+            data = parse(text, "profile_create")
+            layers = data.get("layers") if isinstance(data, dict) else None
+            first = [x for x in layers if isinstance(x, dict) and x.get("page_index") == 0] if isinstance(layers, list) else []
+            if not (isinstance(data, dict) and isinstance(data.get("id"), str) and len(first) == 1
+                    and isinstance(first[0].get("id"), str)):
+                raise ApplyError(f"profile_create returned no profile with a first page: {text[:200]}")
+            self.ctx["profile"], self.ctx["page0"] = data["id"], first[0]["id"]
+        elif s["bind"]:
+            ident = find_id(parse(text, s["tool"]), "action_id")
+            if ident is None and s["tool"] == "action_place":
+                ident = self.placed(args["layer_id"], args["col"], args["row"], s)
+            if ident is None:
+                raise ApplyError(f"{s['tool']} returned no id: {text[:200]}")
+            self.ctx[s["bind"]] = ident
+
+    def placed(self, layer_id, col, row, s):
+        """The id of the key at col,row, when action_place's answer didn't carry it."""
+        for _ in range(3):
+            ok, text = self.tool("layer_list_actions", layer_id=layer_id)
+            if ok:
+                actions = list_of(parse(text, "layer_list_actions"), "actions") or []
+                for a in actions:
+                    if isinstance(a, dict) and (a.get("col"), a.get("row")) == (col, row):
+                        return a.get("id")
+                return None
+            if "not displayed" not in text:
+                return None
+            self.back_on_screen(s)
+        return None
+
+
+def devices_of(data):
+    devices = list_of(data, "devices")
+    if devices is None or not all(isinstance(d, dict) and isinstance(d.get("id"), str)
+                                  and isinstance(d.get("type"), str) for d in devices):
+        raise ApplyError(f"device_list answered an unknown shape: {json.dumps(data)[:200]}")
+    return devices
+
+
+def profiles_of(data):
+    """Profiles on a device: {"profiles": [{"id", "name", ...}]}; anything else is an error, since
+    guessing "none" would create a duplicate."""
+    profiles = data.get("profiles") if isinstance(data, dict) else None
+    if not (isinstance(profiles, list) and all(isinstance(p, dict) and isinstance(p.get("name"), str) for p in profiles)):
+        raise ApplyError(f"profile_list answered an unknown shape: {json.dumps(data)[:200]}")
+    return profiles
+
+
+def apply_specs(helper, specs, src, replace, settle, out):
+    """Create each spec's profile on its device. Returns the exit code."""
+    se = Session(helper, settle)
+    se.start()
+    devices = devices_of(se.need("device_list"))
+    if not devices:
+        raise ApplyError("no Stream Deck is connected")
+    code = 0
+    for _, spec in specs:
+        name = spec["name"]
+        dev = next((d for d in devices if d["type"] == spec["device"]), None)
+        if dev is None:
+            print(f"{name}: skipped, no {spec['device']} is connected", file=out)
+            continue
+        layout = dev.get("button_layout") or {}
+        cols, rows = layout.get("columns"), layout.get("rows")
+        for page in spec["page"]:
+            for key in page.get("key", []):
+                if is_int(cols) and is_int(rows) and not (key["at"][0] < cols and key["at"][1] < rows):
+                    raise ApplyError(f"{name}: key {key['at']} is outside this {spec['device']}'s {cols}×{rows} keys")
+        have = profiles_of(se.need("profile_list", device_id=dev["id"]))
+        if any(p["name"] == name for p in have):
+            if replace:
+                print(f"{name}: exists on the {spec['device']}; apply doesn't delete profiles. Remove it in "
+                      "the Stream Deck app (right-click the profile > Delete), then run streamdeck-apply again", file=out)
+                code = 1
+            else:
+                print(f"{name}: already on the {spec['device']}, skipped (--replace says how to change it)", file=out)
+            continue
+        se.ctx = {"device": dev["id"]}
+        steps = plan(spec, src)
+        try:
+            for s in steps:
+                se.run(s)
+        except ApplyError as e:
+            raise ApplyError(f"{name}: {e}. The profile may be half built: remove {name!r} in the Stream Deck "
+                             "app and run streamdeck-apply again")
+        count = lambda t: sum(1 for s in steps if s["tool"] == t)
+        print(f"{name}: created on the {spec['device']}: {len(spec['page'])} page(s), {count('action_place')} keys, "
+              f"{count('container_add_action')} steps, {count('action_set_icon')} backgrounds"
+              f"{', linked to ' + spec['app'] if spec.get('app') else ''}", file=out)
+    return code
+
+
+def main(argv=None, out=None):
+    out = out or sys.stdout
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("command", nargs="?", default="apply", choices=("check", "plan", "apply"))
+    ap.add_argument("--source", help="dotfiles source dir (default: chezmoi source-path)")
+    ap.add_argument("--replace", action="store_true", help="a profile that exists: say how to replace it (never deletes)")
+    a = ap.parse_args(argv)
+    src = source_dir(a.source)
+    specs, problems = load_specs(src)
+    if not specs and not problems:
+        problems = [f"no specs: {SPECS}/*.toml not found under {src}"]
+    if problems:
+        print("\n".join(problems), file=out)
+        print(f"{len(problems)} problem(s)", file=out)
+        return 1
+    if a.command == "check":
+        print(f"ok: {len(specs)} profile spec(s)", file=out)
+        return 0
+    if a.command == "plan":
+        print("\n".join(plan_lines(specs, src)), file=out)
+        return 0
+    path = os.environ.get("STREAMDECK_MCP", HELPER)
+    if not os.access(path, os.X_OK):
+        print(f"streamdeck-apply: no Stream Deck helper at {path}. Install Stream Deck 8 (mac-setup checks it) "
+              "or set STREAMDECK_MCP", file=out)
+        return 1
+    helper = None
+    try:
+        timeout, settle = seconds("STREAMDECK_TIMEOUT", "60"), seconds("STREAMDECK_SETTLE", "0.3")
+        helper = Helper(path, timeout)
+        return apply_specs(helper, specs, src, a.replace, settle, out)
+    except (OSError, ApplyError) as e:
+        print(f"streamdeck-apply: {e}", file=out)
+        return 1
+    finally:
+        if helper:
+            helper.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

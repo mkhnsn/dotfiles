@@ -1,0 +1,208 @@
+# The Ghostty profile for the Stream Deck XL, replayed by streamdeck-apply (#122).
+# Hotkeys use the glyphs of macos/btt/triggers.toml; a key that sends a prefix and then another
+# key is `steps` (a multi action of hotkeys). `group` picks the background, icons/<group>.png.
+
+name = "Ghostty"
+device = "Stream Deck XL"
+app = "/Applications/Ghostty.app"   # the profile shows while this app is in front
+
+[style]   # the default title format; a key's `size` overrides font_size
+font_family = "Arial"
+font_size = 12
+bold = true
+alignment = "middle"
+color = "#d8d8d8"
+outline = 0
+
+[[page]]
+
+# Row 0: Ghostty's own keys (the help key opens the BTT cheat sheet)
+[[page.key]]
+at = [0, 0]
+title = "?"
+size = 18
+group = "help"
+hotkey = "⌃⌥⇧⌘H"
+
+[[page.key]]
+at = [1, 0]
+title = "New\ntab"
+group = "app"
+hotkey = "⌘T"
+
+[[page.key]]
+at = [2, 0]
+title = "Split\nright"
+group = "app"
+hotkey = "⌘D"
+
+[[page.key]]
+at = [3, 0]
+title = "Split\ndown"
+group = "app"
+hotkey = "⇧⌘D"
+
+[[page.key]]
+at = [4, 0]
+title = "Prev\nsplit"
+group = "app"
+hotkey = "⌘["
+
+[[page.key]]
+at = [5, 0]
+title = "Next\nsplit"
+group = "app"
+hotkey = "⌘]"
+
+[[page.key]]
+at = [6, 0]
+title = "Zoom\nsplit"
+group = "app"
+hotkey = "⇧⌘↩"
+
+[[page.key]]
+at = [7, 0]
+title = "Clear"
+group = "app"
+hotkey = "⌘K"
+
+# Row 1: tmux, behind its prefix ⌃A
+[[page.key]]
+at = [0, 1]
+title = "tmux\nnew"
+group = "tmux"
+steps = ["⌃A", "C"]
+
+[[page.key]]
+at = [1, 1]
+title = "tmux\nprev"
+group = "tmux"
+steps = ["⌃A", "P"]
+
+[[page.key]]
+at = [2, 1]
+title = "tmux\nnext"
+group = "tmux"
+steps = ["⌃A", "N"]
+
+[[page.key]]
+at = [3, 1]
+title = "tmux\nsplit |"
+group = "tmux"
+steps = ["⌃A", "⇧\\"]
+
+[[page.key]]
+at = [4, 1]
+title = "tmux\nsplit –"
+group = "tmux"
+steps = ["⌃A", "-"]
+
+[[page.key]]
+at = [5, 1]
+title = "tmux\nzoom"
+group = "tmux"
+steps = ["⌃A", "Z"]
+
+[[page.key]]
+at = [6, 1]
+title = "tmux\ncopy"
+group = "tmux"
+steps = ["⌃A", "["]
+
+[[page.key]]
+at = [7, 1]
+title = "tmux\ndetach"
+group = "tmux"
+steps = ["⌃A", "D"]
+
+# Row 2: windows (BTT named triggers window-*, layout-*)
+[[page.key]]
+at = [0, 2]
+title = "Left\nhalf"
+group = "win"
+hotkey = "⌃⌥←"
+
+[[page.key]]
+at = [1, 2]
+title = "Right\nhalf"
+group = "win"
+hotkey = "⌃⌥→"
+
+[[page.key]]
+at = [2, 2]
+title = "Max"
+group = "win"
+hotkey = "⌃⌥↩"
+
+[[page.key]]
+at = [3, 2]
+title = "Next\ndisplay"
+group = "win"
+hotkey = "⌃⌥⇧⌘N"
+
+[[page.key]]
+at = [4, 2]
+title = "Desk\nleft"
+group = "win"
+hotkey = "⌃⌥⇧←"
+
+[[page.key]]
+at = [5, 2]
+title = "Desk\nright"
+group = "win"
+hotkey = "⌃⌥⇧→"
+
+[[page.key]]
+at = [6, 2]
+title = "Save\nlayout"
+group = "win"
+hotkey = "⌃⌥⇧⌘S"
+
+[[page.key]]
+at = [7, 2]
+title = "Layouts"
+group = "win"
+hotkey = "⌃⌥⇧⌘L"
+
+# Row 3: font size, system keys, more tmux and Ghostty
+[[page.key]]
+at = [0, 3]
+title = "Font −"
+group = "app"
+hotkey = "⌘-"
+
+[[page.key]]
+at = [1, 3]
+title = "Font +"
+group = "app"
+hotkey = "⌘="
+
+[[page.key]]
+at = [2, 3]
+title = "Keep\nawake"
+group = "sys"
+hotkey = "⌃⌥⇧⌘K"
+
+[[page.key]]
+at = [3, 3]
+title = "Mic\nmute"
+group = "sys"
+hotkey = "⌃⌥⌘M"
+
+[[page.key]]
+at = [4, 3]
+title = "tmux\nsessions"
+group = "tmux"
+steps = ["⌃A", "S"]
+
+[[page.key]]
+at = [5, 3]
+title = "tmux\nkeys"
+group = "tmux"
+steps = ["⌃A", "⇧/"]
+
+[[page.key]]
+at = [6, 3]
+title = "Reload\nconfig"
+group = "app"
+hotkey = "⇧⌘,"

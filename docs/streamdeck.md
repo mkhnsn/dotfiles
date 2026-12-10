@@ -1,9 +1,9 @@
 # Stream Deck from the dotfiles (#122)
 
-Status: the library builder is in (`streamdeck-library`); `streamdeck-apply` is designed here
-(decisions made 2026-11-22) and gets built with the first custom profile.
+Status: the library builder (`streamdeck-library`) and `streamdeck-apply` with the first profile
+(Ghostty) are in.
 
-Goal: a fresh Mac gets its Stream Deck profiles from `chezmoi apply` plus one command, instead of
+Goal: a fresh Mac gets its Stream Deck profiles from one command after `chezmoi apply`, instead of
 restoring an app backup (`Preferences > Profiles > Restore`).
 
 ## What there is today
@@ -50,62 +50,73 @@ Checked on this Mac (Stream Deck 8):
   which shows its import dialog; you confirm there. That step can't be scripted, so applying is
   one click per profile.
 
-## `streamdeck-apply` (proposed)
+## `streamdeck-apply`
 
-Decided 2026-11-22:
+Decided 2026-12-09, replacing the file-import design of 2026-11-22 (a `.streamDeckProfile` can only
+be imported through the app's own dialog, one click per profile, and the app has no export).
 
 - **Packs are a jumpstart, not installed state.** They're where the custom profiles start:
-  layouts, icons, the shortcuts and scripts people have worked out. `streamdeck-apply` doesn't
-  install them. `streamdeck-library extract <pack> [--app A] [--device xl]` pulls a variant out
-  of the library for you to import and take apart while building your own.
-- **Our own profiles live in this repo**, unpacked, so diffs are readable:
-  `macos/streamdeck/profiles/<name>.sdProfile/` (the manifests and key images). It's a public
-  repo, so the same rule as the BTT preset applies: no hostnames, addresses, tokens or client
-  names in actions. A key that touches a host calls a BTT named trigger or a script in
-  `~/.local/bin`. A test scans the committed manifests for hostnames, IP addresses, email
-  addresses and token-like strings.
-
-Commands:
+  layouts, icons, the shortcuts and scripts people have worked out. `streamdeck-library extract
+  <pack> [--app A] [--device xl]` pulls a variant out for you to take apart while writing a spec.
+- **Our own profiles are text specs in this repo**, `macos/streamdeck/profiles/<name>.toml`,
+  replayed through Stream Deck 8's MCP helper. Specs are readable and diffable, and say what a key
+  does, not how the app stored it. It's a public repo, so the same rule as the BTT preset applies:
+  no hostnames, addresses, tokens or client names in a spec. A key that touches a host sends the
+  hotkey of a BTT named trigger.
 
 ```
-streamdeck-apply              import the repo's profiles this Mac doesn't have, and the plugins they need
-streamdeck-apply --check      exit 0 if every profile and plugin is installed
-streamdeck-apply export NAME  copy a profile from Stream Deck into the repo, after building or changing it
+streamdeck-apply check    validate every spec; no app needed
+streamdeck-apply plan     print the tool calls it would make
+streamdeck-apply          create the profiles this device doesn't have (the app must be running)
 ```
 
-`macos/streamdeck/profiles.toml` lists what to install:
+A spec (see `macos/streamdeck/profiles/Ghostty.toml`):
 
 ```toml
-[[profile]]
-name = "Ghostty"                 # macos/streamdeck/profiles/Ghostty.sdProfile
-app = "com.mitchellh.ghostty"    # switch to it when this app is in front
+name = "Ghostty"
+device = "Stream Deck XL"        # the device's `type`; a Mac without one skips the spec
+app = "/Applications/Ghostty.app"   # "" for none ("*", the default profile, is untested)
 
-[[plugin]]                       # plugins the profiles need, from the library
-file = "plugins/pathfinder/com.pathfinder.kicad-macos-studio-deck-1.0.0.1-mac.streamDeckPlugin"
+[style]                          # the default title format (a key's `size` overrides font_size)
+font_family = "Arial"
+font_size = 12
+bold = true
+alignment = "middle"
+color = "#d8d8d8"
+
+[[page]]
+[[page.key]]
+at = [1, 0]                      # [column, row] from the top left
+title = "New\ntab"
+group = "app"                    # background: macos/streamdeck/icons/app.png
+hotkey = "⌘T"                    # modifiers ⌃⌥⇧⌘ then A–Z, 0–9, F1–F20, arrows, ↩, - = , / \ [ ]
+
+[[page.key]]
+at = [0, 1]
+title = "tmux\nnew"
+group = "tmux"
+steps = ["⌃A", "C"]              # a multi action: each step is a hotkey
 ```
 
 How it works:
 
-- **Import**: zip the profile folder into a temp `.streamDeckProfile`, `open` it, and wait (up to
-  two minutes) for a new `ProfilesV3/<uuid>.sdProfile` folder to appear: that's the sign you
-  confirmed the import. Then the next one. The folder each import created is recorded in
-  `~/.local/state/streamdeck-apply.json`; a profile is installed while its folder exists, so
-  re-runs skip it and renames in the app don't matter.
-- **Device type**: a profile's `Device.Model` says which device it's for; on a Mac without that
-  device, it's skipped and listed. A second device type gets its own profile.
-- **Export**: finds the profile in `ProfilesV3` by name, copies its folder into the repo, drops
-  machine state (the current page), and runs the scan.
-- **App links**: set after the import with the StreamDeck MCP server's `profile_set_app` (from
-  `app` in the spec), so they don't depend on what the file had.
-- **Plugins** (`.streamDeckPlugin`) and **icon packs**: opened the same way; installed when
-  `Plugins/<uuid>.sdPlugin` or `IconPacks/<id>` exists.
+- **Discovery**: `generation_start` (every other call carries its id), `device_list` for the
+  device by type and its grid, `profile_list` for the name. A name that exists is skipped, and
+  `--replace` only prints that the profile must be deleted in the app first: nothing is ever
+  deleted or changed, so a hand-edited profile survives.
+- **Build**: `profile_create`, `layer_create` per extra page (the new page's id is the one `layer_list` shows after the call that it didn't before), then per key `action_place` (hotkey
+  settings or an empty multi action), `container_add_action` per step, `action_set_icon` with the
+  background's absolute path, and last `profile_set_app`.
+- **Page on screen**: key calls only work on the page that is displayed, and the deck flips back
+  whenever the front app changes. On a "not displayed" error the tool calls `profile_switch` and
+  repeats the call.
+- **Backgrounds** are near-black 144×144 tiles with a dim accent bar per group; the README says
+  how they were made.
+- A failure part-way leaves a half-built profile; the message says to remove it in the app and run
+  again. There's no export: the spec is the source, and the live profile isn't read back.
 
-What it doesn't do: delete profiles that aren't listed (it reports them), or change a profile that
-already exists (delete it in the app and re-run to get the repo's version). The pack profiles on
-the XL today stay as they are until custom ones replace them.
-
-Next: build the first custom profile (Ghostty), export it, then write `streamdeck-apply` against
-it, so the import and export are tested on a real file.
+Pack profiles on the XL stay as they are until a custom one replaces them. Plugins and icon packs
+aren't installed by the tool.
 
 ## Not chosen
 
@@ -115,7 +126,7 @@ it, so the import and export are tested on a real file.
   and the BTT-trigger rule keep private details out of the repo instead.
 - **Restoring the app's backup** (today's way): a snapshot, not a spec; it carries whatever the
   old Mac had, including leftovers.
+- **Importing `.streamDeckProfile` files** (the 2026-11-22 design): the import dialog needs a
+  click per profile, and an exported zip of manifests and images isn't reviewable.
 - **Writing `ProfilesV3` directly**: undocumented format, and Stream Deck rewrites it while
   running.
-- **Building every profile through the MCP server on each Mac**: one call per key and page, and
-  the result depends on the plugins installed at that moment; it's for building a profile once.
