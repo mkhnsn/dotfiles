@@ -769,9 +769,10 @@ act_vcarve_mcp()   {
   "$HOME/.local/bin/vcarve-mcp" --store-token || return 1
   # stdin from /dev/null: see act_ha_mcp.
   # The VM name goes into the registration, so a VCARVE_VM set only for this run still holds
-  # when Claude Code starts the server from somewhere without it.
+  # when Claude Code starts the server from somewhere without it. The name comes before -e:
+  # -e takes values up to the next option, so it would swallow a name after it.
   grep -q '"Vectric-VCarve-Pro"' "$HOME/.claude.json" 2>/dev/null ||
-    claude mcp add --scope user -e "VCARVE_VM=$VCARVE_VM" Vectric-VCarve-Pro -- "$HOME/.local/bin/vcarve-mcp" </dev/null
+    claude mcp add --scope user Vectric-VCarve-Pro -e "VCARVE_VM=$VCARVE_VM" -- "$HOME/.local/bin/vcarve-mcp" </dev/null
 }
 # cf-mcp-headers ships in the unst plugin. `claude plugin list --json` gives the user-scope
 # install's installPath (the CLI prints one key per line; awk, since macOS before 15 has no jq).
