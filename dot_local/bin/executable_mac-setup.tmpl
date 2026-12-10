@@ -99,7 +99,8 @@ Cursorful|https://cursorful.com|cursorful
 HueForge|https://shop.thehueforge.com/apps/download|^hueforge_macos
 MASSO Link|https://docs.masso.com.au/getting-started-guides/machining-with-masso/wi-fi-connectivity/masso_link|masso_link
 EXStar Hub|https://www.einstar.com/pages/download-center-einstar-rockit|exstar.?hub
-3DconnexionSettings|https://3dconnexion.com/drivers|3d[xc]"
+3DconnexionSettings|https://3dconnexion.com/drivers|3d[xc]
+Nomad|https://nomadsculpt.com/beta/|^nomad.*mac"
 vendor_steps() { local name
   while IFS='|' read -r name _; do echo "vendor:$name|$name installed|Apps"; done <<EOF2
 $VENDOR_APPS
@@ -108,9 +109,33 @@ EOF2
 vendor_url() { printf '%s\n' "$VENDOR_APPS" | awk -F'|' -v n="$1" '$1==n{print $2}'; }
 vendor_pattern() { printf '%s\n' "$VENDOR_APPS" | awk -F'|' -v n="$1" '$1==n{print $3}'; }
 DOWNLOADS="${MAC_SETUP_DOWNLOADS:-$HOME/Downloads}"
-# Fusion add-ins from Autodesk's add-in store, which needs a sign-in to download: name | store
-# page | its bundle's folder name (extended regex, case-insensitive, no "|").
-FUSION_ADDINS="SendCutSend|https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51|^sendcutsend\.bundle$"
+# Bought installers kept in OneDrive, so a new Mac installs without signing in to each store:
+# mac-setup copies an installer there after installing from Downloads.
+INSTALLERS_DIR="${MAC_SETUP_ONEDRIVE:-$HOME/Library/CloudStorage/OneDrive-UnstableStudios}/Apps/Installers"
+# The newest file in Downloads or INSTALLERS_DIR whose name matches an extended regex
+# (case-insensitive) and ends in .pkg or .zip.
+newest_installer() { local p="$1" d f best=""
+  for d in "$DOWNLOADS" "$INSTALLERS_DIR"; do
+    for f in "$d"/*; do
+      [ -f "$f" ] || continue
+      printf '%s\n' "${f##*/}" | grep -iE '\.(pkg|zip)$' | grep -qiE -- "$p" || continue
+      { [ -z "$best" ] || [ "$f" -nt "$best" ]; } && best="$f"
+    done
+  done
+  [ -n "$best" ] && echo "$best"; }
+# Keep a copy of an installer that came from Downloads (no-op without OneDrive).
+keep_installer() { [ "${1%/*}" = "$DOWNLOADS" ] && [ -d "${INSTALLERS_DIR%/Apps/Installers}" ] || return 0
+  mkdir -p "$INSTALLERS_DIR" && cp -p "$1" "$INSTALLERS_DIR/" && echo "    Kept a copy in $(tilde "$INSTALLERS_DIR")."; }
+# Fusion add-ins: name | where to get it (a sign-in or an emailed link) | its bundle's folder
+# name | its download's file name (both extended regexes, case-insensitive, no "|").
+# Store downloads are .pkg installers for the current user; Quad Remesher is a zip holding
+# the bundle (https://exoside.com/quadremesher/quadremesher-fusion360/). Exoside's page
+# calls it QuadRemesher_F360.bundle; 1.4.3's zip has QuadRemesher_Fusion360.bundle.
+FUSION_ADDINS="SendCutSend|https://marketplace.autodesk.com/apps/b3857552-8436-44e5-8b5a-1b1bdbb99e51|^sendcutsend\.bundle$|^sendcutsend
+Shaper Utilities|https://apps.autodesk.com/FUSION/en/Detail/Index?id=3662665235866169729&os=Mac|^shaperutilities\.bundle$|^shaperutilities.*macos.*\.pkg$
+MapBoards Pro|https://apps.autodesk.com/FUSION/en/Detail/Index?id=3399489440307590024&os=Mac|^mapboardspro\.bundle$|^mapboardspro.*macos.*\.pkg$
+Save As SVG|https://apps.autodesk.com/FUSION/en/Detail/Index?id=674639313154257858&os=Mac|^saveassvg\.bundle$|^saveassvg.*macos.*\.pkg$
+Quad Remesher|https://exoside.com/quadremesher/quadremesher-download/|^quadremesher_f(360)?(usion360)?\.bundle$|^quadremesher_.*fusion360.*macos.*\.zip$"
 fusion_addin_steps() { local name
   while IFS='|' read -r name _; do echo "fusion_addin:$name|Fusion add-in $name installed|Apps"; done <<EOF2
 $FUSION_ADDINS
@@ -118,6 +143,34 @@ EOF2
 }
 fusion_addin_url() { printf '%s\n' "$FUSION_ADDINS" | awk -F'|' -v n="$1" '$1==n{print $2}'; }
 fusion_addin_pattern() { printf '%s\n' "$FUSION_ADDINS" | awk -F'|' -v n="$1" '$1==n{print $3}'; }
+fusion_addin_download() { newest_installer "$(printf '%s\n' "$FUSION_ADDINS" | awk -F'|' -v n="$1" '$1==n{print $4}')"; }
+# Install an add-in: a store .pkg into the current user's home (its Distribution allows only
+# that domain, so no password), or a zip's .bundle copied into ApplicationPlugins.
+install_fusion_addin() { local f="$1" tmp b dest="$HOME/Library/Application Support/Autodesk/ApplicationPlugins"
+  case "$f" in
+    *.pkg|*.PKG) echo "    Installing $(basename "$f")..."
+                 installer -pkg "$f" -target CurrentUserHomeDirectory ||
+                   { echo "    It doesn't install for one user; installing for all (asks for your password)..."
+                     sudo installer -pkg "$f" -target /; } || return 1 ;;
+    *) tmp="$(mktemp -d)" || return 1
+       ditto -x -k "$f" "$tmp" || { rm -rf "$tmp"; return 1; }
+       b="$(find "$tmp" -maxdepth 2 -name '*.bundle' -not -path '*/__MACOSX/*' -prune 2>/dev/null | head -1)"
+       if [ -z "$b" ]; then echo "    No add-in bundle in $(basename "$f")."; rm -rf "$tmp"; return 1; fi
+       echo "    Copying ${b##*/} to $(tilde "$dest")..."
+       if ! { mkdir -p "$dest" && rm -rf "${dest:?}/${b##*/}" && ditto "$b" "$dest/${b##*/}"; }; then rm -rf "$tmp"; return 1; fi
+       rm -rf "$tmp" ;;
+  esac
+  keep_installer "$f"; }
+# Blender add-ins: name | where to get it | its module folder | its download's file name.
+# Quad Remesher's bridge downloads its engine on first use (Remesh It or License Manager).
+BLENDER_ADDONS="Quad Remesher|https://exoside.com/quadremesher/quadremesher-download/|^quad_remesher_|^quadremesher_.*blenderbridge.*macos.*\.zip$"
+blender_addon_steps() { local name
+  while IFS='|' read -r name _; do echo "blender_addon:$name|Blender add-on $name installed|Apps"; done <<EOF2
+$BLENDER_ADDONS
+EOF2
+}
+blender_addon_field() { printf '%s\n' "$BLENDER_ADDONS" | awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}'; }
+BLENDER_USER="$HOME/Library/Application Support/Blender"
 # Where the store's installer puts add-in bundles: Autodesk's docs and blog spell the per-user
 # folder two ways; the container is the old Mac App Store build's.
 fusion_addin_dirs() { local lib="${MAC_SETUP_LIBRARY:-/Library}" ad="$HOME/Library/Application Support/Autodesk"
@@ -174,7 +227,8 @@ Fusion|Autodesk Fusion|
 Raycast|Raycast|
 Slack|Slack|
 Claude|Claude|
-Google Drive|Google Drive|Sign in with your Google account; Finder's sidebar and Drive files need it."
+Google Drive|Google Drive|Sign in with your Google account; Finder's sidebar and Drive files need it.
+Quad Remesher|Autodesk Fusion|Activate it with email and license key in its License Manager: the button in Fusion's Quad Remesher command, Blender's Quad Remesher panel, or Nomad. A license covers 2 Macs: deactivate it on the old Mac first (License Manager > Deactivate). Lost key: https://exoside.com/mylicenses/"
 license_field() { printf '%s\n' "$LICENSES" | awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}'; }
 license_steps() { local l
   while IFS='|' read -r l _ _; do echo "license:$l|$l signed in or activated|Apps"; done <<EOF2
@@ -466,6 +520,16 @@ check_fusion_addin() { local d p; p="$(fusion_addin_pattern "$1")"
 $(fusion_addin_dirs)
 EOF2
                     return 1; }
+# The installed Blender's version ("5.3" from 5.3.0): its user folder is the one it loads.
+blender_version() { sed -n '/CFBundleShortVersionString/{n;s/.*<string>\([0-9]*\.[0-9]*\).*/\1/p;}' "$APPS/Blender.app/Contents/Info.plist" 2>/dev/null; }
+# That version's user add-ons folder holds the module (any version's, if the version is unknown).
+# ${v:-*} unquoted: with no version, * matches every version's folder.
+check_blender_addon() { local p v d; p="$(blender_addon_field "$1" 3)"; v="$(blender_version)"
+                    # shellcheck disable=SC2086
+                    for d in "$BLENDER_USER"/${v:-*}/scripts/addons; do
+                      [ -d "$d" ] && find "$d" -mindepth 1 -maxdepth 1 2>/dev/null | sed 's|.*/||' | grep -Eiq -- "$p" && return 0
+                    done
+                    return 1; }
 # Apps replaced by another: Rectangle (window management is BTT), Bartender 6 (Bartender 7 shares
 # its settings file), Docker Desktop (Colima + the docker CLI).
 REPLACED_APPS="Rectangle|Bartender 6|Docker"
@@ -612,7 +676,16 @@ help_vendor()     { local f; f="$(vendor_download "$1")"
                     if [ -n "$f" ]; then echo "$1 has no Homebrew cask. Found $(basename "$f") in Downloads; install from it."
                     else echo "$1 has no Homebrew cask. Download it from $(vendor_url "$1"); mac-setup then installs it from Downloads."; fi
                     echo "    If macOS blocks it on first open, allow it in System Settings > Privacy & Security > Open Anyway."; }
-help_fusion_addin() { echo "$1 is a Fusion add-in from Autodesk's add-in store: open $(fusion_addin_url "$1"), sign in with your Autodesk account, get it, then open the installer it downloads. It shows under Fusion's Add-Ins tab."; }
+help_fusion_addin() { local f u; f="$(fusion_addin_download "$1")"; u="$(fusion_addin_url "$1")"
+                    if [ -n "$f" ]; then echo "Fusion add-in $1: found $(basename "$f") in $(tilde "${f%/*}"); install from it. Restart Fusion to load it."
+                    else case "$u" in
+                      *exoside.com*) echo "Fusion add-in $1: get the download link at $u (enter your purchase email; the link arrives by email) and download the Fusion zip for macOS. mac-setup then installs it from Downloads." ;;
+                      *) echo "Fusion add-in $1 from Autodesk's add-in store: open $u, sign in with your Autodesk account and download it again (bought add-ins stay in your account). mac-setup then installs it from Downloads." ;;
+                    esac; fi; }
+help_blender_addon() { local f; f="$(newest_installer "$(blender_addon_field "$1" 4)")"
+                    if [ ! -d "$APPS/Blender.app" ]; then echo "Blender isn't installed yet; the workstation apps step installs it."
+                    elif [ -n "$f" ]; then echo "Blender add-on $1: found $(basename "$f") in $(tilde "${f%/*}"); install and turn it on in Blender's preferences."
+                    else echo "Blender add-on $1: download its Blender zip for macOS from $(blender_addon_field "$1" 2) (the link arrives by email). mac-setup then installs it from Downloads."; fi; }
 help_hueforge_plugins() { echo "Install your HueForge plugins ($HUEFORGE_PLUGINS): Plugins > Install Plugin in HueForge, pick each plugin's zip (from the same download page), then accept its signature. HueForge itself has no license to enter: the download from your account is the license."; }
 help_gridfinity() { echo "Gridfinity Studio, from the latest GitHub release of unstable-studios/gridfinity-studio."; }
 help_license()    { local n; n="$(license_field "$1" 3)"; echo "Open $1 and sign in or enter its license.${n:+ $n}"; }
@@ -742,8 +815,37 @@ act_vendor()      { local f; f="$(vendor_download "$1")"
                       while [ -z "$f" ]; do read -r -t 3 _; [ $? -le 128 ] && return 0; f="$(vendor_download "$1")"; done
                     fi
                     install_download "$f" "$1"; }
-act_fusion_addin() { open "$(fusion_addin_url "$1")"
-                    echo "    Sign in, get $1, then open the installer it downloads."; }
+act_fusion_addin() { local f; f="$(fusion_addin_download "$1")"
+                    if [ -z "$f" ]; then
+                      open "$(fusion_addin_url "$1")"
+                      echo "    Waiting for the download in $DOWNLOADS (Enter to stop waiting)..."
+                      while [ -z "$f" ]; do read -r -t 3 _; [ $? -le 128 ] && return 0; f="$(fusion_addin_download "$1")"; done
+                    fi
+                    install_fusion_addin "$f"; }
+# Blender installs the zip into its user add-ons folder, turns it on and saves the preferences.
+act_blender_addon() { local f bl="$APPS/Blender.app/Contents/MacOS/Blender" p out
+                    [ -x "$bl" ] || { echo "    Install Blender first."; return 0; }
+                    p="$(blender_addon_field "$1" 4)"; f="$(newest_installer "$p")"
+                    if [ -z "$f" ]; then
+                      open "$(blender_addon_field "$1" 2)"
+                      echo "    Waiting for the download in $DOWNLOADS (Enter to stop waiting)..."
+                      while [ -z "$f" ]; do read -r -t 3 _; [ $? -le 128 ] && return 0; f="$(newest_installer "$p")"; done
+                    fi
+                    echo "    Installing $(basename "$f") in Blender..."
+                    # The module is whatever the install added: the zip may hold a folder or a lone .py.
+                    if ! out="$("$bl" -b --python-exit-code 1 --python-expr 'import addon_utils, bpy, sys
+before = {m.__name__ for m in addon_utils.modules(refresh=True)}
+assert bpy.ops.preferences.addon_install(filepath=sys.argv[-1], overwrite=True) == {"FINISHED"}
+new = {m.__name__ for m in addon_utils.modules(refresh=True)} - before
+mods = new or {m for m in before if m.startswith(sys.argv[-2])}
+assert mods, "no add-on module found"
+for m in mods:
+    assert bpy.ops.preferences.addon_enable(module=m) == {"FINISHED"}, m
+bpy.ops.wm.save_userpref()' -- "$(blender_addon_field "$1" 3 | tr -d '^')" "$f" 2>&1)"; then
+                      echo "    Blender couldn't install it:"; printf '%s\n' "$out" | tail -3 | sed 's/^/      /'
+                      echo "    Install it in Blender instead: Preferences > Add-ons > Install from Disk."; return 1
+                    fi
+                    keep_installer "$f"; }
 act_hueforge_plugins() { local z; [ -d "$APPS/HueForge.app" ] || { echo "    Install HueForge first."; return 0; }
                     for z in "$DOWNLOADS"/*Plugin_MacOS*.zip; do [ -f "$z" ] && open -a HueForge "$z"; done
                     echo "    If HueForge didn't offer to install them, use Plugins > Install Plugin."; }
@@ -874,6 +976,7 @@ app_prefs|Saved app settings applied (Bartender, BetterMouse, AltTab, ...)|Apps
 $(login_steps)
 hueforge_plugins|HueForge plugins installed ($HUEFORGE_PLUGINS)|Apps
 $(fusion_addin_steps)
+$(blender_addon_steps)
 spacemouse|SpaceMouse settings applied (macos/3dconnexion)|Apps
 onedrive|OneDrive signed in (Unstable Studios)|Apps
 $(export_steps)
@@ -897,7 +1000,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin license app_prefs login spacemouse onedrive raycast_backup export vm streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
