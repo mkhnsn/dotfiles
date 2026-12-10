@@ -24,7 +24,7 @@ jobs:
 
       - name: shellcheck
         run: |
-          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake dot_local/bin/executable_claude-plugins-update dot_config/git/executable_git-ssh dot_config/git/executable_ssh-sign dot_config/git/away-from-desk.sh
+          shellcheck -s bash tests/.build/mac-setup tests/.build/mac-setup-server dot_local/bin/executable_mac-defaults dot_local/bin/executable_3dx-sync dot_local/bin/executable_trigger dot_local/bin/executable_keep-awake dot_local/bin/executable_claude-plugins-update dot_config/git/executable_git-ssh dot_config/git/executable_ssh-sign dot_config/git/away-from-desk.sh dot_local/bin/executable_tssh
           shellcheck -S warning -s bash tests/*.sh install.sh
           shellcheck -s sh tests/.build/ha-mcp tests/.build/vcarve-mcp dot_local/bin/executable_gh
 
@@ -84,6 +84,9 @@ jobs:
 
       - name: Shell PATH tests (mise shims and ~/.local/bin in every zsh; fnm cleanup)
         run: bash tests/shell-path.test.sh
+
+      - name: tssh tests (portable tmux config sent inside the ssh command, stub ssh and tmux)
+        run: bash tests/tssh.test.sh
 
       - name: shortcut-check tests
         run: python3 -I tests/shortcut_check_test.py
