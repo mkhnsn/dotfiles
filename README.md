@@ -324,11 +324,17 @@ tssh --session logs -i ~/.ssh/id_rsa someone@192.0.2.10
 
 It sends `portable.conf` inside the ssh command, writes it to the host's `$XDG_RUNTIME_DIR`
 (memory-backed, emptied at reboot) and starts tmux on a socket named after you, so the
-account's default tmux server and other people's sessions keep their own settings. The
-host's `/etc/tmux.conf` is loaded first, so site settings such as an idle lock still apply.
+account's default tmux server and other people's sessions keep their own settings. Where
+the host has no runtime directory, the file goes to tmux's per-user directory under `/tmp`.
+The host's `/etc/tmux.conf` is loaded first, so site settings such as an idle lock still
+apply.
+
 Sessions started this way are separate from the default server's: reattach with `tssh`
-again, or on the host with `tmux -L <your user name> attach`. Plugins, the `C-a ?` popup and
-`C-a r` are not available there. Needs tmux 3.2 or newer on the host.
+again, or on the host with `tmux -L <your user name> attach`. tmux reads the config when
+that server starts, so after changing `portable.conf` end it with
+`tmux -L <your user name> kill-server` on the host. Plugins and `C-a r` are not available
+there, and `C-a ?` shows tmux's full key list instead of the popup. Needs tmux 3.2 or newer
+on the host.
 
 The prefix is `C-a`; with tmux nested on a Mac, `C-a C-a` reaches the inner one.
 
