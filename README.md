@@ -550,8 +550,19 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
   Stream Deck library: purchased profile packs and sideloaded plugins, kept out of this repo).
   `build` after adding or replacing a file rewrites its `library.json` (checksums and the profile
   variants in each pack); `check` verifies the files; `extract <pack> --app <app>` copies a pack's
-  profile out, as a starting point for our own. `streamdeck-apply`, which installs our own
-  profiles from this repo, is designed in [docs/streamdeck.md](docs/streamdeck.md).
+  profile out, as a starting point for our own.
+- `streamdeck-apply`: builds our own Stream Deck profiles from text specs
+  (`macos/streamdeck/profiles/*.toml`: device, linked app, title style, pages of keys that send a
+  hotkey or a multi action of hotkeys, in the glyphs of `macos/btt/triggers.toml`). It is a
+  client of Stream Deck 8's own MCP helper, so the app must be running. `check` validates the
+  specs (no app needed), `plan` prints the calls, and `streamdeck-apply` creates each profile the
+  device doesn't have: one whose name exists is skipped, and `--replace` only says to delete it in
+  the app first (the tool never deletes). Key backgrounds are the 144×144 PNGs in
+  `macos/streamdeck/icons/` (one per `group`); they were made once with Pillow: a (14, 14, 16)
+  square with a rounded (24, 24, 28) tile and a rounded accent bar (x 28 to 115, y 18 to 24, radius 3) near the top in a
+  muted color per group (the hardware is easier on the eyes dark). `STREAMDECK_MCP` overrides the helper's path.
+  Design and how to add a profile: [docs/streamdeck.md](docs/streamdeck.md). On a new Mac, run
+  `streamdeck-apply` once `mac-setup` has Stream Deck 8 installed.
 - PrusaSlicer user presets (filament, print) are plain dotfiles under
   `Library/Application Support/PrusaSlicer`; after changing one, `chezmoi re-add` it.
 - Kept private, through each app's own export saved to OneDrive (Unstable Studios) > Apps >

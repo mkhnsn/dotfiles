@@ -13,7 +13,7 @@
 The library is OneDrive (Unstable Studios) > Apps > Stream Deck library (STREAMDECK_LIBRARY
 overrides it): purchased and sideloaded content kept out of the public dotfiles. Files are named
 <folder>/<vendor>/<id>-<version>.<ext> in packs/, plugins/, icon-packs/ and extras/.
-library.json is the index streamdeck-apply reads. Its hand-written fields (title, requires,
+library.json is the index of the library (streamdeck-apply builds profiles from specs and doesn't read it). Its hand-written fields (title, requires,
 installed, note, original_name) are kept; build fills in sha256, bytes and, for packs, variants.
 Reading a file that's only in the cloud downloads it first.
 Python 3 standard library only.
