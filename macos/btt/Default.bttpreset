@@ -2835,68 +2835,6 @@
               "BTTOrder" : 0,
               "BTTPredefinedActionType" : 206,
               "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
-              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only mic-mute key",
-              "BTTTriggerParentUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49",
-              "BTTUUID" : "EA93E691-A47F-5476-A2DD-E433BA9A3115"
-            },
-            {
-              "BTTIsPureAction" : true,
-              "BTTNamedTriggerToTrigger" : "mic-mute",
-              "BTTOrder" : 1,
-              "BTTPredefinedActionType" : 248,
-              "BTTTriggerParentUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49",
-              "BTTUUID" : "396F7BA3-5BF8-54A8-B63A-1F51072611CD"
-            }
-          ],
-          "BTTAutoAdaptToKeyboardLayout" : 0,
-          "BTTGestureNotes" : "Mic: toggle mute (all apps)",
-          "BTTOrder" : 76,
-          "BTTShortcutKeyCode" : 64,
-          "BTTShortcutKeyboardType" : 0,
-          "BTTShortcutModifierKeys" : 8388608,
-          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
-          "BTTTriggerOnDown" : 1,
-          "BTTTriggerType" : 0,
-          "BTTUUID" : "46A4E05C-EA05-5098-8CE0-3A92442F8A49"
-        },
-        {
-          "BTTActionsToExecute" : [
-            {
-              "BTTIsPureAction" : true,
-              "BTTOrder" : 0,
-              "BTTPredefinedActionType" : 206,
-              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
-              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only keep-awake key",
-              "BTTTriggerParentUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5",
-              "BTTUUID" : "A457CEBE-0B48-5A30-BF1E-27C64F7732D9"
-            },
-            {
-              "BTTIsPureAction" : true,
-              "BTTNamedTriggerToTrigger" : "keep-awake",
-              "BTTOrder" : 1,
-              "BTTPredefinedActionType" : 248,
-              "BTTTriggerParentUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5",
-              "BTTUUID" : "67EE3859-BDEA-5815-8F19-163A6297C44E"
-            }
-          ],
-          "BTTAutoAdaptToKeyboardLayout" : 0,
-          "BTTGestureNotes" : "Keep Awake: toggle (display and system stay on)",
-          "BTTOrder" : 77,
-          "BTTShortcutKeyCode" : 79,
-          "BTTShortcutKeyboardType" : 0,
-          "BTTShortcutModifierKeys" : 8388608,
-          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
-          "BTTTriggerOnDown" : 1,
-          "BTTTriggerType" : 0,
-          "BTTUUID" : "81C0EF63-A74E-5583-AC99-4F0E2EC338C5"
-        },
-        {
-          "BTTActionsToExecute" : [
-            {
-              "BTTIsPureAction" : true,
-              "BTTOrder" : 0,
-              "BTTPredefinedActionType" : 206,
-              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
               "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only cheat-sheet key",
               "BTTTriggerParentUUID" : "44CD784B-286E-5F25-86B9-E5093590B765",
               "BTTUUID" : "1A777E27-8C0D-51E3-BB96-05560E0607E3"
