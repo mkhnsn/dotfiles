@@ -1553,6 +1553,32 @@ test_vcarve_mcp_step_needs_the_vm() {
   assert_has "VCarve Pro MCP server in Claude Code"
 }
 
+# The step stores the token, then registers the server. The claude stub parses like the real
+# CLI (commander): -e/--env takes values up to the next option, then <name> <commandOrUrl>.
+test_vcarve_mcp_registers_the_server() {
+  mkdir -p "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS"
+  printf '#!/bin/sh\n[ "$1" = list ] && echo "vWindows 11     "\n' > "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  chmod +x "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  stub vcarve-mcp "echo \"vcarve-mcp \$*\" >> '$T/vcarve.log'"
+  stub claude "[ \"\$1 \$2\" = 'mcp add' ] || exit 0; shift 2; name='' cmd='' env=''
+while [ \$# -gt 0 ]; do
+  case \"\$1\" in
+    --scope) shift 2 ;;
+    -e|--env) shift; while [ \$# -gt 0 ]; do case \"\$1\" in -*) break ;; esac; env=\"\$env\$1;\"; shift; done ;;
+    --) shift; [ -z \"\$name\" ] && { name=\"\$1\"; shift; }; cmd=\"\$1\"; break ;;
+    *) if [ -z \"\$name\" ]; then name=\"\$1\"; else cmd=\"\$1\"; break; fi; shift ;;
+  esac
+done
+[ -n \"\$name\" ] && [ -n \"\$cmd\" ] || { echo \"error: missing required argument 'commandOrUrl'\" >&2; exit 1; }
+echo \"name=\$name cmd=\$cmd env=\$env\" > '$T/mcp-add'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_lacks "missing required argument"
+  grep -qx "vcarve-mcp --store-token" "$T/vcarve.log" 2>/dev/null || fail "token not stored: $(cat "$T/vcarve.log" 2>/dev/null)"
+  [ "$(cat "$T/mcp-add" 2>/dev/null)" = "name=Vectric-VCarve-Pro cmd=$HOME/.local/bin/vcarve-mcp env=VCARVE_VM=vWindows 11;" ] ||
+    fail "mcp add: $(cat "$T/mcp-add" 2>/dev/null)"
+}
+
 test_claude_memory_step() {
   run "$SCRIPT" --status
   assert_done "Claude Code memories synced (claude-memory)"
