@@ -635,10 +635,12 @@ run the same thing.
 A trigger with `apps` is generated into those apps' sections in BTT: its keys work only there,
 so Hyper+V can be the camera in each call app.
 
-Now: Hyper+M mic mute (also ⌃⌥⌘M, the Stream Deck's Mic key), Hyper+V camera in Zoom, Teams
-and Chrome for Meet (also ⌃⌥⌘V, the Stream Deck's Camera key; each sends that app's own video
-shortcut), Hyper+K Keep Awake (`keep-awake`, caffeinate until pressed again), Hyper+H the
-cheat sheet, and the window keys below. `trigger-check --list` prints them.
+Now: Hyper+M mic mute (also F17 on the Q6 Max, and ⌃⌥⌘M, the Stream Deck's Mic key), Hyper+V
+camera in Zoom, Teams and Chrome for Meet (also F13 on the Q6 Max, and ⌃⌥⌘V, the Stream Deck's
+Camera key; each sends that app's own video shortcut), Hyper+K Keep Awake (`keep-awake`,
+caffeinate until pressed again; also F18), Hyper+H the cheat sheet (also F19), and the window
+keys below. The Q6 Max's F14 and F15 stay macOS's display brightness. `trigger-check --list`
+prints them.
 
 Windows (the window in front; the ⌃⌥ keys are the ones Raycast used, which the Stream Deck's
 window buttons send):
@@ -652,7 +654,7 @@ window buttons send):
 | ↑ | ⌃⌥⇧↩ | Full height, same width |
 | ↓ | | Center, same size |
 | [ / ] | ⌃⌥⇧← / ⌃⌥⇧→ | One desktop left / right |
-| N | | Next display |
+| N | F16 | Next display |
 
 ### Layouts
 

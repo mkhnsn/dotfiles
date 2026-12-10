@@ -51,6 +51,16 @@ owner = "macos-default"
 action = "Screenshot and recording options"
 
 [[shortcut]]
+keys = "F14"
+owner = "macos-default"
+action = "Display: brightness down"
+
+[[shortcut]]
+keys = "F15"
+owner = "macos-default"
+action = "Display: brightness up"
+
+[[shortcut]]
 keys = "⌃←"
 owner = "macos-default"
 action = "Move left a space"
@@ -131,10 +141,11 @@ owner = "bartender"
 action = "Command Bar (click menu bar items from the keyboard)"
 
 # ---- Calls -------------------------------------------------------------------------------------
-# Mic mute (Hyper+M, and ⌃⌥⌘M for the Stream Deck's Mic key) and the camera keys (Hyper+V, and
-# ⌃⌥⌘V for the Stream Deck's Camera key, in Zoom, Teams and Chrome for Meet) are named triggers:
-# macos/btt/triggers.toml. Slack huddles: not yet (its video shortcut isn't confirmed). Zoom's
-# Start/Stop Video is moved to ⌃⇧⌘V by hand (below), so ⇧⌘V is free for Raycast.
+# Mic mute (Hyper+M, F17 on the Q6 Max, and ⌃⌥⌘M for the Stream Deck's Mic key) and the camera
+# keys (Hyper+V, F13 on the Q6 Max, and ⌃⌥⌘V for the Stream Deck's Camera key, in Zoom, Teams
+# and Chrome for Meet) are named triggers: macos/btt/triggers.toml. Slack huddles: not yet (its video shortcut isn't
+# confirmed). Zoom's Start/Stop Video is moved to ⌃⇧⌘V by hand (below), so ⇧⌘V is free for
+# Raycast.
 # Set by hand in Zoom › Settings › Keyboard Shortcuts › Start/Stop Video (default ⇧⌘V).
 [[shortcut]]
 keys = "⌃⇧⌘V"

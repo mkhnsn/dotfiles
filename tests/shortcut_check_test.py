@@ -83,6 +83,11 @@ class Fixture(unittest.TestCase):
                                        '[[shortcut]]\nkeys = "⌃⌥←"\nowner = "btt"\naction = "left half"\n')
         self.assertEqual(problems, [])
 
+    def test_fn_f_keys_map_to_f13_and_f16_to_f19(self):
+        FN = 1 << 23
+        got = [sc.keys_from_code(c, FN) for c in (105, 106, 64, 79, 80)]
+        self.assertEqual(got, ["F13", "F16", "F17", "F18", "F19"])
+
     def test_stale_registry_entry(self):
         _, problems, _ = self.registry(
             '[[shortcut]]\nkeys = "⌘⇥"\nowner = "alttab"\naction = "switcher"\n'

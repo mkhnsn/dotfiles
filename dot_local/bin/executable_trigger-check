@@ -50,6 +50,10 @@ KEYS = {"A": 0, "S": 1, "D": 2, "F": 3, "H": 4, "G": 5, "Z": 6, "X": 7, "C": 8, 
 # macOS reports Fn with the arrow keys, so BTT stores it in their modifier flags (shortcut-check
 # treats it as implied).
 FN, ARROWS = 1 << 23, {123, 124, 125, 126}
+# F13–F20 (the Q6 Max's keys above the numpad) work alone, with no modifiers; macOS reports Fn
+# with them too.
+FKEYS = {KEYS[f"F{n}"] for n in range(13, 21)}
+FN_KEYS = ARROWS | FKEYS
 # Hyper keys owned elsewhere (macos/shortcuts.toml): Bartender, the ops menu,
 # macOS sysdiagnose.
 RESERVED = {"B", "/", "Space", ".", ","}
@@ -72,7 +76,7 @@ def parse_keys(keys):
             flags |= bit
             rest = rest.replace(glyph, "", 1)
     code = KEYS.get(rest)
-    return None if code is None or not flags else (code, flags)
+    return None if code is None or not (flags or code in FKEYS) else (code, flags)
 
 
 SOURCE = [None]  # the dotfiles source dir, set by main() for hints_pieces (the icons' widths)
@@ -251,7 +255,7 @@ def pressed(t):
     """A keyboard trigger's (key code, modifiers), without the Fn that arrows may or may not carry
     (BTT's own recorder stores it; a trigger written as JSON may not)."""
     code, flags = t.get("BTTShortcutKeyCode"), t.get("BTTShortcutModifierKeys") or 0
-    return code, flags & ~FN if code in ARROWS else flags
+    return code, flags & ~FN if code in FN_KEYS else flags
 
 
 def shell_action(script, parent, uuid_, order):
@@ -298,7 +302,7 @@ def wanted(triggers):
                              "BTTUUID": uid("key", n, k, "fire") if scope == GLOBAL else uid("key", n, k, scope, "fire")}],
                         "BTTAutoAdaptToKeyboardLayout": 0, "BTTGestureNotes": t["action"], "BTTOrder": order,
                         "BTTShortcutKeyCode": code, "BTTShortcutKeyboardType": 0,
-                        "BTTShortcutModifierKeys": flags | (FN if code in ARROWS else 0),
+                        "BTTShortcutModifierKeys": flags | (FN if code in FN_KEYS else 0),
                         "BTTTriggerClass": "BTTTriggerTypeKeyboardShortcut",
                         "BTTTriggerOnDown": 1, "BTTTriggerType": 0, "BTTUUID": kid}))
             order += 1
