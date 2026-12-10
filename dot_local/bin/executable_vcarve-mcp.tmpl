@@ -1,0 +1,60 @@
+#!/bin/sh
+# Vectric VCarve Pro over MCP for Claude Code (registered by mac-setup's vcarve_mcp step as
+# the "Vectric-VCarve-Pro" server). VCarve runs in a Parallels Windows VM, and its MCP bridge
+# (McpBridge.exe, installed by VCarve under %LOCALAPPDATA%\Vectric\Mcp) speaks stdio, so this
+# runs the bridge inside the VM with `prlctl exec`, which carries stdin and stdout across.
+# VCarve has to be open with its AI integration on; the bridge says so when it isn't.
+#
+# The token is read from the macOS Keychain, so starting the server needs no network and no
+# secret manager (Claude Code gives a server 30 s). `vcarve-mcp --store-token` copies it there
+# once (mac-setup runs it) from Doppler: VCARVE_MCP_TOKEN in project dotfiles, this machine's
+# config (.chezmoitemplates/doppler-config). VCarve shows the token on its MCP setup screen.
+SERVICE=vcarve-mcp
+ACCOUNT="${VCARVE_APP:-VCarve Pro}"
+VM="${VCARVE_VM:-vWindows 11}"
+PRLCTL="${PRLCTL:-/Applications/Parallels Desktop.app/Contents/MacOS/prlctl}"
+# Not DOPPLER_CONFIG: the Doppler CLI reads that from the environment.
+MACHINE_DOPPLER_CONFIG={{ includeTemplate "doppler-config" . | quote }}
+
+valid_token() { case "$1" in vmcp_*) case "${1#vmcp_}" in ""|*[!a-z0-9]*) return 1 ;; esac ;; *) return 1 ;; esac; }
+
+if [ "${1:-}" = --store-token ]; then
+  command -v doppler >/dev/null 2>&1 || { echo "vcarve-mcp: the Doppler CLI isn't installed (brew install doppler)" >&2; exit 1; }
+  # One attempt: signed out, offline or missing, it fails in seconds with Doppler's reason.
+  token="$(cd "$HOME" && doppler secrets get VCARVE_MCP_TOKEN --plain -p dotfiles -c "$MACHINE_DOPPLER_CONFIG" --attempts 1)" || {
+    echo "vcarve-mcp: couldn't read VCARVE_MCP_TOKEN from Doppler (dotfiles/$MACHINE_DOPPLER_CONFIG); check \`doppler me\`, then run vcarve-mcp --store-token again" >&2
+    exit 1; }
+  valid_token "$token" || { echo "vcarve-mcp: VCARVE_MCP_TOKEN in Doppler isn't a VCarve MCP token (vmcp_...)" >&2; exit 1; }
+  # The token reaches security on stdin, never in argv (see ha-mcp). It is checked to be
+  # vmcp_ plus lowercase letters and digits above, so it is safe unquoted in the command.
+  printf 'add-generic-password -U -s %s -a "%s" -l "VCarve MCP token (vcarve-mcp)" -w %s\n' \
+    "$SERVICE" "$ACCOUNT" "$token" | security -i >/dev/null 2>&1
+  [ "$(security find-generic-password -s "$SERVICE" -a "$ACCOUNT" -w 2>/dev/null)" = "$token" ] || {
+    echo "vcarve-mcp: the Keychain item doesn't match the token; nothing usable stored" >&2; exit 1; }
+  echo "Stored the $ACCOUNT MCP token in the Keychain ($SERVICE)."
+  exit 0
+fi
+
+token="$(security find-generic-password -s "$SERVICE" -a "$ACCOUNT" -w 2>/dev/null)"
+valid_token "$token" || { echo "vcarve-mcp: no $ACCOUNT MCP token in the Keychain; run: vcarve-mcp --store-token" >&2; exit 1; }
+[ -x "$PRLCTL" ] || { echo "vcarve-mcp: Parallels Desktop isn't installed ($PRLCTL)" >&2; exit 1; }
+
+# Parallels pauses an idle VM; resume it rather than fail. A stopped VM is left alone:
+# booting Windows takes longer than Claude Code waits for a server.
+state="$("$PRLCTL" list -a -o name,status --no-header 2>/dev/null |
+  awk -v vm="$VM" '{ s = $NF; sub(/[ \t]+[^ \t]+$/, ""); if ($0 == vm) print s }')"
+case "$state" in
+  running) ;;
+  paused|suspended) "$PRLCTL" resume "$VM" >/dev/null 2>&1 ||
+    { echo "vcarve-mcp: couldn't resume the $VM VM" >&2; exit 1; } ;;
+  "") echo "vcarve-mcp: Parallels has no VM named \"$VM\" (set VCARVE_VM)" >&2; exit 1 ;;
+  *) echo "vcarve-mcp: the $VM VM is $state; start it and open $ACCOUNT, then reconnect the server" >&2; exit 1 ;;
+esac
+
+# --current-user: VCarve's pipe belongs to the signed-in Windows user, and prlctl exec runs as
+# SYSTEM otherwise. `cmd /c call`: prlctl quotes arguments with spaces itself, and a command
+# line that starts with `call` keeps cmd from stripping those quotes. cmd expands
+# %LOCALAPPDATA%, so no Windows user name is hard-coded. The token is in the VM's argv (the
+# bridge only takes it there) and in prlctl's on this Mac, visible to local processes.
+exec "$PRLCTL" exec "$VM" --current-user cmd /d /c call \
+  "%LOCALAPPDATA%\\Vectric\\Mcp\\$ACCOUNT\\McpBridge.exe" "$ACCOUNT" --token "$token"
