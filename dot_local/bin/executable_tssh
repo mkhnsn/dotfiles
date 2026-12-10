@@ -60,13 +60,16 @@ payload="$({ printf '%s\n' '# Sent by tssh. Safe to delete.' 'source-file -q /et
 # The script that runs on the host. It is passed to sh -c in single quotes, so it runs
 # the same whatever the account's login shell is: keep it free of single quotes, and of
 # ! and newlines (csh treats both specially even inside quotes).
-#  - the config goes to the runtime dir, else to a directory only this user owns
+#  - the config goes to the runtime dir, else to tmux's per-user directory. Either must
+#    be a real directory (ls -ld does not follow a symlink), mode 700 and owned by this
+#    user, or another local user could swap the config tmux is about to run
 #  - base64 -D is for macOS before 13
 #  - a terminal type the host doesn't know (xterm-ghostty on first contact) would stop
 #    tmux from starting
 script="$(tr '\n' ' ' <<'EOF'
 d="${XDG_RUNTIME_DIR:-}";
 if [ -d "$d" ] && [ -w "$d" ]; then :; else d="${TMPDIR:-/tmp}/tmux-$(id -u)"; mkdir -p -m 700 "$d" || exit 1; fi;
+case "$(ls -ld "$d")" in drwx------*) : ;; *) echo "tssh: $d is not a private directory" >&2; exit 1 ;; esac;
 if [ -O "$d" ]; then :; else echo "tssh: $d belongs to another user" >&2; exit 1; fi;
 f="$d/tmux-@SOCKET@.conf"; umask 077; p=@PAYLOAD@;
 printf %s "$p" | base64 -d > "$f" 2>/dev/null || printf %s "$p" | base64 -D > "$f" || exit 1;

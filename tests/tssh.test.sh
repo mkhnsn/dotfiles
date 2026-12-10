@@ -43,6 +43,7 @@ if tail -n +3 "$T/sent.conf" | cmp -s - "$PORTABLE"; then ok "payload carries po
 
 # Run the whole remote command, as the host's login shell would, against a stub tmux.
 mkdir -p "$T/host/bin" "$T/host/run" "$T/host/tmp"
+chmod 700 "$T/host/run"   # as a real runtime dir is
 printf '#!/bin/sh\necho "$*" > "%s/host/tmux.args"\necho "$TERM" > "%s/host/tmux.term"\n' "$T" "$T" > "$T/host/bin/tmux"
 chmod +x "$T/host/bin/tmux"
 PATH="$T/host/bin:$PATH" XDG_RUNTIME_DIR="$T/host/run" TERM=no-such-terminal-type sh -c "$remote"
@@ -58,6 +59,19 @@ done
 if cmp -s "$fallback/tmux-tester.conf" "$T/sent.conf"; then ok "falls back to a per-user directory"; else bad "no config in the fallback directory"; fi
 if [ "$(find "$T/host/tmp" -type f | wc -l | tr -d ' ')" = 1 ]; then ok "fallback leaves one file, not one per connection"; else bad "fallback left $(find "$T/host/tmp" -type f | wc -l) files"; fi
 if [ "$(find "$fallback" -maxdepth 0 -perm 700 | wc -l | tr -d ' ')" = 1 ]; then ok "fallback directory is private"; else bad "fallback directory is not mode 700"; fi
+
+# A directory someone else could have prepared is refused, and tmux is not started.
+refused() { # name, TMPDIR to use
+  rm -f "$T/host/tmux.args"
+  if env -u XDG_RUNTIME_DIR PATH="$T/host/bin:$PATH" TMPDIR="$2" sh -c "$remote" 2>/dev/null || [ -e "$T/host/tmux.args" ]; then bad "$1"; else ok "$1"; fi
+}
+mkdir -p "$T/open/tmux-$(id -u)" "$T/link" "$T/elsewhere"
+chmod 755 "$T/open/tmux-$(id -u)"
+ln -s "$T/elsewhere" "$T/link/tmux-$(id -u)"
+chmod 700 "$T/elsewhere"
+refused "refuses a directory other users can read" "$T/open"
+refused "refuses a symlink in place of the directory" "$T/link"
+if [ -z "$(ls -A "$T/elsewhere")" ]; then ok "writes nothing through the symlink"; else bad "wrote through the symlink"; fi
 
 # Arguments after tssh's own options reach ssh untouched, after -t.
 tssh --session work -i "$T/key file" someone@192.0.2.10
