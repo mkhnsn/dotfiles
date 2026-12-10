@@ -333,6 +333,15 @@ check_claude_ha()  { [ -s "$CLAUDE_HA_URL_FILE" ]; }
 check_claude_memory() { [ -d "${CLAUDE_MEMORY_DIR:-$HOME/.local/share/claude-memory}/.git" ]; }
 check_ha_mcp()     { grep -q '"homeassistant"' "$HOME/.claude.json" 2>/dev/null &&
                        security find-generic-password -s ha-mcp -a echo-homeassistant >/dev/null 2>&1; }
+# VCarve Pro runs in a Parallels VM; ~/.local/bin/vcarve-mcp runs its MCP bridge there with
+# prlctl exec, reading the token from the Keychain. Only Macs with that VM get the step.
+VCARVE_VM="${VCARVE_VM:-vWindows 11}"
+PRLCTL="$APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+has_vcarve_vm()    { [ -x "$PRLCTL" ] && "$PRLCTL" list -a -o name --no-header 2>/dev/null |
+                       sed 's/[[:space:]]*$//' | grep -qxF "$VCARVE_VM"; }
+vcarve_mcp_steps() { has_vcarve_vm && echo "vcarve_mcp|VCarve Pro MCP server in Claude Code|Apps"; true; }
+check_vcarve_mcp() { grep -q '"Vectric-VCarve-Pro"' "$HOME/.claude.json" 2>/dev/null &&
+                       security find-generic-password -s vcarve-mcp -a "VCarve Pro" >/dev/null 2>&1; }
 # The unst plugin's Cloudflare MCP server reads a read-only token from the Keychain, stored by
 # the plugin's cf-mcp-headers (docs/cloudflare-mcp.md).
 check_cf_mcp()     { security find-generic-password -s cf-mcp -a cloudflare-readonly >/dev/null 2>&1; }
@@ -610,6 +619,8 @@ help_op_ssh()      { echo "Turn on the 1Password SSH agent (git signs commits th
 help_claude_memory() { echo "Clone the private claude-memory repo (over HTTPS with your gh login), move this Mac's Claude Code memories into it and point each checkout under ~/src at it, so memories stay in sync with echo-turbine."; }
 help_claude_ha()   { echo "Write the Home Assistant webhook URL that Claude Code's session hooks post to (desk panel, phone alerts), from Doppler: HA_CLAUDE_WEBHOOK in dotfiles/$MACHINE_DOPPLER_CONFIG."; }
 help_cf_mcp()      { echo "Copy the read-only Cloudflare API token to the Keychain for the unst plugin's Cloudflare MCP server, with the plugin's cf-mcp-headers --store-token. The helper reads CF_MCP_TOKEN from Doppler (dotfiles/base; set CF_MCP_DOPPLER_CONFIG for another config), so Doppler has to be signed in."; }
+help_vcarve_mcp()  { command -v claude >/dev/null 2>&1 || { echo "The Claude Code CLI isn't installed (cask claude-code in the Brewfile). Run the Brewfile step first, or: brew install --cask claude-code"; return; }
+                     echo "Register VCarve Pro's MCP server (Vectric-VCarve-Pro) in Claude Code (user scope) and copy its token from Doppler (VCARVE_MCP_TOKEN in dotfiles/$MACHINE_DOPPLER_CONFIG) to the Keychain. VCarve shows the token on its MCP setup screen. The server (~/.local/bin/vcarve-mcp) runs VCarve's bridge in the $VCARVE_VM VM, so VCarve has to be open there when you use it."; }
 help_ha_mcp()      { command -v claude >/dev/null 2>&1 || { echo "The Claude Code CLI isn't installed (cask claude-code in the Brewfile). Run the Brewfile step first, or: brew install --cask claude-code"; return; }
                      echo "Register the homeassistant MCP server in Claude Code (user scope) and copy its Home Assistant token from Doppler (HA_MCP_TOKEN in dotfiles/$MACHINE_DOPPLER_CONFIG) to the Keychain. The server (~/.local/bin/ha-mcp) is read-only."; }
 help_op_browser()  { case "$1" in
@@ -749,6 +760,13 @@ act_ha_mcp()       {
   # and dies with "EINVAL: invalid argument, kqueue". It needs no input here.
   grep -q '"homeassistant"' "$HOME/.claude.json" 2>/dev/null ||
     claude mcp add --scope user homeassistant -- "$HOME/.local/bin/ha-mcp" </dev/null
+}
+act_vcarve_mcp()   {
+  command -v claude >/dev/null 2>&1 || brew install --cask claude-code || return 1
+  "$HOME/.local/bin/vcarve-mcp" --store-token || return 1
+  # stdin from /dev/null: see act_ha_mcp.
+  grep -q '"Vectric-VCarve-Pro"' "$HOME/.claude.json" 2>/dev/null ||
+    claude mcp add --scope user Vectric-VCarve-Pro -- "$HOME/.local/bin/vcarve-mcp" </dev/null
 }
 # cf-mcp-headers ships in the unst plugin. `claude plugin list --json` gives the user-scope
 # install's installPath (the CLI prints one key per line; awk, since macOS before 15 has no jq).
@@ -981,6 +999,7 @@ spacemouse|SpaceMouse settings applied (macos/3dconnexion)|Apps
 onedrive|OneDrive signed in (Unstable Studios)|Apps
 $(export_steps)
 vm|Virtual machines moved|Apps
+$(vcarve_mcp_steps)
 raycast_sync|Raycast Cloud Sync on|Apps
 raycast_backup|Raycast exports weekly to OneDrive|Apps
 raycast_local|Raycast per-Mac settings set|Apps
@@ -1000,7 +1019,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm vcarve_mcp streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
@@ -1051,6 +1070,7 @@ printf '%sRole: %s (is_server in ~/.config/chezmoi/chezmoi.toml; change it and r
 workstation || printf '%sWorkstation-only steps are left out.%s\n' "$D" "$R"
 left=0 phase_prev="" SKIPS=0
 while IFS='|' read -r id title phase; do
+  [ -n "$id" ] || continue  # a step list that is empty on this Mac, e.g. vcarve_mcp_steps
   applies "${id%%:*}" || continue
   [ "$phase" != "$phase_prev" ] && printf '\n%s%s%s\n' "$D" "$phase" "$R" && phase_prev="$phase"
   run_step "$id" "$title" || left=$((left+1))

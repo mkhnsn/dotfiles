@@ -1527,6 +1527,27 @@ test_cf_mcp_step_follows_doppler_sign_in() {
   [ "$d" -lt "$c" ] || fail "Cloudflare token step before Doppler sign-in (lines $d, $c)"
 }
 
+# The VCarve MCP step shows only on a Mac whose Parallels has the VCarve VM, and reads Doppler,
+# so it comes after the sign-in step.
+test_vcarve_mcp_step_needs_the_vm() {
+  run "$SCRIPT" --status
+  assert_lacks "VCarve Pro MCP server in Claude Code"
+  mkdir -p "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS"
+  printf '#!/bin/sh\n[ "$1" = list ] && echo "Other VM     "\n' > "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  chmod +x "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  run "$SCRIPT" --status
+  assert_lacks "VCarve Pro MCP server in Claude Code"
+  printf '#!/bin/sh\n[ "$1" = list ] && echo "vWindows 11     "\n' > "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  run "$SCRIPT" --status
+  local d v
+  d="$(printf '%s\n' "$OUT" | grep -n "Doppler signed in" | head -1 | cut -d: -f1)"
+  v="$(printf '%s\n' "$OUT" | grep -n "VCarve Pro MCP server in Claude Code" | head -1 | cut -d: -f1)"
+  [ -n "$d" ] && [ -n "$v" ] || { fail "steps missing: doppler=$d vcarve_mcp=$v"; return 0; }
+  [ "$d" -lt "$v" ] || fail "VCarve MCP step before Doppler sign-in (lines $d, $v)"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "VCarve Pro MCP server in Claude Code"
+}
+
 test_claude_memory_step() {
   run "$SCRIPT" --status
   assert_done "Claude Code memories synced (claude-memory)"

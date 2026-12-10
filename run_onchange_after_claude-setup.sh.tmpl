@@ -18,6 +18,8 @@ mcp() {  # mcp <name> <json>: (re)register so the definition here wins
 {{ if and (eq .chezmoi.os "darwin") (not (dig "is_server" false .)) -}}
 # fusion and btt are local apps' own MCP endpoints (they answer only while the app runs);
 # homeassistant is read-only, its token in the Keychain from mac-setup (ha-mcp --store-token).
+# Vectric-VCarve-Pro isn't here: mac-setup's vcarve_mcp step registers it, only on the Mac with
+# the VCarve VM, once its token is in the Keychain (vcarve-mcp --store-token).
 # This script runs only when its rendered text changes, so a failed registration would stay
 # missing. The line below lists the servers missing from ~/.claude.json at render time, plus
 # a timestamp while any are: the script then re-runs on every apply until they're all there.
