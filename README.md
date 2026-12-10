@@ -753,9 +753,14 @@ Raycast's settings live in an encrypted database, so the dotfiles don't hold the
   Settings & Data restores it, category by category.
 - **Per-Mac settings** don't sync and are set by hand: Script Folders (`~/.local/bin`, whose
   scripts carry Raycast headers), MCP Server › Connect App › Claude Code with Store off under
-  Shared Extensions, and the Windows apps from Parallels unticked in Settings › Extensions ›
-  Applications. Raycast's MCP server can change most settings by ID, so Claude Code can do the
-  app list.
+  Shared Extensions, and per-extension choices: duplicate and Parallels apps unticked in
+  Extensions › Applications (KiCad's inner tools, the second Feedback Assistant, 3Dconnexion's
+  helpers), Auto Quit after 15 minutes for Photoshop, Illustrator and Lightroom, Fantastical as
+  Calendar's default application, the Safari extension off, Home Assistant limited to Lights, Scenes,
+  Scripts, Assist and Ask Home Assistant, Tailscale's menu bar and Raycast Notes off (Rabbithole
+  holds notes), and the Rabbithole MCP server if Cloud Sync didn't bring it. Raycast's MCP server
+  can change most of these by ID, so Claude Code can do the toggles, but not Calendar's default
+  application or installing an MCP server.
 
 `mac-setup` walks through all three.
 

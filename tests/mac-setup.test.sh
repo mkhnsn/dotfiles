@@ -582,7 +582,7 @@ test_manual_steps_start_open() {
   assert_lacks "BetterMouse export restored"
   assert_open "Virtual machines moved"; assert_open "Ninja Remote Screen Recording approved"
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
-  assert_open "Raycast Cloud Sync on"; assert_open "Raycast script folder, MCP server and app list set"
+  assert_open "Raycast Cloud Sync on"; assert_open "Raycast per-Mac settings set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
   assert_open "Stream Deck allowed device control and the local network"
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
