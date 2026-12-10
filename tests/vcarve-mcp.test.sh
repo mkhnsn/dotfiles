@@ -51,6 +51,7 @@ out="$(DOPPLER_STUB_SIGNED_OUT=1 run --store-token)"; rc=$?
 [ -e "$T/keychain" ] && bad "signed out: wrote the Keychain" || ok "signed out: Keychain untouched"
 out="$(DOPPLER_STUB_TOKEN='vmcp_x; rm -rf ~' run --store-token)"; rc=$?
 [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "isn't a VCarve MCP token" && ok "rejects an odd token" || bad "odd token: rc=$rc $out"
+[ -e "$T/keychain" ] && bad "odd token: wrote the Keychain" || ok "odd token: Keychain untouched"
 
 # Server start
 out="$(run)"; rc=$?
@@ -67,6 +68,9 @@ grep -qx resume "$T/prlctl.log" && grep -qx exec "$T/prlctl.log" && ok "paused V
 : > "$T/prlctl.log"; out="$(PRLCTL_STUB_STATE=stopped run)"; rc=$?
 [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "the vWindows 11 VM is stopped" && ! grep -qx exec "$T/prlctl.log" &&
   ok "stopped VM: says so, doesn't start it" || bad "stopped: rc=$rc $out"
+: > "$T/prlctl.log"; out="$(PRLCTL_STUB_STATE=suspended run)"; rc=$?
+[ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "the vWindows 11 VM is suspended" && ! grep -qx resume "$T/prlctl.log" &&
+  ok "suspended VM: says so, doesn't restore it" || bad "suspended: rc=$rc $out"
 out="$(VCARVE_VM=Other run)"; rc=$?
 [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'no VM named "Other"' && ok "unknown VM: says so" || bad "unknown VM: rc=$rc $out"
 exit "$FAIL"

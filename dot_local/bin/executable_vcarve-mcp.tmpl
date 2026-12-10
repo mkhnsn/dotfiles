@@ -10,7 +10,7 @@
 # once (mac-setup runs it) from Doppler: VCARVE_MCP_TOKEN in project dotfiles, this machine's
 # config (.chezmoitemplates/doppler-config). VCarve shows the token on its MCP setup screen.
 SERVICE=vcarve-mcp
-ACCOUNT="${VCARVE_APP:-VCarve Pro}"
+ACCOUNT="VCarve Pro"
 VM="${VCARVE_VM:-vWindows 11}"
 PRLCTL="${PRLCTL:-/Applications/Parallels Desktop.app/Contents/MacOS/prlctl}"
 # Not DOPPLER_CONFIG: the Doppler CLI reads that from the environment.
@@ -39,13 +39,14 @@ token="$(security find-generic-password -s "$SERVICE" -a "$ACCOUNT" -w 2>/dev/nu
 valid_token "$token" || { echo "vcarve-mcp: no $ACCOUNT MCP token in the Keychain; run: vcarve-mcp --store-token" >&2; exit 1; }
 [ -x "$PRLCTL" ] || { echo "vcarve-mcp: Parallels Desktop isn't installed ($PRLCTL)" >&2; exit 1; }
 
-# Parallels pauses an idle VM; resume it rather than fail. A stopped VM is left alone:
-# booting Windows takes longer than Claude Code waits for a server.
+# Parallels pauses an idle VM; resume it rather than fail (a paused VM is back in a second).
+# A stopped or suspended one is left alone: booting or restoring Windows takes longer than
+# Claude Code waits for a server, and Parallels Tools may not be up for prlctl exec yet.
 state="$("$PRLCTL" list -a -o name,status --no-header 2>/dev/null |
   awk -v vm="$VM" '{ s = $NF; sub(/[ \t]+[^ \t]+$/, ""); if ($0 == vm) print s }')"
 case "$state" in
   running) ;;
-  paused|suspended) "$PRLCTL" resume "$VM" >/dev/null 2>&1 ||
+  paused) "$PRLCTL" resume "$VM" >/dev/null 2>&1 ||
     { echo "vcarve-mcp: couldn't resume the $VM VM" >&2; exit 1; } ;;
   "") echo "vcarve-mcp: Parallels has no VM named \"$VM\" (set VCARVE_VM)" >&2; exit 1 ;;
   *) echo "vcarve-mcp: the $VM VM is $state; start it and open $ACCOUNT, then reconnect the server" >&2; exit 1 ;;

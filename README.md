@@ -766,8 +766,8 @@ bridge (`McpBridge.exe`, which VCarve installs under `%LOCALAPPDATA%\Vectric\Mcp
 so `~/.local/bin/vcarve-mcp` runs it in the VM with `prlctl exec --current-user` and Claude Code
 talks to it as the `Vectric-VCarve-Pro` server. mac-setup's `vcarve_mcp` step shows only on a
 Mac whose Parallels has that VM; it stores the token (see [Doppler](#doppler)) and registers the
-server. VCarve must be open with its AI integration on; the wrapper resumes a paused VM but
-doesn't boot a stopped one. Put the token from VCarve's MCP setup screen in Doppler with
+server, carrying `VCARVE_VM` into the registration. VCarve must be open with its AI integration
+on; the wrapper resumes a paused VM but doesn't boot a stopped or restore a suspended one. Put the token from VCarve's MCP setup screen in Doppler with
 `doppler secrets set VCARVE_MCP_TOKEN -p dotfiles -c base`; it is passed to the bridge on its
 command line, the only way the bridge takes it. The post processors and other VCarve files are in
 unstable-studios/vectric-config.

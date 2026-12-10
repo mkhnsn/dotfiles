@@ -1546,6 +1546,11 @@ test_vcarve_mcp_step_needs_the_vm() {
   [ "$d" -lt "$v" ] || fail "VCarve MCP step before Doppler sign-in (lines $d, $v)"
   run "$SCRIPT_SERVER" --status
   assert_lacks "VCarve Pro MCP server in Claude Code"
+  # Registered, with Parallels' service down: the step still shows.
+  rm "$MAC_SETUP_APPS/Parallels Desktop.app/Contents/MacOS/prlctl"
+  printf '{"mcpServers":{"Vectric-VCarve-Pro":{}}}' > "$HOME/.claude.json"
+  run "$SCRIPT" --status
+  assert_has "VCarve Pro MCP server in Claude Code"
 }
 
 test_claude_memory_step() {
