@@ -297,7 +297,9 @@ This clears the completion cache and forces regeneration.
 ## tmux
 
 Config: `~/.config/tmux/tmux.conf` on every machine. A `~/.tmux.conf` would override it;
-`doctor.sh` warns if one exists.
+`doctor.sh` warns if one exists. It loads `portable.conf` (prefix, keys, status bar, hint
+row: everything that needs only tmux) and adds what depends on this machine (zsh, the help
+popup, plugins).
 
 A server holds sessions, a session holds windows (the tabs in the status bar), and a window
 splits into panes. One session per project works well, with windows for the editor or
@@ -311,6 +313,28 @@ ends the connection. To open a separate session instead, run
 
 tmux-resurrect and tmux-continuum save sessions every 15 minutes and restore them after a
 reboot.
+
+On a host without these dotfiles, such as a shared account, `tssh <ssh arguments>` gives you
+the same prefix, keys and hint row without installing anything there:
+
+```sh
+tssh build-box
+tssh --session logs -i ~/.ssh/id_rsa someone@192.0.2.10
+```
+
+It sends `portable.conf` inside the ssh command, writes it to the host's `$XDG_RUNTIME_DIR`
+(memory-backed, emptied at reboot) and starts tmux on a socket named after you, so the
+account's default tmux server and other people's sessions keep their own settings. Where
+the host has no runtime directory, the file goes to tmux's per-user directory under `/tmp`.
+The host's `/etc/tmux.conf` is loaded first, so site settings such as an idle lock still
+apply.
+
+Sessions started this way are separate from the default server's: reattach with `tssh`
+again, or on the host with `tmux -L <your user name> attach`. tmux reads the config when
+that server starts, so after changing `portable.conf` end it with
+`tmux -L <your user name> kill-server` on the host. Plugins and `C-a r` are not available
+there, and `C-a ?` shows tmux's full key list instead of the popup. Needs tmux 3.2 or newer
+on the host.
 
 The prefix is `C-a`; with tmux nested on a Mac, `C-a C-a` reaches the inner one.
 

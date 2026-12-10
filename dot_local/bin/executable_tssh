@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# tssh: ssh to a host and open tmux there with the portable part of this tmux config
+# (prefix, keys, status bar, hint row), without installing anything on the host.
+#
+# The config travels inside the ssh command. On the host it is written to
+# $XDG_RUNTIME_DIR (memory-backed, emptied at reboot), or to tmux's own per-user
+# directory under /tmp where there is none, and tmux starts on its own socket, so a
+# shared account's default tmux server and its sessions are untouched. The host's
+# /etc/tmux.conf is loaded first, so site settings such as an idle lock stay in force.
+# tmux reads the config when that server starts: to pick up a changed config, end it
+# with `tmux -L <socket> kill-server` on the host.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: tssh [--session NAME] [--socket NAME] [--print] <ssh arguments>
+
+  --session NAME   tmux session to create or attach to (default: main)
+  --socket NAME    tmux socket name on the host (default: your local user name)
+  --print          print the remote command instead of connecting
+
+Everything from the first other argument on is passed to ssh:
+  tssh build-box
+  tssh --session logs -i ~/.ssh/id_rsa someone@192.0.2.10
+EOF
+}
+
+die() { echo "tssh: $1" >&2; exit 2; }
+
+session=main
+socket="${TSSH_SOCKET:-$(id -un)}"
+conf="${TSSH_CONF:-$HOME/.config/tmux/portable.conf}"
+print=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --session) [ $# -ge 2 ] || die "--session needs a name"; session="$2"; shift 2 ;;
+    --socket)  [ $# -ge 2 ] || die "--socket needs a name"; socket="$2"; shift 2 ;;
+    --print)   print=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --)        shift; break ;;
+    *)         break ;;
+  esac
+done
+
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+
+# Both names go into a remote shell command unquoted.
+case "$session" in
+  ''|*[!A-Za-z0-9_-]*) die "session name may only contain letters, digits, - and _: '$session'" ;;
+esac
+case "$socket" in
+  ''|*[!A-Za-z0-9_-]*) die "socket name may only contain letters, digits, - and _: '$socket' (set one with --socket or TSSH_SOCKET)" ;;
+esac
+[ -r "$conf" ] || die "cannot read $conf"
+
+# base64 output is letters, digits, + / and =, so it needs no quoting either.
+payload="$({ printf '%s\n' '# Sent by tssh. Safe to delete.' 'source-file -q /etc/tmux.conf'; cat "$conf"; } | base64 | tr -d '\n')"
+
+# The script that runs on the host. It is passed to sh -c in single quotes, so it runs
+# the same whatever the account's login shell is: keep it free of single quotes, and of
+# ! and newlines (csh treats both specially even inside quotes).
+#  - the config goes to the runtime dir, else to tmux's per-user directory. Either must
+#    be a real directory (ls -ld does not follow a symlink), mode 700 and owned by this
+#    user, or another local user could swap the config tmux is about to run
+#  - base64 -D is for macOS before 13
+#  - a terminal type the host doesn't know (xterm-ghostty on first contact) would stop
+#    tmux from starting
+script="$(tr '\n' ' ' <<'EOF'
+d="${XDG_RUNTIME_DIR:-}";
+if [ -d "$d" ] && [ -w "$d" ]; then :; else d="${TMPDIR:-/tmp}/tmux-$(id -u)"; mkdir -p -m 700 "$d" || exit 1; fi;
+case "$(ls -ld "$d")" in drwx------*) : ;; *) echo "tssh: $d is not a private directory" >&2; exit 1 ;; esac;
+if [ -O "$d" ]; then :; else echo "tssh: $d belongs to another user" >&2; exit 1; fi;
+f="$d/tmux-@SOCKET@.conf"; umask 077; p=@PAYLOAD@;
+printf %s "$p" | base64 -d > "$f" 2>/dev/null || printf %s "$p" | base64 -D > "$f" || exit 1;
+infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export TERM;
+exec tmux -L @SOCKET@ -f "$f" new-session -A -s @SESSION@
+EOF
+)"
+script="${script% }"
+script="${script//@SOCKET@/$socket}"
+script="${script//@SESSION@/$session}"
+script="${script//@PAYLOAD@/$payload}"
+
+remote="sh -c '$script'"
+
+if [ "$print" -eq 1 ]; then
+  printf '%s\n' "$remote"
+  exit 0
+fi
+
+exec ssh -t "$@" "$remote"

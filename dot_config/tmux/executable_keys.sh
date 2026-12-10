@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Key cheat sheet for the C-a ? popup. Colors match the hint row in tmux.conf.
+# Key cheat sheet for the C-a ? popup. Colors match the hint row in portable.conf.
 b=$'\e[1;34m' g=$'\e[1;32m' y=$'\e[1;33m' m=$'\e[1;35m' d=$'\e[2m' r=$'\e[0m'
 
 print -r -- "
