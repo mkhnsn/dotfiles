@@ -16,8 +16,9 @@
 #          Resize Window to Custom Position and Size, 251)
 # keys     the keys that fire it. Every trigger has a Hyper key (⌃⌥⇧⌘ + key, Caps Lock held):
 #          the keyboard is the one surface in every setup. Extra keys are for senders that type
-#          a shortcut (the Stream Deck's existing keys) and the Q6 Max's F13 and F16–F19, which
-#          work alone (no modifiers). F14 and F15 are left to macOS (display brightness).
+#          a shortcut (the Stream Deck's existing keys) and the Q6 Max's F13, F16 and F19, which
+#          work alone (no modifiers). F14 and F15 are left to macOS (display brightness); F17
+#          and F18 are left free, because BTT fires them when the Q6 Max's knob turns.
 # fires    other surfaces bound to it: streamdeck, knob, mouse, touch, ipad
 # group    the cheat sheet's section for its row (optional): a group's triggers, kept together
 #          in this file, sit under one header. A trigger without one, after a group, sits
@@ -42,7 +43,7 @@ icon = "mic.slash"
 action = "Mic: toggle mute (all apps)"
 hint = "Hyper+M mutes or unmutes the mic in every app"
 btt = { action = 585, data = { BTTMicMuteAlsoSetVolume = false, BTTMicMuteApplyToAllInputDevices = true } }
-keys = ["⌃⌥⇧⌘M", "⌃⌥⌘M", "F17"]  # ⌃⌥⌘M: the Stream Deck's Mic key sends it (logged as key)
+keys = ["⌃⌥⇧⌘M", "⌃⌥⌘M"]  # ⌃⌥⌘M: the Stream Deck's Mic key sends it (logged as key)
 fires = ["streamdeck"]
 
 # Camera: Hyper+V in a call app sends that app's own video shortcut (to the app in front). ⌃⌥⌘V
@@ -88,7 +89,7 @@ icon = "cup.and.saucer.fill"
 action = "Keep Awake: toggle (display and system stay on)"
 hint = "Hyper+K keeps the Mac and its display awake until you press it again"
 run = "keep-awake toggle"
-keys = ["⌃⌥⇧⌘K", "F18"]
+keys = ["⌃⌥⇧⌘K"]
 
 [[trigger]]
 name = "cheat-sheet"
