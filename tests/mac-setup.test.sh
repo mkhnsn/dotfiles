@@ -80,12 +80,13 @@ setup() {
   # Prints the LaunchServices handlers for any key: a preset with move/resize keys would see
   # them all as missing, so the BTT tests stub defaults themselves.
   stub defaults    "$DEFAULTS_BASE"
-  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings "Gridfinity Studio"; do
+  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings Nomad Blender "Gridfinity Studio"; do
     mkdir -p "$MAC_SETUP_APPS/$a.app"
   done
   export MAC_SETUP_LIBRARY="$T/Library"
   FUSION_PLUGINS="$HOME/Library/Application Support/Autodesk/ApplicationPlugins"
-  mkdir -p "$FUSION_PLUGINS/SendCutSend.bundle"
+  for b in SendCutSend ShaperUtilities MapBoardsPro SaveAsSVG QuadRemesher_Fusion360; do mkdir -p "$FUSION_PLUGINS/$b.bundle"; done
+  mkdir -p "$HOME/Library/Application Support/Blender/5.3/scripts/addons/quad_remesher_1_4"
   mark_done escrow
   mark_done remote
   mark_done ninja_backup_run
@@ -584,9 +585,10 @@ test_manual_steps_start_open() {
   assert_open "First Ninja Backup run succeeded"; assert_done "Ninja Backup deployed to this Mac"
   assert_open "Raycast Cloud Sync on"; assert_open "Raycast per-Mac settings set"
   assert_open "Zoom video shortcut is ⌃⇧⌘V"; assert_open "Desktop widgets placed"; assert_open "Finder sidebar favorites set"
+  assert_open "Quad Remesher signed in or activated"
   assert_open "Stream Deck allowed device control and the local network"
   assert_done "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"   # read from Bartender
-  assert_has "34 step(s) left"
+  assert_has "35 step(s) left"
 }
 
 test_workstation_apps_missing() {
@@ -635,16 +637,17 @@ test_vendor_downloads_match_their_apps() {
   # The real download names; each app must find its own file and nothing else.
   for f in Cursorful-Mac-1.2.0-Installer.dmg "EXStar Hub_v2.1.0-11_Release.pkg" Festivitas-1.9.4.zip \
            FlatForgePlugin_MacOS_1.2.1.zip HueForge_MacOS_v0.9.4.4.zip HugeForgePlugin_MacOS_1.2.0.zip \
-           MASSO_Link-2.15.0-macOS-AppleSilicon.dmg OpenSCAD-2026.11-RC0.dmg 3DxWare10-10-9-1.dmg "file 3d.zip"; do
+           MASSO_Link-2.15.0-macOS-AppleSilicon.dmg OpenSCAD-2026.11-RC0.dmg 3DxWare10-10-9-1.dmg "file 3d.zip" \
+           "Nomad mac 2.13.dmg"; do
     touch "$MAC_SETUP_DOWNLOADS/$f"
   done
-  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings; do rm -rf "$MAC_SETUP_APPS/$a.app"; done
-  printf 'n\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nq\n' > "$T/answers"
+  for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings Nomad; do rm -rf "$MAC_SETUP_APPS/$a.app"; done
+  printf 'n\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nn\ns\nq\n' > "$T/answers"
   MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
   assert_has "Found OpenSCAD-2026.11-RC0.dmg"; assert_has "Found Festivitas-1.9.4.zip"
   assert_has "Found Cursorful-Mac-1.2.0-Installer.dmg"; assert_has "Found HueForge_MacOS_v0.9.4.4.zip"
   assert_has "Found MASSO_Link-2.15.0-macOS-AppleSilicon.dmg"; assert_has "Found EXStar Hub_v2.1.0-11_Release.pkg"
-  assert_has "Found 3DxWare10-10-9-1.dmg"
+  assert_has "Found 3DxWare10-10-9-1.dmg"; assert_has "Found Nomad mac 2.13.dmg"
 }
 
 test_vendor_dmg_copies_app_and_ejects() {
@@ -815,6 +818,141 @@ test_fusion_addins_left_out_on_servers() {
   rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
   run "$SCRIPT_SERVER" --status
   assert_lacks "Fusion add-in SendCutSend"
+}
+
+test_fusion_addin_pkg_installs_for_the_user() {
+  rm -rf "$FUSION_PLUGINS/MapBoardsPro.bundle"
+  touch "$MAC_SETUP_DOWNLOADS/MapBoardsPro_macos.pkg" "$MAC_SETUP_DOWNLOADS/SaveAsSVG_macos.pkg"
+  stub installer "echo \"installer \$*\" >> '$T/installer.log'"
+  stub sudo "echo \"sudo \$*\" >> '$T/sudo.log'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "found MapBoardsPro_macos.pkg in"
+  grep -qxF "installer -pkg $MAC_SETUP_DOWNLOADS/MapBoardsPro_macos.pkg -target CurrentUserHomeDirectory" "$T/installer.log" ||
+    fail "installer wasn't run for the current user"
+  [ ! -f "$T/sudo.log" ] || fail "asked for sudo"
+  [ -f "$MAC_SETUP_ONEDRIVE/Apps/Installers/MapBoardsPro_macos.pkg" ] || fail "didn't keep a copy in OneDrive"
+  [ ! -e "$MAC_SETUP_ONEDRIVE/Apps/Installers/SaveAsSVG_macos.pkg" ] || fail "copied an add-in that wasn't installed"
+}
+
+test_fusion_addin_pkg_falls_back_to_all_users() {
+  rm -rf "$FUSION_PLUGINS/SendCutSend.bundle"
+  touch "$MAC_SETUP_DOWNLOADS/SendCutSend_macos.pkg"
+  stub installer 'exit 1'
+  stub sudo "echo \"sudo \$*\" >> '$T/sudo.log'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qxF "sudo installer -pkg $MAC_SETUP_DOWNLOADS/SendCutSend_macos.pkg -target /" "$T/sudo.log" || fail "no fallback to an all-users install"
+}
+
+test_fusion_addin_from_onedrive_is_not_copied_again() {
+  rm -rf "$FUSION_PLUGINS/SaveAsSVG.bundle" "$MAC_SETUP_ONEDRIVE"
+  touch "$MAC_SETUP_DOWNLOADS/SaveAsSVG_macos.pkg"
+  stub installer 'exit 0'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_lacks "Kept a copy"
+  [ ! -d "$MAC_SETUP_ONEDRIVE" ] || fail "made a OneDrive folder on a Mac without OneDrive"
+}
+
+test_fusion_addin_zip_without_bundle() {
+  rm -rf "$FUSION_PLUGINS/QuadRemesher_Fusion360.bundle"
+  touch "$MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_Fusion360_macOS.zip"
+  stub ditto 'mkdir -p "$4/readme"'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "No add-in bundle in QuadRemesher_1.4.3_Fusion360_macOS.zip"
+  [ ! -e "$MAC_SETUP_ONEDRIVE/Apps/Installers/QuadRemesher_1.4.3_Fusion360_macOS.zip" ] || fail "kept a copy of a failed install"
+}
+
+test_fusion_addin_installs_from_onedrive_copy() {
+  rm -rf "$FUSION_PLUGINS/ShaperUtilities.bundle"
+  mkdir -p "$MAC_SETUP_ONEDRIVE/Apps/Installers"
+  touch "$MAC_SETUP_ONEDRIVE/Apps/Installers/ShaperUtilities_1.9.0_signed_macos.pkg"
+  stub installer "echo \"installer \$*\" >> '$T/installer.log'"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qF "ShaperUtilities_1.9.0_signed_macos.pkg -target CurrentUserHomeDirectory" "$T/installer.log" ||
+    fail "didn't install from the OneDrive copy"
+}
+
+test_fusion_addin_zip_copies_its_bundle() {
+  rm -rf "$FUSION_PLUGINS/QuadRemesher_Fusion360.bundle"
+  touch "$MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_Fusion360_macOS.zip" "$MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_BlenderBridge_macOS.zip"
+  # ditto: unzipping makes the bundle (and the Mac resource-fork folder); copying copies it.
+  stub ditto 'if [ "$1" = -x ]; then mkdir -p "$4/__MACOSX/QuadRemesher_Fusion360.bundle" "$4/QuadRemesher_Fusion360.bundle/Contents"; else cp -R "$1" "$2"; fi'
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "found QuadRemesher_1.4.3_Fusion360_macOS.zip"
+  [ -d "$FUSION_PLUGINS/QuadRemesher_Fusion360.bundle/Contents" ] || fail "the bundle wasn't copied"
+}
+
+test_fusion_addin_quad_remesher_old_bundle_name() {
+  rm -rf "$FUSION_PLUGINS/QuadRemesher_Fusion360.bundle"
+  mkdir -p "$FUSION_PLUGINS/QuadRemesher_F360.bundle"
+  run "$SCRIPT" --status
+  assert_done "Fusion add-in Quad Remesher installed"
+}
+
+test_fusion_addin_quad_remesher_points_to_email_link() {
+  rm -rf "$FUSION_PLUGINS/QuadRemesher_Fusion360.bundle"
+  printf 'n\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "https://exoside.com/quadremesher/quadremesher-download/ (enter your purchase email"
+}
+
+test_blender_addon_installs_through_blender() {
+  rm -rf "$HOME/Library/Application Support/Blender"
+  run "$SCRIPT" --status
+  assert_open "Blender add-on Quad Remesher installed"
+  touch "$MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_BlenderBridge_macOS.zip"
+  mkdir -p "$MAC_SETUP_APPS/Blender.app/Contents/MacOS"
+  printf '#!/bin/sh\necho "$@" > "%s/blender.log"\nmkdir -p "$HOME/Library/Application Support/Blender/5.3/scripts/addons/quad_remesher_1_4"\n' "$T" \
+    > "$MAC_SETUP_APPS/Blender.app/Contents/MacOS/Blender"
+  chmod +x "$MAC_SETUP_APPS/Blender.app/Contents/MacOS/Blender"
+  printf 'y\n\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  grep -qF -- "-b --python-exit-code 1 --python-expr" "$T/blender.log" || fail "Blender wasn't run headless"
+  grep -qF -- "-- quad_remesher_ $MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_BlenderBridge_macOS.zip" "$T/blender.log" || fail "Blender didn't get the zip"
+  assert_done "Blender add-on Quad Remesher installed"
+  [ -f "$MAC_SETUP_ONEDRIVE/Apps/Installers/QuadRemesher_1.4.3_BlenderBridge_macOS.zip" ] || fail "didn't keep a copy in OneDrive"
+}
+
+test_blender_addon_failure_says_why() {
+  rm -rf "$HOME/Library/Application Support/Blender"
+  touch "$MAC_SETUP_DOWNLOADS/QuadRemesher_1.4.3_BlenderBridge_macOS.zip"
+  mkdir -p "$MAC_SETUP_APPS/Blender.app/Contents/MacOS"
+  printf '#!/bin/sh\necho "AssertionError: no add-on module found" >&2\nexit 1\n' > "$MAC_SETUP_APPS/Blender.app/Contents/MacOS/Blender"
+  chmod +x "$MAC_SETUP_APPS/Blender.app/Contents/MacOS/Blender"
+  printf 'y\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Blender couldn't install it:"; assert_has "AssertionError: no add-on module found"
+  [ ! -e "$MAC_SETUP_ONEDRIVE/Apps/Installers/QuadRemesher_1.4.3_BlenderBridge_macOS.zip" ] || fail "kept a copy of a failed install"
+}
+
+test_blender_addon_counts_only_the_installed_version() {
+  rm -rf "$HOME/Library/Application Support/Blender"
+  mkdir -p "$HOME/Library/Application Support/Blender/4.2/scripts/addons/quad_remesher_1_4"
+  printf '<dict>\n\t<key>CFBundleShortVersionString</key>\n\t<string>5.3.0</string>\n</dict>\n' > "$MAC_SETUP_APPS/Blender.app/Info.plist.tmp"
+  mkdir -p "$MAC_SETUP_APPS/Blender.app/Contents"; mv "$MAC_SETUP_APPS/Blender.app/Info.plist.tmp" "$MAC_SETUP_APPS/Blender.app/Contents/Info.plist"
+  run "$SCRIPT" --status
+  assert_open "Blender add-on Quad Remesher installed"
+  mkdir -p "$HOME/Library/Application Support/Blender/5.3/scripts/addons/quad_remesher_1_4"
+  run "$SCRIPT" --status
+  assert_done "Blender add-on Quad Remesher installed"
+}
+
+test_blender_addon_waits_for_blender() {
+  rm -rf "$HOME/Library/Application Support/Blender" "$MAC_SETUP_APPS/Blender.app"
+  printf 'n\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_has "Blender isn't installed yet"
+}
+
+test_blender_addons_left_out_on_servers() {
+  rm -rf "$HOME/Library/Application Support/Blender"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Blender add-on"
 }
 
 test_login_apps_left_out_on_servers() {
