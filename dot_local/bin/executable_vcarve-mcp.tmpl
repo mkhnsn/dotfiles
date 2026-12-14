@@ -52,10 +52,63 @@ case "$state" in
   *) echo "vcarve-mcp: the $VM VM is $state; start it and open $ACCOUNT, then reconnect the server" >&2; exit 1 ;;
 esac
 
+# Orphaned bridges. A client that closes stdin ends its bridge, but when prlctl is killed
+# (a client that times out, a session killed outright) the bridge keeps running in the VM, and
+# nothing there notices: its stdin stays open. VCarve serves 4 bridges at a time; a 5th answers
+# initialize and then hangs on every request, so orphans lock new sessions out. Each bridge's
+# cmd line carries VCARVE_MCP_OWNER=<pid>.<nonce>, where pid is this process's and so prlctl's
+# after the exec below. Before starting, the VM is told which owners are alive on this Mac (any
+# process whose argv has the tag), and it ends tagged bridges whose owner isn't, sparing those
+# that started less than 30 s before the reaper did (their prlctl may postdate the list). Bridges
+# without the tag, from older copies of this script or anything else, are never touched. With no
+# process list (ps failed), nothing is ended: every owner would look dead.
+BRIDGE_LIMIT=4
+owner="$$.$(od -An -N4 -tx4 /dev/urandom | tr -dc 0-9a-f)"
+if procs="$(ps axww -o command=)" && [ -n "$procs" ]; then
+  reap_on=true
+  live="$(printf '%s\n' "$procs" | grep -o 'VCARVE_MCP_OWNER=[0-9]*\.[0-9a-f]*&' |
+    sed "s/^VCARVE_MCP_OWNER=\\(.*\\)&\$/'\\1'/" | sort -u | paste -sd, -)"
+else
+  reap_on=false live=
+fi
+# shellcheck disable=SC2016 # PowerShell's $ variables, not the shell's
+reap='$ProgressPreference = "SilentlyContinue"
+$reap = $'"$reap_on"'
+$live = @('"$live"')
+$cut = (Get-Process -Id $PID).StartTime.AddSeconds(-30)
+$all = @(Get-CimInstance Win32_Process)
+$ended = @()
+foreach ($p in $all) {
+  if ($reap -and $p.Name -eq "cmd.exe" -and $p.CommandLine -match "VCARVE_MCP_OWNER=([0-9]+\.[0-9a-f]+)&" -and
+      $live -notcontains $Matches[1] -and $p.CreationDate -lt $cut) {
+    $ended += @($all | Where-Object ParentProcessId -eq $p.ProcessId | ForEach-Object ProcessId)
+    taskkill /T /F /PID $p.ProcessId 2>&1 | Out-Null } }
+if ($ended) { Wait-Process -Id $ended -Timeout 3 -ErrorAction SilentlyContinue }
+"bridges=" + @(Get-CimInstance Win32_Process | Where-Object Name -eq "McpBridge.exe").Count'
+# -EncodedCommand (UTF-16LE base64) gets the script past prlctl and cmd quoting untouched. Its stdin
+# is /dev/null: prlctl would otherwise read the client's first request (initialize) off ours. It
+# gets 10 s (it takes about 1), so a stuck prlctl or VM can't use up Claude Code's 30 s.
+reap_out="$(mktemp "${TMPDIR:-/tmp}/vcarve-mcp.XXXXXX")"
+"$PRLCTL" exec "$VM" --current-user powershell -NoProfile -NonInteractive \
+  -EncodedCommand "$(printf '%s' "$reap" | iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\n')" \
+  </dev/null >"$reap_out" 2>/dev/null &
+reaper=$! waited=0
+while kill -0 "$reaper" 2>/dev/null && [ "$waited" -lt 50 ]; do sleep 0.2; waited=$((waited + 1)); done
+kill "$reaper" 2>/dev/null && : >"$reap_out"
+wait "$reaper" 2>/dev/null
+running="$(sed -n 's/^bridges=\([0-9]*\).*/\1/p' "$reap_out")"
+rm -f "$reap_out"
+# No count (PowerShell failed or timed out): start anyway; the bridge reports its own errors.
+if [ -n "$running" ] && [ "$running" -ge "$BRIDGE_LIMIT" ]; then
+  echo "vcarve-mcp: $ACCOUNT is serving $running MCP bridges, its limit is $BRIDGE_LIMIT; disconnect Vectric-VCarve-Pro in another session, then reconnect this one" >&2
+  exit 1
+fi
+
 # --current-user: VCarve's pipe belongs to the signed-in Windows user, and prlctl exec runs as
-# SYSTEM otherwise. `cmd /c call`: prlctl quotes arguments with spaces itself, and a command
-# line that starts with `call` keeps cmd from stripping those quotes. cmd expands
-# %LOCALAPPDATA%, so no Windows user name is hard-coded. The token is in the VM's argv (the
-# bridge only takes it there) and in prlctl's on this Mac, visible to local processes.
-exec "$PRLCTL" exec "$VM" --current-user cmd /d /c call \
+# SYSTEM otherwise. `cmd /c set ...& call`: the set only tags the command line (above); prlctl
+# quotes arguments with spaces itself, and a command line that doesn't start with a quote keeps
+# cmd from stripping those quotes. cmd expands %LOCALAPPDATA%, so no Windows user name is
+# hard-coded. The token is in the VM's argv (the bridge only takes it there) and in prlctl's on
+# this Mac, visible to local processes.
+exec "$PRLCTL" exec "$VM" --current-user cmd /d /c set "VCARVE_MCP_OWNER=$owner&" call \
   "%LOCALAPPDATA%\\Vectric\\Mcp\\$ACCOUNT\\McpBridge.exe" "$ACCOUNT" --token "$token"
