@@ -792,7 +792,11 @@ so `~/.local/bin/vcarve-mcp` runs it in the VM with `prlctl exec --current-user`
 talks to it as the `Vectric-VCarve-Pro` server. mac-setup's `vcarve_mcp` step shows only on a
 Mac whose Parallels has that VM; it stores the token (see [Doppler](#doppler)) and registers the
 server, carrying `VCARVE_VM` into the registration. VCarve must be open with its AI integration
-on; the wrapper resumes a paused VM but doesn't boot a stopped or restore a suspended one. Put the token from VCarve's MCP setup screen in Doppler with
+on; the wrapper resumes a paused VM but doesn't boot a stopped or restore a suspended one.
+VCarve serves 4 bridges at a time, and a 5th hangs on every request after `initialize`, so the
+wrapper refuses to start one at the limit. A bridge whose `prlctl exec` was killed keeps running in
+the VM and holds a slot; each bridge is tagged with its Mac-side owner, and the wrapper ends tagged
+bridges whose owner is gone before it starts a new one. Put the token from VCarve's MCP setup screen in Doppler with
 `doppler secrets set VCARVE_MCP_TOKEN -p dotfiles -c base`; it is passed to the bridge on its
 command line, the only way the bridge takes it. The post processors and other VCarve files are in
 unstable-studios/vectric-config.
