@@ -543,7 +543,7 @@ Doppler matches the path you `cd` through. Secrets in the dotfiles come from Dop
 - PowerShell modules: on macOS, after the Brewfile installs `pwsh`, the install script adds the modules in
   `PWSH_MODULES` (`run_install-packages.sh.tmpl`) for the current user. Today that's
   `Microsoft.Graph.Authentication`, which the echo-m365 and mclean-iac tenant scripts need.
-- `Brewfile.workstation`: GUI apps for workstation Macs (casks, plus App Store apps through
+- `Brewfile.workstation`: GUI apps and fonts for workstation Macs (casks, plus App Store apps through
   `mas`; sign in to the App Store first). Installed after the base Brewfile unless
   `is_server`, with `--adopt` so apps already in `/Applications` are taken over. Apps
   without a cask, licenses and sign-ins are `mac-setup` steps.
