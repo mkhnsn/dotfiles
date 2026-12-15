@@ -89,6 +89,11 @@ cask "ledger-wallet"
 cask "geekbench"
 # VIA: use the web app at https://usevia.app (its cask was disabled, fails Gatekeeper)
 
+# Fonts, into ~/Library/Fonts from the upstream release. Ghostty bundles its own
+# JetBrains Mono, so nothing else on a Mac installs it; parts-labels'
+# avery6523.py reads ~/Library/Fonts/JetBrainsMono-Bold.ttf.
+cask "font-jetbrains-mono"
+
 # Personal
 cask "steam"
 
