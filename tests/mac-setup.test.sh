@@ -50,7 +50,10 @@ setup() {
   stub system_profiler 'printf "        macOS: Firewall:\n        macOS: NinjaOne privacy permissions:\n        macOS: Terminal privacy permissions:\n"'
   stub nc          'exit 0'
   stub tmutil      'case "$1" in isexcluded) echo "[Excluded]  $2" ;; *) echo "Name          : backups" ;; esac'
-  stub dscl        'exit 0'
+  stub dscl        'case "$*" in *-list*naprivs*) echo "$(id -un) -1073741569" ;; esac; exit 0'
+  stub pmset       'printf "Battery Power:\n sleep                1\nAC Power:\n sleep                0\n displaysleep         10\n"'
+  export MAC_SETUP_RM_LAUNCHD="$T/rm-launchd" MAC_SETUP_RM_PREFS="$T/rm-prefs"
+  echo enabled > "$MAC_SETUP_RM_LAUNCHD"
   stub dsmemberutil 'echo "user is a member of the group"'
   printf '#!/bin/sh\n' > "$MAC_SETUP_LOCKHART"; chmod +x "$MAC_SETUP_LOCKHART"
   stub pgrep       'exit 0'
@@ -204,7 +207,7 @@ test_onepassword_app() {
 }
 
 test_root_is_flagged() {
-  stub id '[ "${1:-}" = -u ] && echo 0'
+  stub id 'case "${1:-}" in -u) echo 0 ;; -un) echo root ;; *) exit 1 ;; esac'
   run "$SCRIPT" --status
   assert_rc 1; assert_open "Running as your own user"; assert_has "1 step(s) left"
 }
@@ -1261,6 +1264,45 @@ test_ssh_server_needs_listener_and_access_group() {
   stub nc 'exit 0'; stub dsmemberutil 'echo "user is not a member of the group"'
   run "$SCRIPT" --status
   assert_open "Remote Login on, for you only"
+}
+
+test_screen_sharing_needs_remote_management_for_you_only() {
+  run "$SCRIPT" --status
+  assert_done "Remote Management on, for you only"
+  echo disabled > "$MAC_SETUP_RM_LAUNCHD"
+  run "$SCRIPT" --status
+  assert_open "Remote Management on, for you only"
+  echo enabled > "$MAC_SETUP_RM_LAUNCHD"
+  stub defaults "case \"\$*\" in *rm-prefs*ARD_AllLocalUsers*) echo 1; exit 0 ;; esac; $DEFAULTS_BASE"
+  run "$SCRIPT" --status
+  assert_open "Remote Management on, for you only"
+  stub defaults "case \"\$*\" in *rm-prefs*VNCLegacyConnectionsEnabled*) echo 1; exit 0 ;; esac; $DEFAULTS_BASE"
+  run "$SCRIPT" --status
+  assert_open "Remote Management on, for you only"
+  stub defaults "$DEFAULTS_BASE"
+  # No privileges, access off (positive mask), access with no privileges, another user with access.
+  for list in "nobody -1073741569" "\$(/usr/bin/id -un) 1073742079" "\$(/usr/bin/id -un) -2147483648" \
+              "\$(/usr/bin/id -un) -1073741569\nguest -1073741569"; do
+    stub dscl "case \"\$*\" in *-list*naprivs*) printf '%b\\n' \"$list\" ;; esac; exit 0"
+    run "$SCRIPT" --status
+    assert_open "Remote Management on, for you only"
+  done
+  # Another user without access doesn't count.
+  stub dscl "case \"\$*\" in *-list*naprivs*) printf '%s -1073741569\\nguest 1073742079\\n' \"\$(/usr/bin/id -un)\" ;; esac; exit 0"
+  run "$SCRIPT" --status
+  assert_done "Remote Management on, for you only"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Remote Management on, for you only"
+}
+
+test_ac_sleep_reads_the_ac_section_only() {
+  run "$SCRIPT" --status
+  assert_done "Awake on power, for remote access"
+  stub pmset 'printf "Battery Power:\n sleep                0\nAC Power:\n sleep                1\n"'
+  run "$SCRIPT" --status
+  assert_open "Awake on power, for remote access"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "Awake on power, for remote access"
 }
 
 test_ninja_backup_needs_lockhart() {

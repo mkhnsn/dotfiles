@@ -465,7 +465,7 @@ signed in with access to that repo, and skips quietly otherwise.
 FileVault, profiles and the Ninja agent, the escrowed secrets in 1Password, Command Line
 Tools, Homebrew, the 1Password app, SSH agent and browser integration, the Cloudflare read-only MCP token, dotfiles and Brewfile, `gh` and Doppler sign-in, the Home Assistant session webhook and MCP token (from Doppler), Doppler set up in every repo with a `doppler.yaml`,
 the computer name (renamed in SimpleMDM), Desktop & Documents in iCloud,
-Tailscale (name and tag), Remote Login, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
+Tailscale (name and tag), Remote Login, Remote Management (for you only) and staying awake on power, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
 `AdminAccount` from that repo's `tenant.psd1`), Zoom's video shortcut, Stream Deck's Device Control and Data Access and Local Network switches, workstation apps (Brewfile, vendor
 downloads, Gridfinity Studio, licenses, HueForge plugins, Fusion add-ins, the Quad Remesher Blender add-on), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first

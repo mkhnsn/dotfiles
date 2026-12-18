@@ -429,6 +429,28 @@ check_ts_tag()     { ts_json | grep -q "\"$TAG_WANT\""; }
 ssh_listening()    { nc -z -G 2 127.0.0.1 22 >/dev/null 2>&1; }
 check_ssh_server() { ssh_listening && dscl . -read /Groups/com.apple.access_ssh >/dev/null 2>&1 &&
                      dsmemberutil checkmembership -U "$(id -un)" -G com.apple.access_ssh 2>/dev/null | grep -q "is a member"; }
+# Remote Management (Screen Sharing for Screens on the iPad, Curtain Mode; echo-core
+# runbooks/ipad-remote-desktop.md), limited to you: on, access for specified users only, you
+# with privileges, no VNC password mode. Since macOS 12.1 kickstart can't switch it on, only
+# configure it, so the on/off state is read from the agent's launchd marker.
+RM_LAUNCHD="${MAC_SETUP_RM_LAUNCHD:-/Library/Application Support/Apple/Remote Desktop/RemoteManagement.launchd}"
+RM_PREFS="${MAC_SETUP_RM_PREFS:-/Library/Preferences/com.apple.RemoteManagement}"
+KICKSTART="/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart"
+rm_on()            { [ "$(cat "$RM_LAUNCHD" 2>/dev/null)" = enabled ]; }
+# naprivs is a signed 32-bit mask: 0x80000000 has access, 0x2 control and observe, 0x100
+# observe only. A user with access has a negative value.
+rm_privs()         { dscl . -list /Users naprivs 2>/dev/null; }
+rm_others()        { rm_privs | awk -v me="$(id -un)" '$1 != me && $2 < 0 {print $1}'; }
+check_screen_sharing() { rm_on || return 1
+                     [ "$(defaults read "$RM_PREFS" ARD_AllLocalUsers 2>/dev/null)" != 1 ] || return 1
+                     [ "$(defaults read "$RM_PREFS" VNCLegacyConnectionsEnabled 2>/dev/null)" != 1 ] || return 1
+                     local v; v="$(rm_privs | awk -v me="$(id -un)" '$1 == me {print $2}')"
+                     case "$v" in -[0-9]*) ;; *) return 1 ;; esac
+                     [ $(( v & 0x80000102 )) -eq $(( 0x80000002 )) ] && [ -z "$(rm_others)" ]; }
+# Awake on power: a sleeping Mac drops off the tailnet, so remote access stops. Display sleep
+# and the battery settings are left alone.
+ac_sleep()         { pmset -g custom 2>/dev/null | awk '/^AC Power/ {ac = 1; next} /^[^ \t]/ {ac = 0} ac && $1 == "sleep" {print $2; exit}'; }
+check_ac_sleep()   { [ "$(ac_sleep)" = 0 ]; }
 # A copy in ~/Applications (the installer's per-user choice) counts as not installed: other
 # accounts can't use it. The action moves it to /Applications.
 btt_user_copy()    { [ -d "$HOME/Applications/BetterTouchTool.app" ] && [ ! -d "$APPS/BetterTouchTool.app" ] &&
@@ -647,6 +669,9 @@ help_tailscale()  { if workstation; then echo "Tailscale isn't connected. Instal
                     else echo "Tailscale isn't connected. Servers run tailscaled from the echo-core playbook (echo-macaroni-base.yml, decision 0006): run it from your Mac over the LAN with a single-use auth key tagged $TAG_WANT."; fi; }
 help_ts_app()     { echo "The Tailscale app is installed. Servers use tailscaled, set up by the echo-core playbook. Uninstall the app (not --zap, which deletes tailscaled's state), restart, then run the playbook again so tailscaled is up."; }
 help_ts_name()    { echo "Tailscale machine name should be $(lower "$HOSTNAME_WANT"). Rename it: admin console > Machines > ... > Edit machine name (turn off auto-generate). Replacing a Mac: rename the old machine first, or the new one gets a -1 suffix."; }
+help_screen_sharing() { if rm_on; then echo "Limit Remote Management to $(id -un), so only you can control this Mac remotely (Screens on the iPad, Curtain Mode). The action runs kickstart: access for specified users only, all privileges for $(id -un), access off for any other user, VNC password mode off. Same as System Settings > General > Sharing > Remote Management > (i) > Allow access for: Only these users."
+                        else echo "Turn on Remote Management in System Settings > General > Sharing (macOS doesn't let a script switch it on), then run this step again to limit it to $(id -un). The action opens Sharing."; fi; }
+help_ac_sleep()   { echo "Keep this Mac awake on power, so it stays on the tailnet for Screens and SSH while you're away. With the lid closed it also needs an external display connected, or it sleeps anyway. The action runs sudo pmset -c sleep 0; display sleep and the battery settings don't change."; }
 help_ssh_server() { echo "Turn on Remote Login for your user only, so your other Macs can reach this one (VM copies, rsync). The action turns on sshd and limits it to $(id -un); same as System Settings > General > Sharing > Remote Login with 'Only these users'. Leave 'Allow full disk access for remote users' off."; }
 help_ts_tag()     { echo "Add $TAG_WANT in the Tailscale admin console: Machines > $(lower "$HOSTNAME_WANT") > ... > Edit ACL tags."; }
 help_btt()        { if btt_user_copy; then echo "BetterTouchTool is in ~/Applications, so other accounts on this Mac can't use it. The action quits it, moves it to /Applications and opens it again. Afterwards, approve Accessibility again if asked, and turn Launch on startup off and on in BTT's settings.";
@@ -805,6 +830,18 @@ act_ssh_server() {
     sudo dseditgroup -o create -r "SSH Service ACL" com.apple.access_ssh
   sudo dseditgroup -o edit -a "$me" -t user com.apple.access_ssh
 }
+act_screen_sharing() {
+  local me; me="$(id -un)"
+  if ! rm_on; then open "x-apple.systempreferences:com.apple.Sharing-Settings.extension"; return 0; fi
+  echo "Limiting Remote Management to $me (asks for your password)…"
+  local others; others="$(rm_others | paste -sd, -)"
+  sudo "$KICKSTART" -configure -allowAccessFor -specifiedUsers &&
+    sudo "$KICKSTART" -configure -access -on -privs -all -users "$me" &&
+    { [ -z "$others" ] || sudo "$KICKSTART" -configure -access -off -users "$others"; } &&
+    sudo "$KICKSTART" -configure -clientopts -setvnclegacy -vnclegacy no &&
+    sudo "$KICKSTART" -restart -agent
+}
+act_ac_sleep()     { echo "Turning off system sleep on power (asks for your password)…"; sudo pmset -c sleep 0; }
 act_brewfile()    { chezmoi apply; }
 act_gh()          { if workstation; then gh auth login --web --git-protocol https
                     elif [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then echo "    Unset GH_TOKEN/GITHUB_TOKEN first (see above)."
@@ -982,6 +1019,8 @@ tailscale|Tailscale connected|Network
 ts_name|Tailscale name is $(lower "$HOSTNAME_WANT")|Network
 ts_tag|Tailscale tag $TAG_WANT|Network
 ssh_server|Remote Login on, for you only|Network
+screen_sharing|Remote Management on, for you only|Network
+ac_sleep|Awake on power, for remote access|Network
 btt|BetterTouchTool installed from folivora.ai|Apps
 btt_preset|BetterTouchTool preset imported|Apps
 capslock|Caps Lock reaches BTT's Hyper key (not remapped)|Apps
@@ -1025,7 +1064,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm vcarve_mcp streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm vcarve_mcp streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser screen_sharing ac_sleep "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac
