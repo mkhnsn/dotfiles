@@ -233,6 +233,16 @@ The Windows side is a separate, explicit step — run **`scripts/windows-client.
 It installs Podman, Podman Desktop, Git for Windows (winget) and `oc` (public mirror); Helm is not installed on Windows.
 **CRC and its FIPS bundle** need a Red Hat pull secret and are printed as manual steps.
 
+**`scripts/jetkvm-os-services-fix.ps1`** repairs JetKVM OS Services on a Windows host when
+`service.log` repeats `Could not find DeviceInterfaceGUIDs in registry`
+([jetkvm/os-services#14](https://github.com/jetkvm/os-services/issues/14)). It re-enumerates
+the whole JetKVM with its cached `usbflags` entry cleared (removing only the OS Services
+interface doesn't work, Windows re-creates it with the stale state), then restarts the agent and
+waits for it to connect. With nothing to fix, it reports the agent's last logged state. It
+elevates itself, so copy it to a local path first (`Copy-Item \\wsl$\<distro>\...\jetkvm-os-services-fix.ps1 $env:TEMP`).
+`-WhatIf` is an unelevated dry run, `-Force` re-enumerates a healthy interface, and
+`-DisableUsbSelectiveSuspend` turns off USB selective suspend in the active power plan.
+
 ---
 
 ## Updating
