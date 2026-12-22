@@ -242,6 +242,9 @@ waits for it to connect. With nothing to fix, it reports the agent's last logged
 elevates itself, so copy it to a local path first (`Copy-Item \\wsl$\<distro>\...\jetkvm-os-services-fix.ps1 $env:TEMP`).
 `-WhatIf` is an unelevated dry run, `-Force` re-enumerates a healthy interface, and
 `-DisableUsbSelectiveSuspend` turns off USB selective suspend in the active power plan.
+On a WSL host with the JetKVM agent installed, `chezmoi apply` keeps a copy in
+`%LOCALAPPDATA%\Programs\JetKVM Fix` and a **Fix JetKVM** desktop shortcut that runs it
+(`run_onchange_after_jetkvm-fix-shortcut.sh.tmpl`).
 
 ---
 
