@@ -236,8 +236,11 @@ It installs Podman, Podman Desktop, Git for Windows (winget) and `oc` (public mi
 **`scripts/jetkvm-os-services-fix.ps1`** repairs JetKVM OS Services on a Windows host when
 `service.log` repeats `Could not find DeviceInterfaceGUIDs in registry`
 ([jetkvm/os-services#14](https://github.com/jetkvm/os-services/issues/14)). It removes the OS
-Services USB interface's stale device instance, rescans, restarts the agent and reports from the
-log. It elevates itself. `-WhatIf` is a dry run, `-Force` re-enumerates a healthy interface, and
+Services USB interface's stale device instance and rescans. If the GUID is still missing, it
+re-enumerates the whole JetKVM and clears its cached `usbflags` entry. Then it restarts the agent
+and reports from the log. With nothing to fix, it reports the agent's last logged state. It
+elevates itself, so copy it to a local path first (`Copy-Item \\wsl$\<distro>\...\jetkvm-os-services-fix.ps1 $env:TEMP`).
+`-WhatIf` is an unelevated dry run, `-Force` re-enumerates a healthy interface, and
 `-DisableUsbSelectiveSuspend` turns off USB selective suspend in the active power plan.
 
 ---
