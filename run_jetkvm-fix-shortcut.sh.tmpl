@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+{{ if eq .chezmoi.os "linux" -}}
+
+# On a WSL host with JetKVM OS Services installed, keep a local copy of
+# scripts/jetkvm-os-services-fix.ps1 under %LOCALAPPDATA%\Programs\JetKVM Fix and a
+# "Fix JetKVM" shortcut on the Windows desktop. Elevation can't start a script
+# from \\wsl$, hence the local copy.
+#
+# Plain run_ (every apply) so a later agent install or a deleted shortcut is picked
+# up. Idempotent: copies only when the script changed, writes the shortcut only
+# when it's missing. One powershell.exe start per apply.
+
+grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null || exit 0
+ps=/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe
+[[ -x $ps ]] || { echo "jetkvm-fix: powershell.exe not found; skipping"; exit 0; }
+
+SRC=$(wslpath -w "{{ .chezmoi.sourceDir }}/scripts/jetkvm-os-services-fix.ps1") \
+WSLENV="${WSLENV:+$WSLENV:}SRC" "$ps" -NoProfile -Command '
+  $ErrorActionPreference = "Stop"
+  try {
+    $agent = Join-Path $env:LOCALAPPDATA "IP-KVM OS Services"
+    if (-not (Test-Path $agent)) { exit 0 }   # no JetKVM agent on this host
+
+    $dir  = Join-Path $env:LOCALAPPDATA "Programs\JetKVM Fix"
+    $dest = Join-Path $dir "jetkvm-os-services-fix.ps1"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    if (-not (Test-Path $dest) -or (Get-FileHash $dest).Hash -ne (Get-FileHash $env:SRC).Hash) {
+      Copy-Item $env:SRC $dest -Force
+      Write-Host "jetkvm-fix: updated $dest"
+    }
+
+    $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Fix JetKVM.lnk"
+    if (-not (Test-Path $lnk)) {
+      $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+      $s.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+      $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$dest`""
+      $s.WorkingDirectory = $dir
+      $exe = Join-Path $agent "ipkvm-os-services.exe"
+      if (Test-Path $exe) { $s.IconLocation = "$exe,0" }
+      $s.Description = "Repair JetKVM OS Services (os-services#14)"
+      $s.Save()
+      Write-Host "jetkvm-fix: created $lnk"
+    }
+  } catch {
+    Write-Host "jetkvm-fix: $($_.Exception.Message)"
+    exit 1
+  }
+' | tr -d '\r'
+
+{{ end -}}
