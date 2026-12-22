@@ -14,11 +14,11 @@
     The script:
       1. finds the OS Services interface (vendor class ff/4a/01 on the JetKVM's
          1d6b:0104 composite device), whatever its MI_xx number
-      2. removes that device instance if its DeviceInterfaceGUIDs is missing
-      3. rescans so Windows enumerates it again and re-reads the properties; if the
-         GUID is still missing, removes the whole JetKVM composite device and its
-         cached usbflags entry and rescans again (HID and virtual media reconnect)
-      4. restarts the agent's scheduled task and reads the new log lines
+      2. if its interface GUID is missing, removes the whole JetKVM composite device
+         and its cached usbflags entry, then rescans so Windows reads the MS OS
+         descriptors again (HID and virtual media reconnect). Removing only the
+         interface doesn't work: Windows re-creates it at once with the stale state.
+      3. restarts the agent's scheduled task and waits for it to connect
 
     With nothing to fix it reports the agent's last logged state and exits.
     It elevates itself; -WhatIf runs unelevated. The script must be on a local path
@@ -26,7 +26,7 @@
         Copy-Item \\wsl$\<distro>\home\<you>\.local\share\chezmoi\scripts\jetkvm-os-services-fix.ps1 $env:TEMP
 
 .PARAMETER Force
-    Remove and re-enumerate the interface even when its GUID is present.
+    Re-enumerate the JetKVM even when the interface GUID is present.
 
 .PARAMETER DisableUsbSelectiveSuspend
     Also turn off USB selective suspend in the active power plan (AC and DC).
@@ -98,11 +98,13 @@ function Test-AllHealthy([int]$expected) {
 }
 
 function Wait-Healthy([int]$expected, [int]$seconds) {
-    $deadline = (Get-Date).AddSeconds($seconds)
+    $start = Get-Date
     do {
         Start-Sleep -Seconds 2
         if (Test-AllHealthy $expected) { return $true }
-    } until ((Get-Date) -gt $deadline)
+        $waited = [int]((Get-Date) - $start).TotalSeconds
+        if ($waited % 10 -lt 2) { Step 'rescan' "waiting for the interface (${waited}s of ${seconds}s)" }
+    } until ($waited -ge $seconds)
     return $false
 }
 
@@ -141,7 +143,7 @@ function Read-LogTail([int]$bytes = 65536) {
 # Last decisive event in a set of log lines.
 function Get-SessionState($lines) {
     $patterns = [ordered]@{
-        connected = 'phase=usb_ready'
+        connected = 'phase=usb_ready|^usb=.* display='
         guid      = 'DeviceInterfaceGUIDs|incompatible driver'
         approve   = 'is not approved'
         inuse     = 'already in use'
@@ -158,7 +160,7 @@ function Get-SessionState($lines) {
 
 function Show-SessionState($state, $context) {
     switch ($state) {
-        'connected' { Step 'session' "connected (${context}: phase=usb_ready)" }
+        'connected' { Step 'session' "connected (${context})" }
         'guid'      { Fail 'session' 'agent still reports the missing interface GUID; unplug and replug the JetKVM, then run this again' }
         'approve'   { Fail 'session' "KVM not approved; select Allow in the dialog, or run: `"$agentExe`" --approve-kvm <fingerprint from the KVM's OS Services page>" }
         'inuse'     { Fail 'session' 'another copy holds the session; sign out and back in' }
@@ -234,41 +236,29 @@ try {
             Step 'agent' "stopped $($procs.Count) process(es)"
         }
 
-        foreach ($id in $toRemove) {
-            if (-not $PSCmdlet.ShouldProcess($id, 'pnputil /remove-device')) { continue }
-            $r = Invoke-Pnputil @('/remove-device', $id)
-            if (-not $r.Ok) { Fail 'remove' "exit $($r.Code): $($r.Text)"; break }
-            $removed++
-            Step 'remove' $id
-        }
-
-        if ($removed -gt 0) {
-            $r = Invoke-Pnputil @('/scan-devices')
-            $rescanned = $true
-            if (-not $r.Ok) { Fail 'rescan' "exit $($r.Code): $($r.Text)" } else { Step 'rescan' 'done' }
-
-            if (-not (Wait-Healthy $ifaces.Count 30)) {
-                # Tier 2: re-enumerate the whole composite device and drop its cached
-                # MS OS descriptor flags so Windows queries the descriptors again.
-                Step 'rescan' 'GUID still missing; re-enumerating the whole JetKVM'
-                if ($PSCmdlet.ShouldProcess('JetKVM composite device and usbflags cache', 'Remove')) {
-                    Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
-                        Where-Object { $_.InstanceId -like 'USB\VID_1D6B&PID_0104\*' } |
-                        ForEach-Object {
-                            $r = Invoke-Pnputil @('/remove-device', $_.InstanceId, '/subtree')
-                            if ($r.Ok) { Step 'remove' "$($_.InstanceId) /subtree" } else { Fail 'remove' "exit $($r.Code): $($r.Text)" }
-                        }
-                    Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\usbflags' -ErrorAction SilentlyContinue |
-                        Where-Object { $_.PSChildName -like '1D6B0104*' } |
-                        ForEach-Object { Remove-Item $_.PSPath -Recurse -Force; Step 'usbflags' "removed $($_.PSChildName)" }
-                    [void](Invoke-Pnputil @('/scan-devices'))
-                    Step 'rescan' 'done'
-                    if (-not (Wait-Healthy $ifaces.Count 45)) {
-                        if ((Get-OsServicesInterface).Count -eq 0) {
-                            Fail 'rescan' 'interface did not come back; unplug the JetKVM USB cable, plug it back in, then run this again'
-                        } else {
-                            Fail 'rescan' 'GUID still missing; unplug and replug the JetKVM, or install the 0.4.8 dev agent (os-services PR #35)'
-                        }
+        # Removing only the MI_xx interface isn't enough: Windows re-creates the same
+        # instance at once and keeps the stale state. Re-enumerating the whole
+        # composite device with its usbflags cache cleared makes Windows read the
+        # MS OS descriptors again (HID and virtual media reconnect).
+        if ($PSCmdlet.ShouldProcess('JetKVM composite device and usbflags cache', 'Remove and re-enumerate')) {
+            foreach ($parent in @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\VID_1D6B&PID_0104\*' })) {
+                $r = Invoke-Pnputil @('/remove-device', $parent.InstanceId, '/subtree')
+                if (-not $r.Ok) { Fail 'remove' "exit $($r.Code): $($r.Text)"; break }
+                $removed++
+                Step 'remove' "$($parent.InstanceId) and its interfaces"
+            }
+            if ($removed -gt 0) {
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\usbflags' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.PSChildName -like '1D6B0104*' } |
+                    ForEach-Object { Remove-Item $_.PSPath -Recurse -Force; Step 'usbflags' "removed $($_.PSChildName)" }
+                $r = Invoke-Pnputil @('/scan-devices')
+                $rescanned = $true
+                if (-not $r.Ok) { Fail 'rescan' "exit $($r.Code): $($r.Text)" } else { Step 'rescan' 'done' }
+                if (-not (Wait-Healthy $ifaces.Count 45)) {
+                    if ((Get-OsServicesInterface).Count -eq 0) {
+                        Fail 'rescan' 'interface did not come back; unplug the JetKVM USB cable, plug it back in, then run this again'
+                    } else {
+                        Fail 'rescan' 'GUID still missing; unplug and replug the JetKVM, or install the 0.4.8 dev agent (os-services PR #35)'
                     }
                 }
             }
@@ -305,6 +295,7 @@ try {
 
     # Wait for a connect; the agent retries on its own, so only judge at the deadline.
     $deadline = (Get-Date).AddSeconds(45)
+    Step 'session' 'waiting for the agent to connect (up to 45s)'
     do {
         Start-Sleep -Seconds 3
         $lines = Read-LogSince $logStart
