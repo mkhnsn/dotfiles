@@ -1,12 +1,5 @@
-# ---- portable clipboard / opener ----
-if [[ "${OSTYPE:-}" == darwin* ]]; then
-  alias clip='pbcopy'
-  # open is native on macOS
-elif command -v wl-copy >/dev/null 2>&1; then
-  alias clip='wl-copy'
-  alias open='xdg-open'
-elif command -v xclip >/dev/null 2>&1; then
-  alias clip='xclip -selection clipboard'
+# ---- portable opener (clipboard: ~/.local/bin/clip) ----
+if [[ "${OSTYPE:-}" != darwin* ]] && command -v xdg-open >/dev/null 2>&1; then
   alias open='xdg-open'
 fi
 
