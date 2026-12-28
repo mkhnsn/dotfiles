@@ -51,6 +51,7 @@ run wayland "$T/note.txt"; same "file argument" "$T/out/wl-copy.in" "$text"
 printf '# Title\n\n| a |\n|---|\n| 1 |\n' > "$T/note.md"
 run wsl --rich "$T/note.md"
 same "wsl rich keeps the plain text" "$T/out/powershell.in" "$(cat "$T/note.md")"
+grep -qx 'CLIP_TEXT/p:CLIP_HTML/p' "$T/out/powershell.wslenv" && ok "wsl rich passes both paths through WSLENV" || bad "rich wslenv: $(cat "$T/out/powershell.wslenv")"
 grep -q 'rendered by pandoc' "$T/out/powershell.html" && ok "Markdown rendered with pandoc" || bad "no pandoc render"
 grep -q '<table style="border-collapse:collapse">' "$T/out/powershell.html" && ok "tables get borders" || bad "table style"
 grep -q '<td style="border:1px solid #ccc;padding:4px 8px">' "$T/out/powershell.html" && ok "cells get borders" || bad "cell style"
@@ -61,8 +62,15 @@ grep -q '<th style="border:1px solid #ccc;padding:4px 8px;text-align: right;">' 
 
 printf '<p>already html</p>\n' > "$T/page.html"
 run wayland --rich "$T/page.html"
-grep -q 'already html' "$T/out/wl-copy.in" && ! grep -q pandoc "$T/out/wl-copy.in" && ok "HTML file copied as is" || bad "HTML file"
+grep -q 'already html' "$T/out/wl-copy.in" && ! grep -q pandoc "$T/out/wl-copy.in" && ok "HTML file isn't rendered as Markdown" || bad "HTML file"
 grep -q 'text/html' "$T/out/wl-copy.args" && ok "wayland rich is text/html" || bad "wayland type"
+printf '<table class="x"><tr><th style="text-align:right">a</th><td>b</td><td align="right" style="color:red">c</td></tr></table>' | run wayland --rich
+grep -q '<table style="border-collapse:collapse" class="x">' "$T/out/wl-copy.in" && ok "a table with attributes gets borders" || bad "table attrs: $(cat "$T/out/wl-copy.in")"
+grep -q '<td style="border:1px solid #ccc;padding:4px 8px">b</td>' "$T/out/wl-copy.in" && ok "cells on a shared line all get borders" || bad "shared line"
+grep -q '<td align="right" style="border:1px solid #ccc;padding:4px 8px;color:red">' "$T/out/wl-copy.in" && ok "a style after other attributes is merged" || bad "style not first"
+[ "$(grep -o 'style=' "$T/out/wl-copy.in" | wc -l | tr -d ' ')" = 5 ] && ok "no tag gets two style attributes (one line)" || bad "duplicate styles on one line"
+printf '  \n<i>lead</i>' | run wayland --rich
+grep -q '<i>lead</i>' "$T/out/wl-copy.in" && ! grep -q pandoc "$T/out/wl-copy.in" && ok "HTML after leading whitespace is detected" || bad "leading whitespace"
 printf '<b>piped</b>' | run x11 --rich
 grep -q '<b>piped</b>' "$T/out/xclip.in" && grep -q 'text/html' "$T/out/xclip.args" && ok "piped HTML detected" || bad "piped HTML"
 
@@ -98,9 +106,12 @@ printf x | CLIP_TTY="$T/no/such/tty" run osc52 >"$T/stdout" 2>"$T/err"; rc=$?
 printf x | CLIP_BACKEND=bogus run bogus --rich 2>"$T/err"; rc=$?
 [ $rc = 2 ] && grep -q 'unknown backend' "$T/err" && ok "unknown backend exits 2" || bad "unknown backend rc=$rc"
 printf '%s' "$text" > "$T/-dash"
-run wayland -- "$T/-dash" && same "-- before a file name" "$T/out/wl-copy.in" "$text"
-run wayland -h 2>/dev/null </dev/null; [ $? = 0 ] && ok "-h exits 0" || bad "-h"
+(cd "$T" && run wayland -- -dash) && same "-- before a file name" "$T/out/wl-copy.in" "$text"
+(cd "$T" && run wayland -dash 2>/dev/null </dev/null); [ $? = 2 ] && ok "a dash file name needs --" || bad "-dash without --"
+run wayland "$T/note.txt" -- "$T/-dash" 2>/dev/null </dev/null; [ $? = 2 ] && ok "a second file after -- is refused" || bad "file -- file"
+[ "$(run wayland -h 2>/dev/null </dev/null)" = "usage: clip [--rich] [file]" ] && ok "-h prints usage to stdout and exits 0" || bad "-h"
 run wsl --bogus </dev/null 2>/dev/null; [ $? = 2 ] && ok "unknown flag exits 2" || bad "unknown flag"
+run wsl </dev/null; [ $? = 0 ] && [ -f "$T/out/powershell.in" ] && [ ! -s "$T/out/powershell.in" ] && ok "empty input is passed on" || bad "empty input"
 run wsl "$T/missing" 2>/dev/null; [ $? = 1 ] && ok "missing file exits 1" || bad "missing file"
 
 exit $FAIL

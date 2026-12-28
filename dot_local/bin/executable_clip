@@ -8,7 +8,10 @@
 # where OSC 52 goes.
 set -euo pipefail
 
-usage() { echo "usage: clip [--rich] [file]" >&2; exit "${1:-2}"; }
+usage() {
+  if [ "${1:-2}" = 0 ]; then echo "usage: clip [--rich] [file]"; exit 0; fi
+  echo "usage: clip [--rich] [file]" >&2; exit "$1"
+}
 
 rich=0
 src=-
@@ -16,14 +19,14 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --rich|-r) rich=1 ;;
     -h|--help) usage 0 ;;
-    --) shift; [ $# -le 1 ] || usage; [ $# = 0 ] || src="$1"; break ;;
+    --) shift; [ $# -le 1 ] || usage 2; [ $# = 0 ] || { [ "$src" = - ] || usage 2; src="$1"; }; break ;;
     -) ;;
-    -*) usage ;;
-    *) [ "$src" = - ] || usage; src="$1" ;;
+    -*) usage 2 ;;
+    *) [ "$src" = - ] || usage 2; src="$1" ;;
   esac
   shift
 done
-if [ "$src" = - ] && [ -t 0 ]; then usage; fi
+if [ "$src" = - ] && [ -t 0 ]; then usage 2; fi
 
 powershell_exe() {
   command -v powershell.exe 2>/dev/null && return
@@ -35,8 +38,9 @@ backend() {
   if [ -n "${CLIP_BACKEND:-}" ]; then echo "$CLIP_BACKEND"; return; fi
   if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then echo osc52; return; fi
   if [ "$(uname)" = Darwin ]; then echo macos; return; fi
-  # A WSL kernel also shows in containers and with interop off, where there's no powershell.exe.
-  if grep -qi microsoft /proc/version 2>/dev/null && powershell_exe >/dev/null; then echo wsl; return; fi
+  # A WSL kernel also shows in containers; WSLInterop is there only when Windows programs can run.
+  if { [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] || [ -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]; } &&
+     powershell_exe >/dev/null; then echo wsl; return; fi
   if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then echo wayland; return; fi
   if [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null; then echo x11; return; fi
   echo osc52
@@ -57,8 +61,9 @@ fi
 # a cell that already has a style (pandoc's alignment) keeps it.
 to_html() {
   case "$src" in
-    *.html|*.htm) cp "$tmp/in" "$tmp/body" ;;
-    *) if [ "$(head -c 1 "$tmp/in")" = "<" ]; then cp "$tmp/in" "$tmp/body"
+    *.html|*.htm|*.HTML|*.HTM) cp "$tmp/in" "$tmp/body" ;;
+    *) first="$(sed -n 's/^[[:space:]]*//; /./{s/^\(.\).*/\1/;p;q;}' "$tmp/in")"
+       if [ "$first" = "<" ]; then cp "$tmp/in" "$tmp/body"
        elif command -v pandoc >/dev/null; then pandoc -f gfm -t html "$tmp/in" > "$tmp/body"
        # Pinned, and run from its own project under the user's cache: npm puts every parent
        # directory's node_modules/.bin on PATH, so no parent may be writable by anyone else
@@ -71,13 +76,15 @@ to_html() {
        else echo "clip: --rich needs pandoc or npx to render Markdown" >&2; exit 1
        fi ;;
   esac
-  local cell='border:1px solid #ccc;padding:4px 8px'
+  local cell='border:1px solid #ccc;padding:4px 8px' m='__clip_style__'
   {
     printf '<div style="font-family:Arial,sans-serif;font-size:14px">'
-    # Cells with a style attribute get the border added to it; the rest get a new one.
-    sed -e 's/<table>/<table style="border-collapse:collapse">/g' \
-        -e "s/<t\([hd]\) style=\"/<t\1 style=\"$cell;/g" \
-        -e "/<t[hd] style=\"$cell;/!s/<t\([hd]\)\([ >]\)/<t\1 style=\"$cell\"\2/g" "$tmp/body"
+    # Per tag: mark each table and cell, merge the border into a style attribute it already has
+    # (pandoc's alignment), then give the still-marked ones a style of their own.
+    sed -e "s/<table\([ >]\)/<table $m\1/g; s/<t\([hd]\)\([ >]\)/<t\1 $m\2/g" \
+        -e ':a' -e "s/<table $m\([^>]*\) style=\"/<table\1 style=\"border-collapse:collapse;/" -e 'ta' \
+        -e ':b' -e "s/<t\([hd]\) $m\([^>]*\) style=\"/<t\1\2 style=\"$cell;/" -e 'tb' \
+        -e "s/<table $m/<table style=\"border-collapse:collapse\"/g; s/ $m/ style=\"$cell\"/g" "$tmp/body"
     printf '</div>'
   } > "$tmp/html"
 }
@@ -92,7 +99,9 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
 $u = New-Object Text.UTF8Encoding($false)
 $d = New-Object Windows.Forms.DataObject
-$d.SetText([IO.File]::ReadAllText($env:CLIP_TEXT, $u))
+$t = [IO.File]::ReadAllText($env:CLIP_TEXT, $u)
+if ($t.Length -eq 0 -and -not $env:CLIP_HTML) { [Windows.Forms.Clipboard]::Clear(); exit 0 }
+if ($t.Length) { $d.SetText($t) }
 if ($env:CLIP_HTML) {
   $frag = [IO.File]::ReadAllText($env:CLIP_HTML, $u)
   $pre = "<html><body><!--StartFragment-->"; $post = "<!--EndFragment--></body></html>"
@@ -142,9 +151,9 @@ case "$b" in
   wayland) wl-copy < "$tmp/in" ;;
   x11) xclip -selection clipboard < "$tmp/in" ;;
   osc52) # The terminal you're at sets its own clipboard; tmux passes the sequence on.
-    size="$(wc -c < "$tmp/in" | tr -d ' ')"
-    [ "$size" -le 100000 ] || echo "clip: $size bytes is more than many terminals accept over OSC 52" >&2
-    seq="$(printf '\033]52;c;%s\a' "$(base64 < "$tmp/in" | tr -d '\n')")"
+    b64="$(base64 < "$tmp/in" | tr -d '\n')"
+    [ "${#b64}" -le 100000 ] || echo "clip: ${#b64} bytes encoded is more than many terminals accept over OSC 52" >&2
+    seq="$(printf '\033]52;c;%s\a' "$b64")"
     if ! { printf '%s' "$seq" > "${CLIP_TTY:-/dev/tty}"; } 2>/dev/null; then
       if [ -t 1 ]; then printf '%s' "$seq"
       else echo "clip: no terminal to send the copy to" >&2; exit 1
