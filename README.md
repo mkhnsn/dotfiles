@@ -304,6 +304,23 @@ This clears the completion cache and forces regeneration.
 
 ---
 
+## Clipboard
+
+`clip` copies a file or stdin to the clipboard on macOS, WSL, Wayland and X11. In an ssh session it
+uses OSC 52, so the copy lands on the machine you're at, not the one you're logged into.
+
+```bash
+clip notes.txt
+git log -1 | clip
+clip --rich report.md   # formatted, for pasting into Gmail, Jira or Slack
+```
+
+`--rich` renders Markdown to HTML with `pandoc` (or `npx marked` without it), or takes a `.html`
+file, or piped input starting with `<`, as it is. Tables get borders, since Gmail and Jira drop
+unstyled ones. On macOS and WSL the plain text goes on the clipboard too, so pasting into a
+terminal still works; on Wayland and X11 it's HTML only. Over ssh there is no rich clipboard, so
+it copies plain text and says so.
+
 ## tmux
 
 Config: `~/.config/tmux/tmux.conf` on every machine. A `~/.tmux.conf` would override it;

@@ -1,0 +1,162 @@
+#!/bin/bash
+# Copy a file or stdin to the clipboard, on macOS, WSL, Wayland, X11, or over ssh with OSC 52.
+#   clip [file]              plain text
+#   clip --rich [file]       formatted: Markdown is rendered to HTML (pandoc, else npx marked);
+#                            a .html/.htm file, or input starting with "<", is copied as HTML
+# Over ssh (SSH_CONNECTION or SSH_TTY set) it uses OSC 52, so the copy lands on the machine you're
+# at. CLIP_BACKEND=macos|wsl|wayland|x11|osc52 forces a backend; CLIP_TTY (default /dev/tty) is
+# where OSC 52 goes.
+set -euo pipefail
+
+usage() {
+  if [ "${1:-2}" = 0 ]; then echo "usage: clip [--rich] [file]"; exit 0; fi
+  echo "usage: clip [--rich] [file]" >&2; exit "$1"
+}
+
+rich=0
+src=-
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rich|-r) rich=1 ;;
+    -h|--help) usage 0 ;;
+    --) shift; [ $# -le 1 ] || usage 2; [ $# = 0 ] || { [ "$src" = - ] || usage 2; src="$1"; }; break ;;
+    -) ;;
+    -*) usage 2 ;;
+    *) [ "$src" = - ] || usage 2; src="$1" ;;
+  esac
+  shift
+done
+if [ "$src" = - ] && [ -t 0 ]; then usage 2; fi
+
+powershell_exe() {
+  command -v powershell.exe 2>/dev/null && return
+  local p=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+  if [ -x "$p" ]; then echo "$p"; else return 1; fi
+}
+
+backend() {
+  if [ -n "${CLIP_BACKEND:-}" ]; then echo "$CLIP_BACKEND"; return; fi
+  if [ -n "${SSH_CONNECTION:-}${SSH_TTY:-}" ]; then echo osc52; return; fi
+  if [ "$(uname)" = Darwin ]; then echo macos; return; fi
+  # A WSL kernel also shows in containers; WSLInterop is there only when Windows programs can run.
+  if { [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] || [ -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]; } &&
+     powershell_exe >/dev/null; then echo wsl; return; fi
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null; then echo wayland; return; fi
+  if [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null; then echo x11; return; fi
+  echo osc52
+}
+b="$(backend)"
+case "$b" in macos|wsl|wayland|x11|osc52) ;; *) echo "clip: unknown backend $b" >&2; exit 2 ;; esac
+
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/clip.XXXXXX")"
+case "$tmp" in /*) ;; *) tmp="$PWD/$tmp" ;; esac
+npxdir=
+trap 'rm -rf "$tmp" ${npxdir:+"$npxdir"}' EXIT
+if [ "$src" = - ]; then cat > "$tmp/in"; else
+  [ -r "$src" ] || { echo "clip: can't read $src" >&2; exit 1; }
+  cat -- "$src" > "$tmp/in"
+fi
+
+# Renders $tmp/in to $tmp/html. Tables get borders, since Gmail and Jira drop unstyled ones;
+# a cell that already has a style (pandoc's alignment) keeps it.
+to_html() {
+  case "$src" in
+    *.html|*.htm|*.HTML|*.HTM) cp "$tmp/in" "$tmp/body" ;;
+    *) first="$(sed -n 's/^[[:space:]]*//; /./{s/^\(.\).*/\1/;p;q;}' "$tmp/in")"
+       if [ "$first" = "<" ]; then cp "$tmp/in" "$tmp/body"
+       elif command -v pandoc >/dev/null; then pandoc -f gfm -t html "$tmp/in" > "$tmp/body"
+       # Pinned, and run from its own project under the user's cache: npm puts every parent
+       # directory's node_modules/.bin on PATH, so no parent may be writable by anyone else
+       # (not the current project, not /tmp).
+       elif command -v npx >/dev/null; then
+         cache="${XDG_CACHE_HOME:-$HOME/.cache}"; mkdir -p "$cache"
+         npxdir="$(mktemp -d "$cache/clip-npx.XXXXXX")"
+         echo '{}' > "$npxdir/package.json"
+         (cd "$npxdir" && npx -y --package=marked@15.0.12 -- marked --gfm -i "$tmp/in") > "$tmp/body"
+       else echo "clip: --rich needs pandoc or npx to render Markdown" >&2; exit 1
+       fi ;;
+  esac
+  local cell='border:1px solid #ccc;padding:4px 8px' m='__clip_style__'
+  {
+    printf '<div style="font-family:Arial,sans-serif;font-size:14px">'
+    # Per tag: mark each table and cell, merge the border into a style attribute it already has
+    # (pandoc's alignment), then give the still-marked ones a style of their own.
+    sed -e "s/<table\([ >]\)/<table $m\1/g; s/<t\([hd]\)\([ >]\)/<t\1 $m\2/g" \
+        -e ':a' -e "s/<table $m\([^>]*\) style=\"/<table\1 style=\"border-collapse:collapse;/" -e 'ta' \
+        -e ':b' -e "s/<t\([hd]\) $m\([^>]*\) style=\"/<t\1\2 style=\"$cell;/" -e 'tb' \
+        -e "s/<table $m/<table style=\"border-collapse:collapse\"/g; s/ $m/ style=\"$cell\"/g" "$tmp/body"
+    printf '</div>'
+  } > "$tmp/html"
+}
+
+# Windows PowerShell 5.1 builds the clipboard's "HTML Format" itself, as UTF-8 with byte offsets,
+# next to the plain text: Set-Clipboard -AsHtml offers no plain text, and reading its HTML back
+# through .NET loses characters outside the ANSI code page. File paths come in through WSLENV.
+wsl_copy() { # wsl_copy <text file> [html file]
+  # shellcheck disable=SC2016 # PowerShell variables, not shell ones
+  local script='
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Windows.Forms
+$u = New-Object Text.UTF8Encoding($false)
+$d = New-Object Windows.Forms.DataObject
+$t = [IO.File]::ReadAllText($env:CLIP_TEXT, $u)
+if ($t.Length -eq 0 -and -not $env:CLIP_HTML) { [Windows.Forms.Clipboard]::Clear(); exit 0 }
+if ($t.Length) { $d.SetText($t) }
+if ($env:CLIP_HTML) {
+  $frag = [IO.File]::ReadAllText($env:CLIP_HTML, $u)
+  $pre = "<html><body><!--StartFragment-->"; $post = "<!--EndFragment--></body></html>"
+  $fmt = "Version:0.9`r`nStartHTML:{0:D10}`r`nEndHTML:{1:D10}`r`nStartFragment:{2:D10}`r`nEndFragment:{3:D10}`r`n"
+  $h = $u.GetByteCount(($fmt -f 0,0,0,0)); $sf = $h + $u.GetByteCount($pre)
+  $ef = $sf + $u.GetByteCount($frag); $eh = $ef + $u.GetByteCount($post)
+  $bytes = $u.GetBytes(($fmt -f $h,$eh,$sf,$ef) + $pre + $frag + $post)
+  $d.SetData([Windows.Forms.DataFormats]::Html, (New-Object IO.MemoryStream(,$bytes)))
+}
+[Windows.Forms.Clipboard]::SetDataObject($d, $true)'
+  local ps; ps="$(powershell_exe)" || { echo "clip: powershell.exe isn't reachable from WSL" >&2; exit 1; }
+  if [ $# -gt 1 ]; then
+    CLIP_TEXT="$1" CLIP_HTML="$2" WSLENV="CLIP_TEXT/p:CLIP_HTML/p${WSLENV:+:$WSLENV}" \
+      "$ps" -NoProfile -NonInteractive -Command "$script"
+  else
+    CLIP_TEXT="$1" WSLENV="CLIP_TEXT/p${WSLENV:+:$WSLENV}" "$ps" -NoProfile -NonInteractive -Command "$script"
+  fi
+}
+
+if [ "$rich" = 1 ] && [ "$b" != osc52 ]; then
+  to_html
+  case "$b" in
+    macos) # public.html for browsers, plus the plain text for everything else.
+      osascript -l JavaScript - "$tmp/html" "$tmp/in" >/dev/null <<'JS'
+ObjC.import('AppKit');
+function run(argv) {
+  const read = (p) => $.NSString.stringWithContentsOfFileEncodingError(p, $.NSUTF8StringEncoding, null);
+  const pb = $.NSPasteboard.generalPasteboard;
+  pb.clearContents;
+  pb.setStringForType(read(argv[0]), $.NSPasteboardTypeHTML);
+  pb.setStringForType(read(argv[1]), $.NSPasteboardTypeString);
+}
+JS
+      ;;
+    wsl) wsl_copy "$tmp/in" "$tmp/html" ;;
+    # wl-copy and xclip offer one type per copy, so this is HTML only.
+    wayland) wl-copy --type text/html < "$tmp/html" ;;
+    x11) xclip -selection clipboard -t text/html < "$tmp/html" ;;
+  esac
+  exit 0
+fi
+
+[ "$rich" = 0 ] || echo "clip: no desktop clipboard here, so it's copied as plain text" >&2
+case "$b" in
+  macos) LC_CTYPE=UTF-8 pbcopy < "$tmp/in" ;;
+  wsl) wsl_copy "$tmp/in" ;;
+  wayland) wl-copy < "$tmp/in" ;;
+  x11) xclip -selection clipboard < "$tmp/in" ;;
+  osc52) # The terminal you're at sets its own clipboard; tmux passes the sequence on.
+    b64="$(base64 < "$tmp/in" | tr -d '\n')"
+    [ "${#b64}" -le 100000 ] || echo "clip: ${#b64} bytes encoded is more than many terminals accept over OSC 52" >&2
+    seq="$(printf '\033]52;c;%s\a' "$b64")"
+    if ! { printf '%s' "$seq" > "${CLIP_TTY:-/dev/tty}"; } 2>/dev/null; then
+      if [ -t 1 ]; then printf '%s' "$seq"
+      else echo "clip: no terminal to send the copy to" >&2; exit 1
+      fi
+    fi ;;
+esac
