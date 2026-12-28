@@ -75,7 +75,7 @@ grep -q 'plain text' "$T/err" && ok "osc52 says rich isn't possible" || bad "osc
 want="$(printf '\033]52;c;%s\a' "$(printf '%s' "$text" | base64 | tr -d '\n')")"
 [ "$out" = "$want" ] && ok "osc52 sequence" || bad "osc52 sequence: $(printf '%s' "$out" | od -c | head -2)"
 
-# Without pandoc, npx runs pinned in clip's temp dir as its own project, not in $TMPDIR's.
+# Without pandoc, npx runs pinned from its own project under the cache, never under $TMPDIR.
 mkdir -p "$T/nopandoc" "$T/tmpdir/node_modules/.bin"
 cp "$T/bin/wl-copy" "$T/nopandoc/wl-copy"
 cat > "$T/nopandoc/npx" <<S
@@ -86,10 +86,11 @@ S
 chmod +x "$T/nopandoc/npx"
 : > "$T/tmpdir/package.json"
 rm -f "$T/out/"*
-printf '# x\n' | env -u SSH_CONNECTION -u SSH_TTY CLIP_BACKEND=wayland TMPDIR="$T/tmpdir" PATH="$T/nopandoc:/usr/bin:/bin" "$BASH" "$CLIP" --rich
+printf '# x\n' | env -u SSH_CONNECTION -u SSH_TTY CLIP_BACKEND=wayland TMPDIR="$T/tmpdir" XDG_CACHE_HOME="$T/cache" PATH="$T/nopandoc:/usr/bin:/bin" "$BASH" "$CLIP" --rich
 grep -q 'marked@15.0.12' "$T/out/npx.args" 2>/dev/null && ok "npx marked is pinned" || bad "npx args: $(cat "$T/out/npx.args" 2>/dev/null)"
-case "$(cat "$T/out/npx.cwd" 2>/dev/null)" in "$T/tmpdir/clip."*) ok "npx runs in clip's temp dir" ;; *) bad "npx cwd: $(cat "$T/out/npx.cwd" 2>/dev/null)" ;; esac
-[ -f "$T/out/npx.root" ] && ok "the temp dir is its own npm project" || bad "no package.json in the temp dir"
+case "$(cat "$T/out/npx.cwd" 2>/dev/null)" in "$T/cache/clip-npx."*) ok "npx runs under the cache, not \$TMPDIR" ;; *) bad "npx cwd: $(cat "$T/out/npx.cwd" 2>/dev/null)" ;; esac
+[ -f "$T/out/npx.root" ] && ok "the npx dir is its own npm project" || bad "no package.json in the npx dir"
+[ -z "$(ls "$T/cache" 2>/dev/null)" ] && ok "the npx dir is removed" || bad "left behind: $(ls "$T/cache")"
 printf x | env -u CLIP_BACKEND SSH_CONNECTION="1 2 3 4" CLIP_TTY="$T/tty" PATH="$T/bin:/usr/bin:/bin" "$BASH" "$CLIP" >/dev/null
 [ -s "$T/tty" ] && grep -q '52;c;eA==' "$T/tty" && ok "over ssh it uses OSC 52" || bad "ssh backend"
 printf x | CLIP_TTY="$T/no/such/tty" run osc52 >"$T/stdout" 2>"$T/err"; rc=$?

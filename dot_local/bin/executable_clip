@@ -46,7 +46,8 @@ case "$b" in macos|wsl|wayland|x11|osc52) ;; *) echo "clip: unknown backend $b" 
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/clip.XXXXXX")"
 case "$tmp" in /*) ;; *) tmp="$PWD/$tmp" ;; esac
-trap 'rm -rf "$tmp"' EXIT
+npxdir=
+trap 'rm -rf "$tmp" ${npxdir:+"$npxdir"}' EXIT
 if [ "$src" = - ]; then cat > "$tmp/in"; else
   [ -r "$src" ] || { echo "clip: can't read $src" >&2; exit 1; }
   cat -- "$src" > "$tmp/in"
@@ -59,10 +60,14 @@ to_html() {
     *.html|*.htm) cp "$tmp/in" "$tmp/body" ;;
     *) if [ "$(head -c 1 "$tmp/in")" = "<" ]; then cp "$tmp/in" "$tmp/body"
        elif command -v pandoc >/dev/null; then pandoc -f gfm -t html "$tmp/in" > "$tmp/body"
-       # Pinned, and run in the private temp dir as its own project root, so npm doesn't walk up
-       # to a node_modules, package.json or .npmrc in the current project or in $TMPDIR.
+       # Pinned, and run from its own project under the user's cache: npm puts every parent
+       # directory's node_modules/.bin on PATH, so no parent may be writable by anyone else
+       # (not the current project, not /tmp).
        elif command -v npx >/dev/null; then
-         (cd "$tmp" && echo '{}' > package.json && npx -y marked@15.0.12 --gfm -i in) > "$tmp/body"
+         cache="${XDG_CACHE_HOME:-$HOME/.cache}"; mkdir -p "$cache"
+         npxdir="$(mktemp -d "$cache/clip-npx.XXXXXX")"
+         echo '{}' > "$npxdir/package.json"
+         (cd "$npxdir" && npx -y --package=marked@15.0.12 -- marked --gfm -i "$tmp/in") > "$tmp/body"
        else echo "clip: --rich needs pandoc or npx to render Markdown" >&2; exit 1
        fi ;;
   esac
