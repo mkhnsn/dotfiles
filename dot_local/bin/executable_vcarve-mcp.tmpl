@@ -2,7 +2,8 @@
 # Vectric VCarve Pro over MCP for Claude Code (registered by mac-setup's vcarve_mcp step as
 # the "Vectric-VCarve-Pro" server). VCarve runs in a Parallels Windows VM, and its MCP bridge
 # (McpBridge.exe, installed by VCarve under %LOCALAPPDATA%\Vectric\Mcp) speaks stdio, so this
-# runs the bridge inside the VM with `prlctl exec`, which carries stdin and stdout across.
+# runs the bridge inside the VM with `prlctl exec`, which carries stdin and stdout across, through
+# a small launcher that keeps it from opening a terminal window there.
 # VCarve has to be open with its AI integration on; the bridge says so when it isn't.
 #
 # The token is read from the macOS Keychain, so starting the server needs no network and no
@@ -56,59 +57,152 @@ esac
 # (a client that times out, a session killed outright) the bridge keeps running in the VM, and
 # nothing there notices: its stdin stays open. VCarve serves 4 bridges at a time; a 5th answers
 # initialize and then hangs on every request, so orphans lock new sessions out. Each bridge's
-# cmd line carries VCARVE_MCP_OWNER=<pid>.<nonce>, where pid is this process's and so prlctl's
+# launcher (below) carries VCARVE_MCP_OWNER=<pid>.<nonce>, where pid is this process's and so prlctl's
 # after the exec below. Before starting, the VM is told which owners are alive on this Mac (any
 # process whose argv has the tag), and it ends tagged bridges whose owner isn't, sparing those
-# that started less than 30 s before the reaper did (their prlctl may postdate the list). Bridges
+# that started less than 30 s before the setup script did (their prlctl may postdate the list). Bridges
 # without the tag, from older copies of this script or anything else, are never touched. With no
 # process list (ps failed), nothing is ended: every owner would look dead.
 BRIDGE_LIMIT=4
 owner="$$.$(od -An -N4 -tx4 /dev/urandom | tr -dc 0-9a-f)"
 if procs="$(ps axww -o command=)" && [ -n "$procs" ]; then
   reap_on=true
-  live="$(printf '%s\n' "$procs" | grep -o 'VCARVE_MCP_OWNER=[0-9]*\.[0-9a-f]*&' |
-    sed "s/^VCARVE_MCP_OWNER=\\(.*\\)&\$/'\\1'/" | sort -u | paste -sd, -)"
+  live="$(printf '%s\n' "$procs" | grep -o 'VCARVE_MCP_OWNER=[0-9]*\.[0-9a-f]*' |
+    sed "s/^VCARVE_MCP_OWNER=\\(.*\\)\$/'\\1'/" | sort -u | paste -sd, -)"
 else
   reap_on=false live=
 fi
+
+# The launcher that starts the bridge without a window. McpBridge.exe is a console program, so
+# started straight from `prlctl exec --current-user` it opens a terminal window on the Windows
+# desktop, one per Claude session. A windowed (GUI) launcher doesn't work: prlctl neither waits
+# for one nor connects its stdin and stdout. This is a console program whose manifest tells
+# Windows not to give it a console (consoleAllocationPolicy, Windows 11 24H2 or later:
+# https://learn.microsoft.com/windows/console/console-allocation-policy), and it starts the rest
+# of its command line with CREATE_NO_WINDOW on its own stdin, stdout and stderr. Its first
+# argument is only the owner tag. The setup below builds it with the C# compiler in Windows. No
+# single quotes, and none of PowerShell's $ or backtick: it sits in a double-quoted PowerShell
+# here-string.
+launcher_src='using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
+public static class VCarveMcpLauncher {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct StartupInfo {
+    public int cb; public string reserved, desktop, title; public int x, y, xSize, ySize, xChars, yChars, fill, flags;
+    public short show, cbReserved2; public IntPtr reserved2, stdin, stdout, stderr; }
+  [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr process, thread; public int pid, tid; }
+  [DllImport("kernel32")] static extern IntPtr GetStdHandle(int id);
+  [DllImport("kernel32")] static extern bool SetHandleInformation(IntPtr handle, int mask, int flags);
+  [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessW(
+    string app, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles,
+    int flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInfo info);
+  [DllImport("kernel32")] static extern int WaitForSingleObject(IntPtr handle, int ms);
+  [DllImport("kernel32")] static extern bool GetExitCodeProcess(IntPtr process, out int code);
+  static IntPtr Inheritable(int id) {
+    IntPtr handle = GetStdHandle(id);
+    SetHandleInformation(handle, 1, 1); // HANDLE_FLAG_INHERIT
+    return handle;
+  }
+  public static int Main(string[] args) {
+    // The command line as prlctl quoted it, after the tag, with %LOCALAPPDATA% and the like expanded.
+    string line = Environment.CommandLine;
+    line = Environment.ExpandEnvironmentVariables(line.Substring(line.IndexOf(args[0]) + args[0].Length).Trim());
+    StartupInfo startup = new StartupInfo();
+    startup.cb = Marshal.SizeOf(startup);
+    startup.flags = 0x100; // STARTF_USESTDHANDLES
+    startup.stdin = Inheritable(-10); startup.stdout = Inheritable(-11); startup.stderr = Inheritable(-12);
+    ProcessInfo info;
+    if (!CreateProcessW(null, new StringBuilder(line), IntPtr.Zero, IntPtr.Zero, true, 0x08000000, // CREATE_NO_WINDOW
+        IntPtr.Zero, null, ref startup, out info)) {
+      int error = Marshal.GetLastWin32Error(); // before Console.Error, whose own calls replace it
+      Console.Error.WriteLine("vcarve-mcp: could not start the bridge: " + new Win32Exception(error).Message);
+      return 1;
+    }
+    int code;
+    WaitForSingleObject(info.process, -1);
+    GetExitCodeProcess(info.process, out code);
+    return code;
+  }
+}'
+# Builds $launcher in $dir (both set in the setup below), under a name of its own and then renamed,
+# so two sessions starting at once can't run half of one. It then deletes older launchers and
+# leftover build files, except any still running (Windows refuses) and those under a minute old
+# (another session's build). The launcher is named after a hash of all of this, source, manifest
+# and compiler options, so a change to any of them builds a new one.
 # shellcheck disable=SC2016 # PowerShell's $ variables, not the shell's
-reap='$ProgressPreference = "SilentlyContinue"
+launcher_build='try {
+    New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null
+    $build = "$dir\build-$PID"
+    Set-Content -Encoding UTF8 "$build.manifest" -ErrorAction Stop @"
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><application><windowsSettings>
+<consoleAllocationPolicy xmlns="http://schemas.microsoft.com/SMI/2024/WindowsSettings">detached</consoleAllocationPolicy>
+</windowsSettings></application></assembly>
+"@
+    $options = New-Object CodeDom.Compiler.CompilerParameters
+    $options.GenerateExecutable = $true
+    $options.OutputAssembly = "$build.exe"
+    $options.CompilerOptions = "/target:exe /win32manifest:`"$build.manifest`""
+    [void]$options.ReferencedAssemblies.Add("System.dll")
+    Add-Type -CompilerParameters $options -ErrorAction Stop -TypeDefinition @"
+'"$launcher_src"'
+"@
+    Move-Item "$build.exe" $launcher -ErrorAction SilentlyContinue -ErrorVariable moveError
+    if (-not (Test-Path $launcher)) { throw "$moveError" }
+  } catch { "error=" + ("$_" -replace "\s+", " ") }
+  Remove-Item "$build.*" -Force -ErrorAction SilentlyContinue
+  Get-ChildItem $dir | Where-Object { $_.FullName -ne $launcher -and $_.LastWriteTime -lt (Get-Date).AddMinutes(-1) } |
+    Remove-Item -Force -ErrorAction SilentlyContinue'
+launcher="vcarve-mcp-$(printf '%s' "$launcher_build" | shasum -a 256 | cut -c1-12).exe"
+
+# Run in the VM before the bridge: build the launcher if it's missing, end orphans, count bridges.
+# shellcheck disable=SC2016 # PowerShell's $ variables, not the shell's
+setup='$ProgressPreference = "SilentlyContinue"
+$dir = "$env:ProgramFiles\vcarve-mcp"
+$launcher = Join-Path $dir "'"$launcher"'"
+if (-not (Test-Path $launcher)) {
+  '"$launcher_build"'
+}
 $reap = $'"$reap_on"'
 $live = @('"$live"')
 $cut = (Get-Process -Id $PID).StartTime.AddSeconds(-30)
 $all = @(Get-CimInstance Win32_Process)
 $ended = @()
 foreach ($p in $all) {
-  if ($reap -and $p.Name -eq "cmd.exe" -and $p.CommandLine -match "VCARVE_MCP_OWNER=([0-9]+\.[0-9a-f]+)&" -and
+  if ($reap -and $p.Name -like "vcarve-mcp-*.exe" -and $p.CommandLine -match "VCARVE_MCP_OWNER=([0-9]+\.[0-9a-f]+) " -and
       $live -notcontains $Matches[1] -and $p.CreationDate -lt $cut) {
     $ended += @($all | Where-Object ParentProcessId -eq $p.ProcessId | ForEach-Object ProcessId)
     taskkill /T /F /PID $p.ProcessId 2>&1 | Out-Null } }
 if ($ended) { Wait-Process -Id $ended -Timeout 3 -ErrorAction SilentlyContinue }
 "bridges=" + @(Get-CimInstance Win32_Process | Where-Object Name -eq "McpBridge.exe").Count'
-# -EncodedCommand (UTF-16LE base64) gets the script past prlctl and cmd quoting untouched. Its stdin
-# is /dev/null: prlctl would otherwise read the client's first request (initialize) off ours. It
-# gets 10 s (it takes about 1), so a stuck prlctl or VM can't use up Claude Code's 30 s.
-reap_out="$(mktemp "${TMPDIR:-/tmp}/vcarve-mcp.XXXXXX")"
-"$PRLCTL" exec "$VM" --current-user powershell -NoProfile -NonInteractive \
-  -EncodedCommand "$(printf '%s' "$reap" | iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\n')" \
-  </dev/null >"$reap_out" 2>/dev/null &
-reaper=$! waited=0
-while kill -0 "$reaper" 2>/dev/null && [ "$waited" -lt 50 ]; do sleep 0.2; waited=$((waited + 1)); done
-kill "$reaper" 2>/dev/null && : >"$reap_out"
-wait "$reaper" 2>/dev/null
-running="$(sed -n 's/^bridges=\([0-9]*\).*/\1/p' "$reap_out")"
-rm -f "$reap_out"
-# No count (PowerShell failed or timed out): start anyway; the bridge reports its own errors.
+# Without --current-user it runs as SYSTEM, in the session with no desktop, so it opens no window
+# (and may write to Program Files). The script goes in on stdin, which also keeps prlctl from
+# reading the client's first request (initialize) off ours: prlctl refuses arguments of about
+# 4,000 characters or more. It gets 10 s (it takes about 1), so a stuck prlctl or VM can't use up
+# Claude Code's 30 s.
+setup_out="$(mktemp "${TMPDIR:-/tmp}/vcarve-mcp.XXXXXX")"
+printf '%s\n' "$setup" | "$PRLCTL" exec "$VM" powershell -NoProfile -NonInteractive \
+  -Command '& ([ScriptBlock]::Create([Console]::In.ReadToEnd()))' >"$setup_out" 2>/dev/null &
+setup_pid=$! waited=0
+while kill -0 "$setup_pid" 2>/dev/null && [ "$waited" -lt 50 ]; do sleep 0.2; waited=$((waited + 1)); done
+kill "$setup_pid" 2>/dev/null && : >"$setup_out"
+wait "$setup_pid" 2>/dev/null
+running="$(sed -n 's/^bridges=\([0-9]*\).*/\1/p' "$setup_out")"
+build_error="$(sed -n 's/^error=//p' "$setup_out" | tr -d '\r')"
+rm -f "$setup_out"
+if [ -n "$build_error" ]; then
+  echo "vcarve-mcp: couldn't build the bridge launcher in the $VM VM: $build_error" >&2
+  exit 1
+fi
+# No count (PowerShell failed or timed out): start anyway, the launcher is usually there already. If
+# it isn't, prlctl fails; ending prlctl doesn't stop the build in the VM, so a reconnect finds it.
+[ -n "$running" ] ||
+  echo "vcarve-mcp: the setup in the $VM VM didn't finish; if the bridge doesn't start, reconnect the server" >&2
 if [ -n "$running" ] && [ "$running" -ge "$BRIDGE_LIMIT" ]; then
   echo "vcarve-mcp: $ACCOUNT is serving $running MCP bridges, its limit is $BRIDGE_LIMIT; disconnect Vectric-VCarve-Pro in another session, then reconnect this one" >&2
   exit 1
 fi
 
 # --current-user: VCarve's pipe belongs to the signed-in Windows user, and prlctl exec runs as
-# SYSTEM otherwise. `cmd /c set ...& call`: the set only tags the command line (above); prlctl
-# quotes arguments with spaces itself, and a command line that doesn't start with a quote keeps
-# cmd from stripping those quotes. cmd expands %LOCALAPPDATA%, so no Windows user name is
-# hard-coded. The token is in the VM's argv (the bridge only takes it there) and in prlctl's on
-# this Mac, visible to local processes.
-exec "$PRLCTL" exec "$VM" --current-user cmd /d /c set "VCARVE_MCP_OWNER=$owner&" call \
+# SYSTEM otherwise. prlctl quotes arguments with spaces itself. The launcher expands
+# %LOCALAPPDATA%, so no Windows user name is hard-coded. The token is in the VM's argv (the bridge
+# only takes it there) and in prlctl's on this Mac, visible to local processes.
+exec "$PRLCTL" exec "$VM" --current-user "C:\\Program Files\\vcarve-mcp\\$launcher" "VCARVE_MCP_OWNER=$owner" \
   "%LOCALAPPDATA%\\Vectric\\Mcp\\$ACCOUNT\\McpBridge.exe" "$ACCOUNT" --token "$token"

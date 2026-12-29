@@ -816,7 +816,10 @@ triggers; `mac-setup` checks it's on.
 VCarve Pro runs in a Parallels Windows VM (`vWindows 11`; `VCARVE_VM` overrides it). Its MCP
 bridge (`McpBridge.exe`, which VCarve installs under `%LOCALAPPDATA%\Vectric\Mcp`) speaks stdio,
 so `~/.local/bin/vcarve-mcp` runs it in the VM with `prlctl exec --current-user` and Claude Code
-talks to it as the `Vectric-VCarve-Pro` server. mac-setup's `vcarve_mcp` step shows only on a
+talks to it as the `Vectric-VCarve-Pro` server. The bridge is a console program and would open a
+terminal window on the Windows desktop for every session, so the wrapper starts it through a small
+launcher without one, which it builds in the VM on first use (`C:\Program Files\vcarve-mcp`; needs
+Windows 11 24H2, older versions still show the window). mac-setup's `vcarve_mcp` step shows only on a
 Mac whose Parallels has that VM; it stores the token (see [Doppler](#doppler)) and registers the
 server, carrying `VCARVE_VM` into the registration. VCarve must be open with its AI integration
 on; the wrapper resumes a paused VM but doesn't boot a stopped or restore a suspended one.
