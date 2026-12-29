@@ -80,9 +80,9 @@ fi
 # Windows not to give it a console (consoleAllocationPolicy, Windows 11 24H2 or later:
 # https://learn.microsoft.com/windows/console/console-allocation-policy), and it starts the rest
 # of its command line with CREATE_NO_WINDOW on its own stdin, stdout and stderr. Its first
-# argument is only the owner tag. The setup below builds it with the C# compiler in Windows, named
-# after a hash of this source, so a change here builds a new one. No single quotes, and none of
-# PowerShell's $ or backtick: it sits in a double-quoted PowerShell here-string.
+# argument is only the owner tag. The setup below builds it with the C# compiler in Windows. No
+# single quotes, and none of PowerShell's $ or backtick: it sits in a double-quoted PowerShell
+# here-string.
 launcher_src='using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
 public static class VCarveMcpLauncher {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct StartupInfo {
@@ -112,7 +112,8 @@ public static class VCarveMcpLauncher {
     ProcessInfo info;
     if (!CreateProcessW(null, new StringBuilder(line), IntPtr.Zero, IntPtr.Zero, true, 0x08000000, // CREATE_NO_WINDOW
         IntPtr.Zero, null, ref startup, out info)) {
-      Console.Error.WriteLine("vcarve-mcp: could not start the bridge: " + new Win32Exception().Message);
+      int error = Marshal.GetLastWin32Error(); // before Console.Error, whose own calls replace it
+      Console.Error.WriteLine("vcarve-mcp: could not start the bridge: " + new Win32Exception(error).Message);
       return 1;
     }
     int code;
@@ -121,18 +122,13 @@ public static class VCarveMcpLauncher {
     return code;
   }
 }'
-launcher="vcarve-mcp-$(printf '%s' "$launcher_src" | shasum -a 256 | cut -c1-12).exe"
-
-# Run in the VM before the bridge: build the launcher if it's missing, end orphans, count bridges.
-# It is built under a name of its own and then renamed, so two sessions starting at once can't
-# run half of one. A new build deletes older launchers and leftover build files, except any still
-# running (Windows refuses) and those under a minute old (another session's build).
+# Builds $launcher in $dir (both set in the setup below), under a name of its own and then renamed,
+# so two sessions starting at once can't run half of one. It then deletes older launchers and
+# leftover build files, except any still running (Windows refuses) and those under a minute old
+# (another session's build). The launcher is named after a hash of all of this, source, manifest
+# and compiler options, so a change to any of them builds a new one.
 # shellcheck disable=SC2016 # PowerShell's $ variables, not the shell's
-setup='$ProgressPreference = "SilentlyContinue"
-$dir = "$env:ProgramFiles\vcarve-mcp"
-$launcher = Join-Path $dir "'"$launcher"'"
-if (-not (Test-Path $launcher)) {
-  try {
+launcher_build='try {
     New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null
     $build = "$dir\build-$PID"
     Set-Content -Encoding UTF8 "$build.manifest" -ErrorAction Stop @"
@@ -148,11 +144,21 @@ if (-not (Test-Path $launcher)) {
     Add-Type -CompilerParameters $options -ErrorAction Stop -TypeDefinition @"
 '"$launcher_src"'
 "@
-    Move-Item "$build.exe" $launcher -ErrorAction SilentlyContinue
+    Move-Item "$build.exe" $launcher -ErrorAction SilentlyContinue -ErrorVariable moveError
+    if (-not (Test-Path $launcher)) { throw "$moveError" }
   } catch { "error=" + ("$_" -replace "\s+", " ") }
   Remove-Item "$build.*" -Force -ErrorAction SilentlyContinue
   Get-ChildItem $dir | Where-Object { $_.FullName -ne $launcher -and $_.LastWriteTime -lt (Get-Date).AddMinutes(-1) } |
-    Remove-Item -Force -ErrorAction SilentlyContinue
+    Remove-Item -Force -ErrorAction SilentlyContinue'
+launcher="vcarve-mcp-$(printf '%s' "$launcher_build" | shasum -a 256 | cut -c1-12).exe"
+
+# Run in the VM before the bridge: build the launcher if it's missing, end orphans, count bridges.
+# shellcheck disable=SC2016 # PowerShell's $ variables, not the shell's
+setup='$ProgressPreference = "SilentlyContinue"
+$dir = "$env:ProgramFiles\vcarve-mcp"
+$launcher = Join-Path $dir "'"$launcher"'"
+if (-not (Test-Path $launcher)) {
+  '"$launcher_build"'
 }
 $reap = $'"$reap_on"'
 $live = @('"$live"')
@@ -185,7 +191,10 @@ if [ -n "$build_error" ]; then
   echo "vcarve-mcp: couldn't build the bridge launcher in the $VM VM: $build_error" >&2
   exit 1
 fi
-# No count (PowerShell failed or timed out): start anyway; prlctl and the bridge report their own errors.
+# No count (PowerShell failed or timed out): start anyway, the launcher is usually there already. If
+# it isn't, prlctl fails; ending prlctl doesn't stop the build in the VM, so a reconnect finds it.
+[ -n "$running" ] ||
+  echo "vcarve-mcp: the setup in the $VM VM didn't finish; if the bridge doesn't start, reconnect the server" >&2
 if [ -n "$running" ] && [ "$running" -ge "$BRIDGE_LIMIT" ]; then
   echo "vcarve-mcp: $ACCOUNT is serving $running MCP bridges, its limit is $BRIDGE_LIMIT; disconnect Vectric-VCarve-Pro in another session, then reconnect this one" >&2
   exit 1

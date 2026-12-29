@@ -102,7 +102,10 @@ out="$(RUNIN="$T/stdin" run)"; rc=$?; kill "$LIVE"; wait "$LIVE" 2>/dev/null
 exe="$(grep -o 'vcarve-mcp-[0-9a-f]\{12\}\.exe' "$T/prlctl.log")"
 [ -n "$exe" ] && grep -qxF "\$launcher = Join-Path \$dir \"$exe\"" "$T/setup.ps1" && ok "builds the launcher it runs" || bad "launcher '$exe': $(grep 'launcher =' "$T/setup.ps1")"
 grep -qF '>detached</consoleAllocationPolicy>' "$T/setup.ps1" && grep -qF 0x08000000 "$T/setup.ps1" &&
-  ok "neither the launcher nor the bridge gets a console window" || bad "launcher: $(cat "$T/setup.ps1")"
+  grep -qF 'startup.flags = 0x100;' "$T/setup.ps1" &&
+  ok "no console window, and the bridge gets the launcher's stdin and stdout" || bad "launcher: $(cat "$T/setup.ps1")"
+grep -qF 'Move-Item "$build.exe" $launcher ' "$T/setup.ps1" && grep -qF 'if (-not (Test-Path $launcher)) { throw' "$T/setup.ps1" &&
+  ok "a launcher that isn't there after the build is an error" || bad "build check: $(grep -A1 Move-Item "$T/setup.ps1")"
 awk '/-TypeDefinition @"/ { on = 1; next } /^"@/ { on = 0 } on' "$T/setup.ps1" | grep -q '[$`]' &&
   bad "launcher source has a character PowerShell expands" || ok "PowerShell leaves the launcher source as it is"
 grep "^\$live = " "$T/setup.ps1" | grep -qF "'4242.0badf00d'" && ok "tells the VM which owners are alive" || bad "live owners: $(grep 'live =' "$T/setup.ps1")"
@@ -112,6 +115,28 @@ grep -q 'CommandLine -match "VCARVE_MCP_OWNER=' "$T/setup.ps1" && grep -qF -- '$
 if command -v pwsh >/dev/null 2>&1; then
   errs="$(SETUP_PS1="$T/setup.ps1" pwsh -NoProfile -NonInteractive -Command '$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:SETUP_PS1, [ref]$null, [ref]$e); ($e | ForEach-Object { $_.Message }) -join "; "' 2>&1)"
   [ -z "$errs" ] && ok "the setup script parses" || bad "setup parse: $errs"
+  # The C# is only a string to the parser, so compile it too.
+  awk '/-TypeDefinition @"/ { on = 1; next } /^"@/ { on = 0 } on' "$T/setup.ps1" > "$T/launcher.cs"
+  errs="$(LAUNCHER_CS="$T/launcher.cs" pwsh -NoProfile -NonInteractive -Command 'try { Add-Type -TypeDefinition (Get-Content -Raw $env:LAUNCHER_CS) -ErrorAction Stop; if (-not [VCarveMcpLauncher]) { "no class" } } catch { "$_" }' 2>&1)"
+  [ -z "$errs" ] && ok "the launcher compiles" || bad "launcher compile: $errs"
+  # The setup against made-up processes, the launcher already built.
+  cat > "$T/reap-test.ps1" <<'PS1'
+$now = Get-Date
+function row($id, $parent, $name, $age, $line) {
+  [pscustomobject]@{ ProcessId = $id; ParentProcessId = $parent; Name = $name; CreationDate = $now.AddSeconds(-$age); CommandLine = $line } }
+$rows = @(
+  (row 10 1 "vcarve-mcp-0.exe" 300 "x VCARVE_MCP_OWNER=1.dead bridge"), (row 11 10 "McpBridge.exe" 300 "bridge")
+  (row 20 1 "vcarve-mcp-0.exe" 300 "x VCARVE_MCP_OWNER=4242.0badf00d bridge"), (row 21 20 "McpBridge.exe" 300 "bridge")
+  (row 30 1 "vcarve-mcp-0.exe" 5 "x VCARVE_MCP_OWNER=2.dead bridge"), (row 31 30 "McpBridge.exe" 5 "bridge")
+  (row 40 1 "findstr.exe" 300 "x VCARVE_MCP_OWNER=3.dead bridge"), (row 50 1 "McpBridge.exe" 300 "bridge"))
+function Get-CimInstance { $rows }
+function Test-Path { $true }
+function Wait-Process { param($Id, $Timeout, $ErrorAction) Write-Output "waited=$Id" }
+function taskkill { Write-Host "ended=$($args[-1])" }
+. $env:SETUP_PS1
+PS1
+  got="$(SETUP_PS1="$T/setup.ps1" pwsh -NoProfile -NonInteractive -File "$T/reap-test.ps1" 2>&1 | tr '\n' ' ')"
+  [ "$got" = "ended=10 waited=11 bridges=4 " ] && ok "ends the dead owner's bridge and no other" || bad "cleanup: $got"
 fi
 # No process list: every owner would look dead, so nothing is ended.
 mkdir -p "$T/noproc"; printf '#!/bin/sh\nexit 1\n' > "$T/noproc/ps"; chmod +x "$T/noproc/ps"
@@ -127,5 +152,5 @@ out="$(PRLCTL_STUB_ERROR='access denied' run)"; rc=$?
   ok "launcher build fails: says why" || bad "build error: rc=$rc $out"
 # A setup that hangs: the bridge still starts, within the 10 s it's given.
 : > "$T/prlctl.log"; s0=$(date +%s); out="$(PRLCTL_STUB_HANG=1 run)"; rc=$?; s1=$(date +%s)
-[ "$rc" -eq 0 ] && grep -qx -- --current-user "$T/prlctl.log" && [ $((s1 - s0)) -le 13 ] && ok "hung setup: gives up, starts the bridge" || bad "hung setup: rc=$rc $((s1 - s0)) s $out"
+[ "$rc" -eq 0 ] && grep -qx -- --current-user "$T/prlctl.log" && [ $((s1 - s0)) -le 13 ] && printf '%s' "$out" | grep -q "didn't finish; if the bridge doesn't start, reconnect" && ok "hung setup: gives up, starts the bridge" || bad "hung setup: rc=$rc $((s1 - s0)) s $out"
 exit "$FAIL"
