@@ -26,7 +26,7 @@ h1 { flex: 1 1 auto; margin: 0; font-size: 26px; line-height: 1.1; font-weight: 
 #find_ { flex: 0 1 270px; min-width: 150px; padding: 7px 11px; background: var(--mat-deep); border: 1px solid var(--line); border-radius: 6px }
 #find_::placeholder { color: var(--dim); opacity: 1 }
 
-.sheet { columns: 340px 4; column-gap: 30px; max-width: 1500px }
+.sheet { columns: 340px; column-gap: 30px }
 section { break-inside: avoid; margin: 0 0 20px; padding-left: 10px; border-left: 4px solid transparent; margin-left: -14px }
 section:target { border-color: var(--c) }
 h2 { margin: 0 0 2px; font-size: 18px; font-weight: 700; color: var(--c) }
