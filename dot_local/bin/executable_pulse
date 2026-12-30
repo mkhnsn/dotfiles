@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Show a long command on the SidePulse lights: working, then green, or red if it failed.
+"""Show a long command on the SidePulse lights: working, then a green flash, or red if it failed.
 
   pulse run [--name NAME] <command> [args...]   run it and exit with its status
-  pulse clear                                   turn off the red from failed commands
+  pulse clear                                   turn off the red from a failed command now
 
 The command is reported to the SidePulse app (mac-setup's sidepulse step) as a session of its
-own, so it shares the lights with Claude Code sessions. Ctrl-C clears it. Red also clears when
-the next `pulse run` starts. Without the app, the command just runs.
+own, so it shares the lights with Claude Code sessions. The green flash shows even while they work.
+Red clears after a minute, or when the next `pulse run` starts. Ctrl-C shows neither. Without the
+app, the command just runs.
 """
 import json
 import os
@@ -15,11 +16,15 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
 # The app drops a session it hasn't heard from for an hour.
 HEARTBEAT = float(os.environ.get("PULSE_HEARTBEAT", 1800))
+FLASH = float(os.environ.get("PULSE_FLASH", 3))  # seconds of green
+RED = float(os.environ.get("PULSE_RED", 60))  # seconds of red
+GREEN = "#00FF00 80ms cosine"
 SIDEPULSE = Path.home() / ".local/bin/sidepulse"
 FAILED = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "pulse/failed"
 
@@ -48,10 +53,90 @@ def report(session, event, **fields):
         pass
 
 
+def turn_off(session):
+    report(session, "Interrupt")
+    try:
+        (FAILED / session).unlink()
+    except OSError:  # already gone, or the folder isn't writable
+        pass
+
+
 def clear():
     for mark in FAILED.glob("pulse-*"):
-        report(mark.name, "Interrupt")
-        mark.unlink(missing_ok=True)
+        turn_off(mark.name)
+
+
+def in_background(work, *args):
+    """Run work in a process of its own, so the command's exit isn't delayed. False if it can't."""
+    if not os.access(SIDEPULSE, os.X_OK):
+        return True
+    try:
+        if os.fork():
+            return True
+    except OSError:
+        return False
+    try:
+        os.setsid()
+        for number in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, signal.SIG_DFL)
+        # Let go of the terminal and any pipe, or whatever reads the command's output would wait.
+        null = os.open(os.devnull, os.O_RDWR)
+        for number in range(3):
+            os.dup2(null, number)
+        for number in os.listdir("/dev/fd"):
+            if int(number) > 2:
+                try:
+                    os.close(int(number))
+                except OSError:  # the one listdir used
+                    pass
+        work(*args)
+    finally:
+        os._exit(0)
+
+
+def write(*args):
+    return subprocess.run([SIDEPULSE, "write", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          timeout=5, cwd="/")
+
+
+def flash():
+    """Show green over whatever the app shows. It puts its own state back at its next update."""
+    try:
+        # The app says so only when it's running and drives the lights; otherwise green would stay on.
+        if "will restore it" not in write("--dry-run", GREEN).stderr:
+            return
+        end = time.monotonic() + FLASH
+        while time.monotonic() < end:  # a working agent's next event brings its state back, so repeat
+            write(GREEN)
+            time.sleep(0.25)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def succeed(session):
+    flash()
+    report(session, "Stop")  # also makes the app put its own state back
+
+
+def fail(session, code):
+    mark = FAILED / session
+    try:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.touch()
+        marked = True
+    except OSError:
+        marked = False
+    report(session, "StopFailure", error_details=f"exit {code}")
+    if marked and not mark.exists():  # cleared while the red was on its way
+        turn_off(session)
+    elif not in_background(expire, session, marked):
+        turn_off(session)
+
+
+def expire(session, marked):
+    time.sleep(RED)
+    if not marked or (FAILED / session).exists():
+        turn_off(session)
 
 
 def title(command):
@@ -101,16 +186,12 @@ def run(command, name):
     if code < 0:
         code = 128 - code
     if code == 0:
-        report(session, "Stop")
+        if not in_background(succeed, session):
+            report(session, "Stop")
     elif interrupted or code in [128 + n for n in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGHUP)]:
         report(session, "Interrupt")
     else:
-        report(session, "StopFailure", error_details=f"exit {code}")
-        try:
-            FAILED.mkdir(parents=True, exist_ok=True)
-            (FAILED / session).touch()
-        except OSError:
-            pass
+        fail(session, code)
     return code
 
 
