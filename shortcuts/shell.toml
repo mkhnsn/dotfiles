@@ -3,7 +3,7 @@ tab = "Shell"
 order = 6
 apps = ["com.mitchellh.ghostty", "com.apple.Terminal"]
 source = "dot_config/shell/functions.zsh and aliases.zsh"
-checked = "2026-12-29"
+checked = "the dotfiles, 2026-12-29"
 
 [[section]]
 id = "projects"

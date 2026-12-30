@@ -4,7 +4,7 @@ order = 5
 apps = ["com.mitchellh.ghostty", "com.apple.Terminal"]
 opens = true
 source = "dot_config/tmux/portable.conf and tmux.conf; https://man.openbsd.org/tmux"
-checked = "2026-12-29"
+checked = "the dotfiles, 2026-12-29"
 
 [[section]]
 id = "tabs"
@@ -54,7 +54,7 @@ essential = true
 
 [[section.shortcut]]
 keys = ["C-a h", "C-a j", "C-a k", "C-a l"]
-action = "Move left / down / up / right"
+action = "Move to a split"
 names = ["Move left", "Move down", "Move up", "Move right"]
 essential = true
 
@@ -147,4 +147,4 @@ action = "Type a command"
 
 [[section.shortcut]]
 keys = ["C-a C-a"]
-action = "Send C-a to a tmux inside this one"
+action = "Send C-a to an inner tmux"

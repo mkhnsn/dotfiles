@@ -174,7 +174,7 @@ action = "Quote"
 
 [[section.shortcut]]
 keys = ["⇧⌘7", "⇧⌘8"]
-action = "Numbered / bulleted list"
+action = "Number / bullet list"
 names = ["Numbered list", "Bulleted list"]
 
 [[section]]

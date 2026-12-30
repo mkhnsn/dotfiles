@@ -3,7 +3,8 @@
 title = "KiCad Schematic Editor"
 tab = "KiCad schematic"
 order = 2
-apps = ["org.kicad.eeschema"]
+apps = ["org.kicad.eeschema", "org.kicad.kicad"]
+window = "Schematic Editor"
 source = "https://gitlab.com/kicad/code/kicad/-/blob/10.0.8/eeschema/tools/sch_actions.cpp"
 checked = "KiCad 10.0.8, 2026-12-29"
 
@@ -111,7 +112,7 @@ name = "Edit"
 [[section.shortcut]]
 keys = ["E"]
 action = "Properties"
-label = "Properties"
+label = "Props"
 essential = true
 
 [[section.shortcut]]
@@ -123,12 +124,12 @@ essential = true
 [[section.shortcut]]
 keys = ["U"]
 action = "Reference"
-label = "Reference"
+label = "Ref"
 
 [[section.shortcut]]
 keys = ["F"]
 action = "Footprint"
-label = "Footprint"
+label = "FP"
 essential = true
 
 [[section.shortcut]]
@@ -236,7 +237,7 @@ action = "Select whole connection"
 [[section.shortcut]]
 keys = ["D"]
 action = "Open datasheet"
-label = "Datasheet"
+label = "Data"
 essential = true
 
 [[section.shortcut]]

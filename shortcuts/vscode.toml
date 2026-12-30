@@ -40,7 +40,7 @@ action = "Go to line"
 [[section.shortcut]]
 keys = ["F12"]
 action = "Go to definition"
-label = "Definition"
+label = "Go to def"
 essential = true
 
 [[section.shortcut]]
@@ -69,7 +69,7 @@ action = "Select every match"
 
 [[section.shortcut]]
 keys = ["⌥⌘↑", "⌥⌘↓"]
-action = "Add cursor above / below"
+action = "Cursor above / below"
 names = ["Add cursor above", "Add cursor below"]
 
 [[section.shortcut]]
@@ -152,7 +152,7 @@ action = "Split editor"
 
 [[section.shortcut]]
 keys = ["⌘K ⌘←", "⌘K ⌘→"]
-action = "Focus editor left / right"
+action = "Focus left / right"
 names = ["Focus editor left", "Focus editor right"]
 
 [[section.shortcut]]
@@ -188,7 +188,7 @@ label = "Debug"
 [[section.shortcut]]
 keys = ["F9"]
 action = "Breakpoint on or off"
-label = "Breakpoint"
+label = "Break"
 
 [[section.shortcut]]
 keys = ["F10", "F11"]

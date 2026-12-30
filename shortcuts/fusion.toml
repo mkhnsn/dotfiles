@@ -20,7 +20,7 @@ essential = true
 [[section.shortcut]]
 keys = ["R"]
 action = "Rectangle, corner to corner"
-label = "Rectangle"
+label = "Rect"
 essential = true
 
 [[section.shortcut]]
@@ -32,7 +32,7 @@ essential = true
 [[section.shortcut]]
 keys = ["D"]
 action = "Dimension"
-label = "Dimension"
+label = "Dim"
 essential = true
 
 [[section.shortcut]]
@@ -97,7 +97,7 @@ essential = true
 [[section.shortcut]]
 keys = ["A"]
 action = "Appearance"
-label = "Appearance"
+label = "Look"
 
 [[section.shortcut]]
 keys = ["⌘B"]
@@ -140,7 +140,7 @@ label = "Window"
 [[section.shortcut]]
 keys = ["2"]
 action = "Select freeform"
-label = "Freeform"
+label = "Lasso"
 
 [[section.shortcut]]
 keys = ["3"]
@@ -160,7 +160,7 @@ essential = true
 [[section.shortcut]]
 keys = ["V"]
 action = "Show or hide"
-label = "Show/hide"
+label = "Show or hide"
 essential = true
 
 [[section.shortcut]]

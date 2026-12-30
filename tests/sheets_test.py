@@ -2,7 +2,7 @@
 python3 -I tests/sheets_test.py
 
 The app files here are made up; the real ones only have to pass `sheets check`."""
-import importlib.machinery, importlib.util, os, shutil, subprocess, sys, tempfile, unittest
+import html, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEETS = os.path.join(REPO, "dot_local/bin/executable_sheets")
@@ -35,7 +35,7 @@ TRIGGERS = '''
 [[trigger]]
 name = "mic-mute"
 group = "Calls"
-action = "Mic: toggle mute"
+action = "Mic: toggle mute (all apps)"
 keys = ["⌃⌥⇧⌘M", "⌃⌥⌘M", "F13"]
 
 [[trigger]]
@@ -161,7 +161,7 @@ class Problems(Source):
 
     def test_a_plain_key_needs_a_label_that_fits(self):
         self.assertProblem("label", PAINT.replace('label = "Line"\n', ""))
-        self.assertProblem("too long", PAINT.replace('label = "Line"', 'label = "Construction"'))
+        self.assertProblem("too long", PAINT.replace('label = "Line"', 'label = "Rectangle"'))  # 9: too wide for a key
         self.assertProblem("too long", PAINT.replace('label = "Line"', 'label = "One two three four five"'))
 
     def test_other_keys_need_no_label(self):
@@ -241,7 +241,189 @@ class Pages(Source):
                           ("app-menus", "In most apps")])
         rows = self.rows(mac)
         self.assertEqual(rows["Mic: toggle mute"]["keys"], ["⌃⌥⇧⌘M", "⌃⌥⌘M"])  # two at most
+        self.assertEqual(rows["Mic: toggle mute"]["when"], "all apps")  # the aside goes on its own line
         self.assertIn("Left half", rows)  # "Window: " only repeats the section's name
+
+
+class Build(Source):
+    """The site: read the written files, not how they're made."""
+    def build(self, *files):
+        for name, text in files or [("paint", PAINT)]:
+            self.write(f"shortcuts/{name}.toml", text)
+        shutil.copytree(os.path.join(REPO, "shortcuts/site"), os.path.join(self.src, "shortcuts/site"), dirs_exist_ok=True)
+        self.out = os.path.join(self.src, "out")
+        sheets.build(self.src, self.out)
+
+    def read(self, path):
+        with open(os.path.join(self.out, path), encoding="utf-8") as f:
+            return f.read()
+
+    def text(self, path):
+        """The page's words, tags dropped."""
+        return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", self.read(path))))
+
+    def test_a_page_for_each_app_and_the_mac(self):
+        self.build(("paint", PAINT), ("draw", PAINT.replace("order = 1", "order = 2").replace("com.example.paint", "com.example.draw")))
+        for id_ in ("paint", "draw", "mac"):
+            page = self.read(f"{id_}/index.html")
+            for other in ("paint", "draw", "mac"):
+                self.assertIn(f'href="../{other}/"', page)
+            self.assertEqual(page.count('aria-current="page"'), 1)
+        self.assertIn("Draw a line", self.text("paint/index.html"))
+
+    def test_the_root_lists_the_pages_first_one_first(self):
+        self.build(("zebra", PAINT), ("apple", PAINT.replace("order = 1", "order = 2").replace("com.example.paint", "com.example.b")))
+        self.assertEqual(re.findall(r'href="([a-z-]+)/"', self.read("index.html")), ["zebra", "apple", "mac"])
+
+    def test_nothing_is_addressed_from_the_domain_root(self):
+        self.build()  # the site lives under /dotfiles/
+        for path in ("index.html", "paint/index.html", "sheet.js", "sw.js"):
+            self.assertNotRegex(self.read(path), r"""(href|src)=["']/|["']/(sheet|sw)\.""")
+        for asset in re.findall(r'(?:href|src)="(\.\./[^"]+\.(?:css|js))"', self.read("paint/index.html")):
+            self.assertTrue(os.path.exists(os.path.join(self.out, "paint", asset)), asset)
+
+    def test_text_cant_become_markup(self):
+        self.build(("paint", PAINT + shortcut("['⌘<']", "</script><b>&") + '\nwhen = "a \\"quoted\\" <i>"\n'))
+        page = self.read("paint/index.html")
+        self.assertNotIn("</script><b>", page)
+        self.assertNotIn("<i>", page.split("<main", 1)[1].replace("<i></i>", ""))
+        self.assertIn('</script><b>&', self.text("paint/index.html") + html.unescape(page))
+
+    def test_section_links(self):
+        self.build()
+        page = self.read("paint/index.html")
+        self.assertIn('id="draw"', page)
+        self.assertIn('href="#draw"', page)
+        self.assertIn("https://mkhnsn.github.io/dotfiles/paint/", page)
+
+    def test_rows_say_when_and_who_has_the_key(self):
+        self.build(("paint", PAINT + shortcut('["⇧⌘V"]', "Paste plain", 'when = "in a text box"')))
+        self.assertIn("in a text box", self.text("paint/index.html"))
+        self.assertIn("Raycast has this key", self.text("paint/index.html"))
+
+    def test_caps(self):
+        self.build(("paint", PAINT + shortcut('["C-a h", "C-a j"]', "Move") + shortcut('["⌃⌥⇧⌘Q"]', "Quit it")
+                    + shortcut('["⇧⎋"]', "Stop")))
+        words = self.text("paint/index.html")
+        self.assertIn("⌃ A h / j", words)  # the shared first step once
+        self.assertIn("Hyper Q", words)
+        self.assertIn("Esc", words)
+
+    def test_windows_modifiers(self):
+        self.build(("paint", 'platform = "windows"\n' + PAINT + shortcut('["⌃⇧S"]', "Save as")))
+        self.assertIn("Ctrl Shift S", self.text("paint/index.html"))
+
+    def key(self, legend):
+        return re.search(rf'<button[^>]*data-key="{re.escape(html.escape(legend))}".*?</button>', self.read("paint/index.html"), re.S)
+
+    def test_keyboard(self):
+        self.build(("paint", PAINT + shortcut('["⇧L"]', "Lock") + shortcut('["`", "~"]', "Net", 'label = "Net"')
+                    + shortcut('["+"]', "Next", 'label = "Layer"') + shortcut('["⌘<"]', "Router")
+                    + shortcut('["Space"]', "Zero", 'label = "Zero"') + shortcut('["↑"]', "Up", 'label = "Up"')))
+        self.assertIn("Line", self.key("L").group())
+        self.assertEqual(self.key("L").group().count("<u"), 1)  # ⇧L is a dot
+        for legend, label in (("`", "Net"), ("+", "Layer"), ("Space", "Zero"), ("↑", "Up")):
+            self.assertIn(label, self.key(legend).group())
+        self.assertIsNotNone(self.key(","))  # < is on the , key
+        self.assertIsNone(self.key("K"))  # nothing on it: not a button
+
+    def test_a_key_with_two_jobs_shows_the_essential_one(self):
+        self.build(("paint", PAINT + 'when = "drawing"\n'
+                    + shortcut('["L"]', "Lock", 'label = "Lock"\nessential = true\nwhen = "not drawing"')))
+        self.assertIn("<span>Lock</span>", self.key("L").group())
+
+    def test_dots_show_each_section_once(self):
+        self.build(("paint", PAINT + shortcut('["⇧L"]', "Lock") + shortcut('["⌥L"]', "Loop")))
+        self.assertEqual(self.key("L").group().count("<u"), 1)
+
+    def test_essentials_only_needs_essentials(self):
+        self.build(("paint", PAINT + "essential = true\n"))
+        self.assertIn('id="essential"', self.read("paint/index.html"))
+        self.assertNotIn('id="essential"', self.read("mac/index.html"))
+
+    def test_a_page_of_sequences_has_no_keyboard(self):
+        self.build(("paint", HEAD + SECTION + shortcut('["C-a c"]', "New tab")))
+        self.assertNotIn('class="board"', self.read("paint/index.html"))
+
+    def test_the_offline_copy_covers_every_file_and_changes_with_them(self):
+        self.build()
+        before = self.read("sw.js")
+        listed = json.loads(re.search(r"const FILES = (\[.*?\]);", before).group(1))
+        self.assertEqual(sorted(listed), ["./", "mac/", "paint/", "sheet.css", "sheet.js"])
+        self.build(("paint", PAINT.replace("Draw a line", "Draw a curve")))
+        self.assertNotEqual(self.read("sw.js"), before)
+        again = self.read("sw.js")
+        self.build(("paint", PAINT.replace("Draw a line", "Draw a curve")))
+        self.assertEqual(self.read("sw.js"), again)
+
+
+class Open(Source):
+    SITE = "https://mkhnsn.github.io/dotfiles/"
+
+    def setUp(self):
+        super().setUp()
+        self.bin = os.path.join(self.src, "bin")
+        os.makedirs(self.bin)
+        self.stub("open", f'printf "%s\\n" "$@" > {self.src}/opened')
+        self.stub("osascript", "exit 1")
+        self.write("shortcuts/paint.toml", PAINT)
+        self.front("com.example.paint")
+
+    def stub(self, name, body):
+        p = os.path.join(self.bin, name)
+        with open(p, "w") as f:
+            f.write(f"#!/bin/sh\n{body}\n")
+        os.chmod(p, 0o755)
+
+    def front(self, bundle):
+        self.stub("lsappinfo", f"""case "$*" in front) echo ASN:0x1 ;; *bundleid*) echo 'bundleID="{bundle}"' ;; esac""")
+
+    def open(self, *args, python=sys.executable, path=None):
+        env = {"HOME": self.src, "PATH": path or self.bin + ":" + os.environ["PATH"], "CHEZMOI_SOURCE_DIR": self.src}
+        return subprocess.run([python, SHEETS, "open", *args], capture_output=True, text=True, env=env)
+
+    def assertOpens(self, address, *args, **kw):
+        r = self.open(*args, **kw)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(self.src, "opened")) as f:
+            self.assertEqual(f.read().split("\n")[:-1], ["-na", "Google Chrome", "--args", f"--app={self.SITE}{address}"])
+
+    def test_a_page_and_a_section(self):
+        self.assertOpens("paint/", "paint")
+        self.assertOpens("paint/#draw", "paint#draw")
+        self.assertOpens("mac/#calls", "mac#calls")
+
+    def test_the_app_in_front_or_the_root(self):
+        self.assertOpens("paint/")
+        self.front("com.example.nothing")
+        self.assertOpens("")
+
+    def test_the_page_that_opens_when_apps_share_one(self):
+        self.write("shortcuts/other.toml", "opens = true\n" + PAINT.replace("order = 1", "order = 2"))
+        self.assertOpens("other/")
+
+    def test_the_window_title_picks_the_page(self):
+        self.write("shortcuts/paint.toml", 'opens = true\nwindow = "Canvas"\n' + PAINT)
+        self.write("shortcuts/other.toml", 'window = "Layers"\n' + PAINT.replace("order = 1", "order = 2"))
+        self.stub("osascript", 'echo "a file — Layers"')
+        self.assertOpens("other/")
+        self.stub("osascript", "exit 1")  # no Accessibility access: the page that opens
+        self.assertOpens("paint/")
+
+    def test_unknown_names_list_the_known_ones(self):
+        for arg, words in (("pain", "paint"), ("paint#drew", "draw")):
+            r = self.open(arg)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(words, r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(self.src, "opened")))
+
+    def test_a_broken_file_doesnt_stop_the_others(self):
+        self.write("shortcuts/other.toml", "title = ")
+        self.assertOpens("paint/")
+
+    @unittest.skipUnless(os.path.exists("/opt/homebrew/bin/python3"), "needs macOS with Homebrew's Python")
+    def test_opens_from_btts_bare_path(self):
+        self.assertOpens("paint/", python="/usr/bin/python3", path=self.bin + ":/usr/bin:/bin")
 
 
 class Command(Source):

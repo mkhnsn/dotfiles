@@ -3,7 +3,9 @@
 title = "KiCad PCB Editor"
 tab = "KiCad PCB"
 order = 1
-apps = ["org.kicad.pcbnew"]
+apps = ["org.kicad.pcbnew", "org.kicad.kicad"]
+window = "PCB Editor"
+opens = true
 source = "https://gitlab.com/kicad/code/kicad/-/blob/10.0.8/pcbnew/tools/pcb_actions.cpp"
 checked = "KiCad 10.0.8, 2026-12-29"
 
@@ -89,7 +91,7 @@ name = "Edit"
 [[section.shortcut]]
 keys = ["E"]
 action = "Properties"
-label = "Properties"
+label = "Props"
 essential = true
 
 [[section.shortcut]]

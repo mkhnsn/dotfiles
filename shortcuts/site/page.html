@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d3a63">
+<title>{{title}} shortcuts</title>
+<link rel="stylesheet" href="../sheet.css">
+<script src="../sheet.js" defer></script>
+</head>
+<body data-page="{{id}}">
+<nav aria-label="Apps">{{apps}}</nav>
+<main>
+<div class="bar">
+<h1>{{title}}</h1>
+{{toggles}}<input type="search" id="find" aria-label="Find a command" placeholder="Find a command" autocomplete="off" spellcheck="false">
+</div>
+{{board}}<div class="sheet">
+{{sections}}</div>
+<p id="none" role="status" hidden></p>
+</main>
+<footer>
+<p>Link to this page: <a class="link" href="{{url}}">{{url}}</a></p>
+{{checked}}</footer>
+</body>
+</html>

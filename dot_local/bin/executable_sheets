@@ -5,7 +5,13 @@ The list is shortcuts/<app>.toml in the dotfiles. The Mac page has no file: it's
 macos/btt/triggers.toml and macos/shortcuts.toml. A section can name aliases from
 dot_config/shell/aliases.zsh to list what they run.
 
-  sheets check    the files are valid (make test runs this); warns about keys the Mac takes
+  sheets open [app[#section]]   open a page in its own Chrome window; with no app, the page for
+                          the app in front, or the one viewed last when it has none
+  sheets build [folder]   write the site (default: ~/.cache/sheets), to look at a change
+  sheets check            the files are valid (make test runs this); warns about keys the Mac takes
+
+The site is shortcuts/site/ filled in from the list. Pushing to main publishes it (GitHub Pages,
+.github/workflows/sheets.yml).
 
 An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-design.md):
 
@@ -13,6 +19,7 @@ An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-desig
   order            its place in that row
   apps             bundle IDs its hints show in, and that open this page
   opens            true on the one page that opens, when several list the same app
+  window           text in the window's title that picks this page over the one that opens
   platform         "windows" shows modifiers as Ctrl, Alt and Shift
   source, checked  where the keys come from, and the version they were checked against
   [[section]]      id (its link, never changed), name, aliases (optional)
@@ -27,7 +34,7 @@ An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-desig
 
 Python 3.11+ standard library only (tomllib).
 """
-import os, re, subprocess, sys
+import hashlib, html, importlib.machinery, importlib.util, json, os, re, subprocess, sys
 
 try:
     import tomllib
@@ -44,13 +51,25 @@ MODS = "⌃⌥⇧⌘"  # the order they're written in
 NAMED = {"Space", "↩", "⇥", "⌫", "⎋", "⇪", "←", "→", "↑", "↓", "Home", "End", "PgUp", "PgDn", "Ins", "Del",
          *(f"F{n}" for n in range(1, 21))}
 MOUSE = {"Click", "Double-click", "Right-click", "Middle-click", "Drag", "Middle-drag", "Scroll"}
-LABEL_LINE, LABEL_LINES = 10, 2  # what fits on a drawn key
+LABEL_LINE, LABEL_LINES = 8, 2  # what fits on a drawn key
 OWNER_NAMES = {"btt": "BetterTouchTool", "macos": "macOS", "macos-default": "macOS", "alttab": "AltTab",
                "raycast": "Raycast", "bartender": "Bartender", "app-menus": "In most apps"}
+SITE = "https://mkhnsn.github.io/dotfiles/"
+COLORS = 6  # .c0 to .c5 in sheet.css, in section order
+WINDOWS = {"⌃": "Ctrl", "⌥": "Alt", "⇧": "Shift", "⌘": "Win"}
+SPOKEN = {"⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "↩": "Return", "⇥": "Tab", "⌫": "Delete",
+          "⎋": "Escape", "⇪": "Caps Lock", "←": "Left", "→": "Right", "↑": "Up", "↓": "Down"}
+SHOWN = {"⎋": "Esc", "⇥": "Tab", "↩": "Return", "⇪": "Caps"}  # clearer than their glyphs
+# The keyboard picture (US): the keys of each row, "=2" its width when not 1. "" is a gap.
+BOARD = [r.split(" ") for r in (
+    "⎋ F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Del=2 Home", "` 1 2 3 4 5 6 7 8 9 0 - + ⌫=2 PgUp",
+    "⇥=1.5 Q W E R T Y U I O P [ ] \\=1.5 PgDn", "⇪=1.75 A S D F G H J K L ; ' ↩=2.25 End",
+    "⇧=2.25 Z X C V B N M , . / ⇧=1.75 ↑ =1", "⌃=1.25 ⌥=1.25 ⌘=1.25 Space=6.25 ⌘=1.5 ⌥=1.5 ← ↓ →")]
+SHIFTED = dict(zip('~!@#$%^&*()_={}|:"<>?', "`1234567890-+[]\\;',./"))  # typed with ⇧: the key it's on
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
 ALIAS = re.compile(r"""^\s*alias\s+([A-Za-z0-9_.+-]+)=(['"])(.*)\2\s*(?:#.*)?$""")
 APP_FIELDS = {"title": str, "tab": str, "order": int, "source": str, "checked": str,
-              "apps": list, "opens": bool, "platform": str, "section": list}
+              "apps": list, "opens": bool, "window": str, "platform": str, "section": list}
 APP_NEEDS = ("title", "tab", "order", "source", "checked", "section")
 SECTION_FIELDS = {"id": str, "name": str, "aliases": list, "shortcut": list}
 SHORTCUT_FIELDS = {"keys": list, "command": str, "action": str, "names": list, "label": str,
@@ -118,12 +137,6 @@ def read_toml(path):
 def app_files(src):
     d = os.path.join(src, "shortcuts")
     return [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".toml")] if os.path.isdir(d) else []
-
-
-def load_apps(src):
-    """The app files, in page order. They must be valid (`problems`)."""
-    apps = [dict(read_toml(p), id=os.path.basename(p).removesuffix(".toml")) for p in app_files(src)]
-    return sorted(apps, key=lambda a: a["order"])
 
 
 def aliases(src):
@@ -242,9 +255,9 @@ def app_problems(app, known_aliases):
     return out
 
 
-def problems(src):
-    """(errors, warnings) in the app files, as text."""
-    errors, warnings, good = [], [], []
+def read_apps(src):
+    """(the valid app files in page order, what's wrong with the others)."""
+    errors, good = [], []
     known = aliases(src)
     for path in app_files(src):
         name = os.path.basename(path)
@@ -261,8 +274,14 @@ def problems(src):
             found.append("the file name must be lowercase letters, digits and dashes")
         errors += [f"{name}: {p}" for p in found]
         if not found:
-            good.append(dict(app, file=name))
-    orders, shared = {}, {}
+            good.append(dict(app, id=id_, file=name))
+    return sorted(good, key=lambda a: a["order"]), errors
+
+
+def problems(src):
+    """(errors, warnings) in the app files, as text."""
+    good, errors = read_apps(src)
+    warnings, orders, shared = [], {}, {}
     for app in good:
         if app["order"] in orders:
             errors.append(f"{app['file']}: {orders[app['order']]} has the same order, {app['order']}")
@@ -288,6 +307,8 @@ def mac_page(src):
     sections = {}
 
     def add(id_, name, shortcut):
+        if aside := re.fullmatch(r"(.+?) \((.+)\)", shortcut["action"]):
+            shortcut["action"], shortcut["when"] = aside.groups()
         sections.setdefault(id_, {"id": id_, "name": name, "shortcut": []})["shortcut"].append(shortcut)
 
     for t in triggers(src):
@@ -307,7 +328,7 @@ def pages(src):
     """Every page, ready to show: aliases filled in, and `taken` on a shortcut whose key belongs to
     something that works in every app."""
     taken, known = taken_keys(src), aliases(src)
-    out = load_apps(src)
+    out, _ = read_apps(src)
     for app in out:
         for sec in app["section"]:
             for s in sec.setdefault("shortcut", []):
@@ -316,6 +337,155 @@ def pages(src):
                     s["taken"] = owner
             sec["shortcut"] += [{"command": a, "action": known[a]} for a in sec.pop("aliases", [])]
     return out + [mac_page(src)]
+
+
+# ---- the site ----------------------------------------------------------------------------------
+
+esc = html.escape
+
+
+def caps(steps, windows=False):
+    """A combination as keycaps. All four modifiers are Mike's Hyper key (Caps Lock)."""
+    out, spoken = [], []
+    for step in steps:
+        mods = ["Hyper"] if step["mods"] == MODS else [WINDOWS[m] if windows else m for m in step["mods"]]
+        out += [*mods, step["key"]]
+        spoken += [SPOKEN.get(c, c) for c in (*mods, step["key"])]
+    return "".join(f"<kbd>{esc(SHOWN.get(c, c))}</kbd>" for c in out), " ".join(spoken)
+
+
+def board_key(steps):
+    """The key a combination is on in the keyboard picture, or None (sequences, the mouse, ranges)."""
+    if len(steps) != 1:
+        return None
+    key = SHIFTED.get(steps[0]["key"], steps[0]["key"])
+    return key if key in BOARD_KEYS else None
+
+
+def is_plain(steps):
+    return len(steps) == 1 and not steps[0]["mods"] and steps[0]["key"] not in SHIFTED
+
+
+BOARD_KEYS = {k.rpartition("=")[0] or k for row in BOARD for k in row}
+
+
+def name_of(s, i):
+    return s["names"][i] if "names" in s else s["action"]
+
+
+def keys_html(s, windows):
+    """A row's keys. Sequences that start the same show that part once (⌃A h / j / k / l)."""
+    if "command" in s:
+        return f"<kbd>{esc(s['command'])}</kbd>"
+    combos = [parse_keys(k) for k in s["keys"]]
+    shared = 0
+    if len(combos) > 1:
+        while all(len(c) > shared + 1 and c[:shared + 1] == combos[0][:shared + 1] for c in combos):
+            shared += 1
+    out = []
+    for i, steps in enumerate(combos):
+        shown, spoken = caps(steps[shared:], windows)
+        base = board_key(steps)
+        data = f' data-base="{esc(base)}" data-name="{esc(name_of(s, i))}"' if base else ""
+        if base and "when" in s:
+            data += f' data-when="{esc(s["when"])}"'
+        out.append(f'<span class="combo" role="img" aria-label="{esc(spoken)}"{data}>{shown}</span>')
+    first = ""
+    if shared:
+        shown, spoken = caps(combos[0][:shared], windows)
+        first = f'<span class="combo" role="img" aria-label="{esc(spoken)}">{shown}</span> '
+    return first + " / ".join(out)
+
+
+def row_html(s, section, windows):
+    notes = [s["when"]] if "when" in s else []
+    if "taken" in s:
+        notes.append(f"{s['taken']} has this key")
+    find = " ".join([s["action"], section["name"], s.get("label", ""), s.get("command", ""), *s.get("names", [])]).lower()
+    return (f'<div class="row" data-find="{esc(find)}"{" data-essential" if s.get("essential") else ""}>'
+            f'<span class="name">{esc(s["action"])}{"".join(f"<small>{esc(n)}</small>" for n in notes)}</span>'
+            f'<span class="keys">{keys_html(s, windows)}</span></div>\n')
+
+
+def board_html(app):
+    """The keyboard picture, or "" when nothing on the page is a single key press."""
+    on = {}
+    for n, sec in enumerate(app["section"]):
+        for s in sec["shortcut"]:
+            for i, keys in enumerate(s.get("keys", [])):
+                steps = parse_keys(keys)
+                if base := board_key(steps):
+                    on.setdefault(base, []).append((n % COLORS, is_plain(steps), s, name_of(s, i), caps(steps)[1]))
+    if not on:
+        return ""
+    rows = []
+    for row in BOARD:
+        out = []
+        for spec in row:
+            key, _, width = spec.rpartition("=") if "=" in spec else (spec, "", "1")
+            style = f' style="--w:{width}"' if width != "1" else ""
+            uses = on.get(key)
+            if not key:
+                out.append('<div class="gap"></div>')
+            elif not uses:
+                out.append(f'<div class="key"{style}><b>{esc(SHOWN.get(key, key))}</b></div>')
+            else:
+                plain = [u for u in uses if u[1] and "label" in u[2]]
+                plain = max(plain, key=lambda u: u[2].get("essential", False), default=None)  # the first, if tied
+                dots = "".join(f'<u class="c{c}"></u>' for c in dict.fromkeys(u[0] for u in uses if u is not plain))
+                says = ", ".join(f"{u[4]}: {u[3]}" for u in uses)
+                out.append(f'<button type="button" class="key{f" on c{plain[0]}" if plain else ""}" data-key="{esc(key)}"'
+                           f'{style} aria-label="{esc(says)}"><b>{esc(SHOWN.get(key, key))}</b>'
+                           + (f'<span>{esc(plain[2]["label"])}</span>' if plain else "")
+                           + (f'<span class="dots">{dots}</span>' if dots else "") + "</button>")
+        rows.append(f'<div class="krow">{"".join(out)}</div>')
+    return f'<div class="board" hidden>\n{chr(10).join(rows)}\n<div id="variants" hidden></div>\n</div>\n'
+
+
+def fill(template, **values):
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m.group(1)], template)
+
+
+def page_html(template, app, all_pages):
+    windows = app.get("platform") == "windows"
+    sections = "".join(
+        f'<section id="{esc(sec["id"])}" class="c{n % COLORS}">\n<h2><a href="#{esc(sec["id"])}">{esc(sec["name"])}</a></h2>\n'
+        + "".join(row_html(s, sec, windows) for s in sec["shortcut"]) + "</section>\n"
+        for n, sec in enumerate(app["section"]))
+    current = ' aria-current="page"'  # no backslash inside an f-string: macOS's Python 3.9 parses this file first
+    links = " ".join(f'<a href="../{p["id"]}/"{current if p is app else ""}>{esc(p["tab"])}</a>' for p in all_pages)
+    board = board_html(app)
+    toggles = '<label class="keyboard"><input type="checkbox" id="keyboard"> Keyboard</label>\n' if board else ""
+    if any(s.get("essential") for sec in app["section"] for s in sec["shortcut"]):
+        toggles += '<label><input type="checkbox" id="essential"> Essentials only</label>\n'
+    checked = f"<p>Keys checked against {esc(app['checked'])}</p>\n" if "checked" in app else ""
+    return fill(template, id=app["id"], title=esc(app["title"]), apps=links, sections=sections, board=board, checked=checked,
+                url=f"{SITE}{app['id']}/", toggles=toggles)
+
+
+def build(src, out):
+    """Write the site into the folder `out`."""
+    site = os.path.join(src, "shortcuts/site")
+
+    def template(name):
+        with open(os.path.join(site, name), encoding="utf-8") as f:
+            return f.read()
+
+    all_pages = pages(src)
+    files = {name: template(name) for name in ("sheet.css", "sheet.js")}
+    files["index.html"] = fill(template("index.html"), apps=" ".join(
+        f'<a href="{p["id"]}/">{esc(p["tab"])}</a>' for p in all_pages))
+    for p in all_pages:
+        files[f"{p['id']}/index.html"] = page_html(template("page.html"), p, all_pages)
+    worker = template("sw.js")
+    version = hashlib.sha256(json.dumps([files, worker], sort_keys=True).encode()).hexdigest()[:12]
+    listed = [f.removesuffix("index.html") or "./" for f in files]
+    files["sw.js"] = fill(worker, version=version, files=json.dumps(listed))
+    for name, text in files.items():
+        path = os.path.join(out, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
 
 
 # ---- commands ----------------------------------------------------------------------------------
@@ -331,12 +501,72 @@ def cmd_check(_):
         print(f"warning: {w}")
     if errors:
         sys.exit("\n".join(f"sheets: {e}" for e in errors))
-    apps = load_apps(src)
+    apps, _ = read_apps(src)
     n = sum(len(sec.get("shortcut", [])) + len(sec.get("aliases", [])) for a in apps for sec in a["section"])
     print(f"ok: {count(n, 'shortcut')} in {count(len(apps), 'app')}")
 
 
-COMMANDS = {"check": cmd_check}
+def hints_module():
+    """hints, next to this script: it knows the app in front."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    for name in ("hints", "executable_hints"):
+        path = os.path.join(here, name)
+        if os.path.exists(path):
+            sys.dont_write_bytecode = True  # no __pycache__ in ~/.local/bin
+            loader = importlib.machinery.SourceFileLoader("hints_mod", path)
+            mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("hints_mod", loader))
+            loader.exec_module(mod)
+            return mod
+    sys.exit("sheets: hints isn't next to sheets")
+
+
+def window_title():
+    """The front window's title, or "" (it needs Accessibility access, which BTT has)."""
+    try:
+        r = subprocess.run(["osascript", "-e", 'tell application "System Events" to get title of front window of '
+                            "(first process whose frontmost is true)"], capture_output=True, text=True, timeout=3)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def page_in_front(apps):
+    """The id of the page for the app in front, or None. KiCad's editors opened from its project
+    window all report the project's bundle ID, so `window` tells them apart."""
+    bundle = hints_module().front_app()[0]
+    mine = [a for a in apps if bundle in a.get("apps", [])]
+    if len(mine) > 1 and any("window" in a for a in mine):
+        title = window_title()
+        mine = [a for a in mine if "window" in a and a["window"] in title] or mine
+    return max(mine, key=lambda a: a.get("opens", False))["id"] if mine else None
+
+
+def cmd_open(args):
+    all_pages = pages(source_dir())
+    if args:
+        page, _, section = args[0].partition("#")
+        ids = {p["id"]: [s["id"] for s in p["section"]] for p in all_pages}
+        if page not in ids:
+            sys.exit(f"sheets: no page {page}; there are {', '.join(ids)}")
+        if section and section not in ids[page]:
+            sys.exit(f"sheets: no section {section} in {page}; there are {', '.join(ids[page])}")
+        address = f"{page}/" + (f"#{section}" if section else "")
+    else:
+        page = page_in_front(all_pages)
+        address = f"{page}/" if page else ""
+    sys.exit(subprocess.run(["open", "-na", "Google Chrome", "--args", f"--app={SITE}{address}"]).returncode)
+
+
+def cmd_build(args):
+    src, out = source_dir(), args[0] if args else os.path.expanduser("~/.cache/sheets")
+    errors, _ = problems(src)
+    if errors:
+        sys.exit("\n".join(f"sheets: {e}" for e in errors))
+    build(src, out)
+    print(os.path.join(out, "index.html"))
+
+
+COMMANDS = {"open": cmd_open, "build": cmd_build, "check": cmd_check}
 
 
 def main():
