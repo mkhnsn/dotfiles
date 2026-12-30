@@ -1,0 +1,344 @@
+# Keys are the macOS defaults in KiCad's source (the TOOL_ACTION tables), which differ from the
+# manual's in places: the manual lists the Windows and Linux ones.
+title = "KiCad PCB Editor"
+tab = "KiCad PCB"
+order = 1
+apps = ["org.kicad.pcbnew"]
+source = "https://gitlab.com/kicad/code/kicad/-/blob/10.0.8/pcbnew/tools/pcb_actions.cpp"
+checked = "KiCad 10.0.8, 2026-12-29"
+
+[[section]]
+id = "route"
+name = "Route"
+
+[[section.shortcut]]
+keys = ["X"]
+action = "Route a track"
+label = "Track"
+essential = true
+
+[[section.shortcut]]
+keys = ["6"]
+action = "Route a differential pair"
+label = "Diff pair"
+essential = true
+
+[[section.shortcut]]
+keys = ["V"]
+action = "Place a via"
+label = "Via"
+essential = true
+when = "while routing"
+
+[[section.shortcut]]
+keys = ["W", "⇧W"]
+action = "Next / previous track width"
+names = ["Next track width", "Previous track width"]
+label = "Width"
+essential = true
+
+[[section.shortcut]]
+keys = ["'", "\\"]
+action = "Larger / smaller via"
+names = ["Larger via", "Smaller via"]
+label = "Via size"
+
+[[section.shortcut]]
+keys = ["/"]
+action = "Switch corner direction"
+label = "Corner"
+essential = true
+
+[[section.shortcut]]
+keys = ["F"]
+action = "Finish the track"
+label = "Finish"
+when = "while routing"
+
+[[section.shortcut]]
+keys = ["⇧X"]
+action = "Route selected"
+
+[[section.shortcut]]
+keys = ["⇧F"]
+action = "Finish selected (autoroute)"
+
+[[section.shortcut]]
+keys = ["7"]
+action = "Tune track length"
+label = "Tune"
+
+[[section.shortcut]]
+keys = ["8"]
+action = "Tune pair length"
+label = "Tune pair"
+
+[[section.shortcut]]
+keys = ["9"]
+action = "Tune pair skew"
+label = "Skew"
+
+[[section.shortcut]]
+keys = ["⌘<"]
+action = "Router settings"
+
+[[section]]
+id = "edit"
+name = "Edit"
+
+[[section.shortcut]]
+keys = ["E"]
+action = "Properties"
+label = "Properties"
+essential = true
+
+[[section.shortcut]]
+keys = ["U"]
+action = "Select whole connection"
+label = "Select"
+essential = true
+
+[[section.shortcut]]
+keys = ["L"]
+action = "Lock or unlock"
+label = "Lock"
+
+[[section.shortcut]]
+keys = ["⌘D"]
+action = "Duplicate"
+
+[[section.shortcut]]
+keys = ["⌫"]
+action = "Delete"
+label = "Delete"
+
+[[section.shortcut]]
+keys = ["⇧Del"]
+action = "Delete full track"
+
+[[section.shortcut]]
+keys = ["⌘Z", "⇧⌘Z"]
+action = "Undo / redo"
+names = ["Undo", "Redo"]
+
+[[section.shortcut]]
+keys = ["⇧⌘V"]
+action = "Paste special"
+
+[[section.shortcut]]
+keys = ["⌘T"]
+action = "Create array"
+
+[[section]]
+id = "place"
+name = "Place and move"
+
+[[section.shortcut]]
+keys = ["A"]
+action = "Place a footprint"
+label = "Place"
+essential = true
+
+[[section.shortcut]]
+keys = ["M"]
+action = "Move"
+label = "Move"
+essential = true
+
+[[section.shortcut]]
+keys = ["D"]
+action = "Drag, keeping 45°"
+label = "Drag 45°"
+essential = true
+
+[[section.shortcut]]
+keys = ["G"]
+action = "Drag at any angle"
+label = "Drag free"
+
+[[section.shortcut]]
+keys = ["R", "⇧R"]
+action = "Rotate left / right"
+names = ["Rotate left", "Rotate right"]
+label = "Rotate"
+essential = true
+
+[[section.shortcut]]
+keys = ["F"]
+action = "Flip to other side"
+label = "Flip"
+essential = true
+when = "not routing"
+
+[[section.shortcut]]
+keys = ["⇧M"]
+action = "Move by exact distance"
+
+[[section.shortcut]]
+keys = ["⇧P"]
+action = "Position relative to"
+
+[[section.shortcut]]
+keys = ["⌥S"]
+action = "Swap positions"
+
+[[section.shortcut]]
+keys = ["T"]
+action = "Find a footprint and move it"
+label = "Get part"
+
+[[section.shortcut]]
+keys = ["P"]
+action = "Pack and move footprints"
+label = "Pack"
+
+[[section]]
+id = "zones"
+name = "Zones"
+
+[[section.shortcut]]
+keys = ["⌥Z"]
+action = "Draw a filled zone"
+
+[[section.shortcut]]
+keys = ["B"]
+action = "Fill all zones"
+label = "Fill"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘B"]
+action = "Unfill all zones"
+
+[[section.shortcut]]
+keys = ["⇧C"]
+action = "Cut out part of a zone"
+
+[[section.shortcut]]
+keys = ["⇧⌘K"]
+action = "Draw a rule area"
+
+[[section]]
+id = "draw"
+name = "Draw"
+
+[[section.shortcut]]
+keys = ["⇧⌘L"]
+action = "Line"
+
+[[section.shortcut]]
+keys = ["⇧⌘A"]
+action = "Arc"
+
+[[section.shortcut]]
+keys = ["⇧⌘C"]
+action = "Circle"
+
+[[section.shortcut]]
+keys = ["⇧⌘P"]
+action = "Polygon"
+
+[[section.shortcut]]
+keys = ["⇧⌘T"]
+action = "Text"
+
+[[section.shortcut]]
+keys = ["⇧⌘H"]
+action = "Dimension"
+
+[[section]]
+id = "view"
+name = "View and layers"
+
+[[section.shortcut]]
+keys = ["PgUp"]
+action = "Front copper"
+label = "F.Cu"
+essential = true
+
+[[section.shortcut]]
+keys = ["PgDn"]
+action = "Back copper"
+label = "B.Cu"
+essential = true
+
+[[section.shortcut]]
+keys = ["+", "-"]
+action = "Next / previous layer"
+names = ["Next layer", "Previous layer"]
+label = "Layer"
+
+[[section.shortcut]]
+keys = ["V"]
+action = "Switch between the layer pair"
+label = "Layer pair"
+when = "not routing"
+
+[[section.shortcut]]
+keys = ["⇧V"]
+action = "Next layer pair preset"
+
+[[section.shortcut]]
+keys = ["H"]
+action = "Dim or hide other layers"
+label = "Dim others"
+essential = true
+
+[[section.shortcut]]
+keys = ["`", "~"]
+action = "Highlight net / clear"
+names = ["Highlight net", "Clear highlight"]
+label = "Net"
+essential = true
+
+[[section.shortcut]]
+keys = ["K"]
+action = "Show tracks as outlines"
+label = "Outlines"
+
+[[section.shortcut]]
+keys = ["N", "⇧N"]
+action = "Next / previous grid"
+names = ["Next grid", "Previous grid"]
+label = "Grid"
+
+[[section.shortcut]]
+keys = ["⌘0"]
+action = "Zoom to fit"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥3"]
+action = "3D viewer"
+
+[[section]]
+id = "inspect"
+name = "Inspect and update"
+
+[[section.shortcut]]
+keys = ["⇧⌘M"]
+action = "Measure"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘F"]
+action = "Find"
+
+[[section.shortcut]]
+keys = ["⌘U"]
+action = "Switch units"
+
+[[section.shortcut]]
+keys = ["Space"]
+action = "Zero the relative position"
+label = "Zero"
+
+[[section.shortcut]]
+keys = ["F8"]
+action = "Update from schematic"
+label = "Update"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘F1"]
+action = "List every hotkey"

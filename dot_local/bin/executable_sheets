@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""sheets: one list of app shortcuts, shown as a page per app.
+
+The list is shortcuts/<app>.toml in the dotfiles. The Mac page has no file: it's built from
+macos/btt/triggers.toml and macos/shortcuts.toml. A section can name aliases from
+dot_config/shell/aliases.zsh to list what they run.
+
+  sheets check    the files are valid (make test runs this); warns about keys the Mac takes
+
+An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-design.md):
+
+  title, tab       the page's name, and its short name in the row of apps
+  order            its place in that row
+  apps             bundle IDs its hints show in, and that open this page
+  opens            true on the one page that opens, when several list the same app
+  platform         "windows" shows modifiers as Ctrl, Alt and Shift
+  source, checked  where the keys come from, and the version they were checked against
+  [[section]]      id (its link, never changed), name, aliases (optional)
+  [[section.shortcut]]
+    keys           ["X", "⇧⌘Z"]: glyphs ⌃⌥⇧⌘, then the key. A space separates steps ("C-a c")
+    command        instead of keys: something typed
+    action         what it does; `names` has one per key when they differ
+    label          its name on the keyboard picture; needed for a key with no modifier
+    essential      true: shown by "Essentials only", and a daily hint
+    hint           a daily hint in its own words
+    when           when it applies; needed on each entry when a key is listed twice
+
+Python 3.11+ standard library only (tomllib).
+"""
+import os, re, subprocess, sys
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    # BTT runs scripts with a bare PATH, which finds macOS's Python 3.9 (no tomllib).
+    if not os.environ.get("SHEETS_REEXEC"):  # once: two old Pythons mustn't exec each other forever
+        os.environ["SHEETS_REEXEC"] = "1"
+        for py in ("/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
+            if os.path.exists(py) and os.path.realpath(py) != os.path.realpath(sys.executable):
+                os.execv(py, [py] + sys.argv)
+    sys.exit("sheets: needs Python 3.11 or later (brew install python)")
+
+MODS = "⌃⌥⇧⌘"  # the order they're written in
+NAMED = {"Space", "↩", "⇥", "⌫", "⎋", "⇪", "←", "→", "↑", "↓", "Home", "End", "PgUp", "PgDn", "Ins", "Del",
+         *(f"F{n}" for n in range(1, 21))}
+MOUSE = {"Click", "Double-click", "Right-click", "Middle-click", "Drag", "Middle-drag", "Scroll"}
+LABEL_LINE, LABEL_LINES = 10, 2  # what fits on a drawn key
+OWNER_NAMES = {"btt": "BetterTouchTool", "macos": "macOS", "macos-default": "macOS", "alttab": "AltTab",
+               "raycast": "Raycast", "bartender": "Bartender", "app-menus": "In most apps"}
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
+ALIAS = re.compile(r"""^\s*alias\s+([A-Za-z0-9_.+-]+)=(['"])(.*)\2\s*(?:#.*)?$""")
+APP_FIELDS = {"title": str, "tab": str, "order": int, "source": str, "checked": str,
+              "apps": list, "opens": bool, "platform": str, "section": list}
+APP_NEEDS = ("title", "tab", "order", "source", "checked", "section")
+SECTION_FIELDS = {"id": str, "name": str, "aliases": list, "shortcut": list}
+SHORTCUT_FIELDS = {"keys": list, "command": str, "action": str, "names": list, "label": str,
+                   "essential": bool, "hint": str, "when": str}
+TYPE_NAMES = {str: "text", int: "a whole number", bool: "true or false", list: "a list"}
+
+
+def source_dir():
+    d = os.environ.get("CHEZMOI_SOURCE_DIR") or os.path.expanduser("~/.local/share/chezmoi")
+    if os.path.isdir(d):
+        return d
+    return subprocess.run(["chezmoi", "source-path"], capture_output=True, text=True).stdout.strip()
+
+
+# ---- keys --------------------------------------------------------------------------------------
+
+def parse_keys(text):
+    """The steps of a shortcut: [{"mods": "⇧⌘", "key": "Z"}]. tmux's C-a is ⌃A, and the key after it
+    keeps its case (C-a h and C-a H differ)."""
+    steps = []
+    for part in text.split(" "):
+        if tmux := re.fullmatch(r"C-([a-z])", part):
+            steps.append({"mods": "⌃", "key": tmux.group(1).upper()})
+            continue
+        n = 0
+        while n < len(part) and part[n] in MODS:
+            n += 1
+        mods, key = part[:n], part[n:]
+        plain = len(key) == 1 and key.isascii() and key.isprintable() and (not key.islower() or steps)
+        span = re.fullmatch(r"\d–\d", key)
+        if len(set(mods)) != len(mods) or not (plain or span or key in NAMED or key in MOUSE):
+            raise ValueError(f'can\'t read the keys "{text}"')
+        steps.append({"mods": "".join(m for m in MODS if m in mods), "key": key})
+    return steps
+
+
+def canonical(text):
+    return " ".join(s["mods"] + s["key"] for s in parse_keys(text))
+
+
+def needs_label(text):
+    """A single key with no modifier: its label is on the keyboard picture."""
+    steps = parse_keys(text)
+    return len(steps) == 1 and not steps[0]["mods"] and steps[0]["key"] not in MOUSE and "–" not in steps[0]["key"]
+
+
+def label_fits(label):
+    lines = [""]
+    for word in label.split():
+        joined = f"{lines[-1]} {word}".strip()
+        if len(joined) <= LABEL_LINE:
+            lines[-1] = joined
+        else:
+            lines.append(word)
+    return len(lines) <= LABEL_LINES and all(len(l) <= LABEL_LINE for l in lines)
+
+
+# ---- reading -----------------------------------------------------------------------------------
+
+def read_toml(path):
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def app_files(src):
+    d = os.path.join(src, "shortcuts")
+    return [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".toml")] if os.path.isdir(d) else []
+
+
+def load_apps(src):
+    """The app files, in page order. They must be valid (`problems`)."""
+    apps = [dict(read_toml(p), id=os.path.basename(p).removesuffix(".toml")) for p in app_files(src)]
+    return sorted(apps, key=lambda a: a["order"])
+
+
+def aliases(src):
+    """{name: what it runs}. The first definition wins (ll with eza)."""
+    found = {}
+    try:
+        with open(os.path.join(src, "dot_config/shell/aliases.zsh"), encoding="utf-8") as f:
+            for line in f:
+                m = ALIAS.match(line.rstrip("\n"))
+                if m and m.group(3):
+                    found.setdefault(m.group(1), m.group(3))
+    except FileNotFoundError:
+        pass
+    return found
+
+
+def triggers(src):
+    return read_toml(os.path.join(src, "macos/btt/triggers.toml")).get("trigger", [])
+
+
+def registry(src):
+    return read_toml(os.path.join(src, "macos/shortcuts.toml")).get("shortcut", [])
+
+
+def owner_name(owner):
+    return OWNER_NAMES.get(owner, owner.capitalize())
+
+
+def taken_keys(src):
+    """{keys: owner's name} for the shortcuts that work in every app. The standard menus don't
+    count: an app's own ⌘W is that menu."""
+    taken = {}
+    for t in triggers(src):
+        if not t.get("apps"):
+            taken.update({canonical(k): owner_name("btt") for k in t.get("keys", [])})
+    for e in registry(src):
+        if e.get("scope", "global") == "global" and e["owner"] != "app-menus":
+            taken[canonical(e["keys"])] = owner_name(e["owner"])
+    return taken
+
+
+# ---- checking ----------------------------------------------------------------------------------
+
+def field_problems(table, fields, needs, where):
+    out = [f"{where}unknown field {k}" for k in table if k not in fields]
+    for k, kind in fields.items():
+        if k not in table:
+            if k in needs:
+                out.append(f"{where}needs {k}")
+        elif type(table[k]) is not kind or (kind is str and not table[k].strip()):
+            out.append(f"{where}{k} must be {TYPE_NAMES[kind]}")
+        elif kind is list and k not in ("section", "shortcut") and not (
+                table[k] and all(isinstance(v, str) and v for v in table[k])):
+            out.append(f"{where}{k} must be a list of text")
+    return out
+
+
+def shortcut_problems(s, where):
+    out = field_problems(s, SHORTCUT_FIELDS, ("action",), where)
+    if out:
+        return out
+    if ("keys" in s) == ("command" in s):
+        return [f"{where}needs keys or command, not both"]
+    if "keys" not in s:
+        return []
+    if "names" in s and len(s["names"]) != len(s["keys"]):
+        out.append(f"{where}names needs one for each key")
+    try:
+        plain = any(needs_label(k) for k in s["keys"])
+    except ValueError as e:
+        return out + [f"{where}{e}"]
+    if plain and "label" not in s:
+        out.append(f"{where}needs a label for the keyboard picture")
+    if "label" in s and not label_fits(s["label"]):
+        out.append(f'{where}label "{s["label"]}" is too long: {LABEL_LINES} lines of {LABEL_LINE} letters')
+    return out
+
+
+def app_problems(app, known_aliases):
+    out = field_problems(app, APP_FIELDS, APP_NEEDS, "")
+    if app.get("platform", "windows") != "windows":
+        out.append('platform can only be "windows"')
+    ids, uses = set(), {}
+    for sec in app["section"] if isinstance(app.get("section"), list) else []:
+        if not isinstance(sec, dict):
+            out.append("sections are [[section]] tables (two brackets)")
+            continue
+        where = f"{sec.get('id', sec.get('name', 'a section'))}: "
+        found = field_problems(sec, SECTION_FIELDS, ("id", "name"), where)
+        out += found
+        if any("shortcut must be" in f or "aliases must be" in f for f in found):
+            continue
+        id_ = sec.get("id")
+        if isinstance(id_, str) and id_.strip():
+            if not SLUG.fullmatch(id_):
+                out.append(f"{where}id must be lowercase letters, digits and dashes")
+            if id_ in ids:
+                out.append(f"{where}section id used twice")
+            ids.add(id_)
+        out += [f"{where}no alias {a} in dot_config/shell/aliases.zsh (one per line, quoted)"
+                for a in sec.get("aliases", []) if a not in known_aliases]
+        if not sec.get("shortcut") and not sec.get("aliases"):
+            out.append(f"{where}has no shortcuts")
+        for s in sec.get("shortcut", []):
+            if not isinstance(s, dict):
+                out.append(f"{where}shortcuts are [[section.shortcut]] tables (two brackets)")
+                continue
+            bad = shortcut_problems(s, f"{where}{s.get('action', s.get('keys', '?'))}: ")
+            out += bad
+            if not bad:
+                for k in s.get("keys", []):
+                    uses.setdefault(canonical(k), []).append(s)
+    for k, entries in uses.items():
+        if len(entries) > 1 and not all("when" in s for s in entries):
+            out.append(f"{k} is listed twice; say `when` on each")
+    return out
+
+
+def problems(src):
+    """(errors, warnings) in the app files, as text."""
+    errors, warnings, good = [], [], []
+    known = aliases(src)
+    for path in app_files(src):
+        name = os.path.basename(path)
+        try:
+            app = read_toml(path)
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+            errors.append(f"{name}: can't read it: {e}")
+            continue
+        found = app_problems(app, known)
+        id_ = name.removesuffix(".toml")
+        if id_ == "mac":
+            found.append("the mac page is built from the triggers and the registry; use another name")
+        elif not SLUG.fullmatch(id_):
+            found.append("the file name must be lowercase letters, digits and dashes")
+        errors += [f"{name}: {p}" for p in found]
+        if not found:
+            good.append(dict(app, file=name))
+    orders, shared = {}, {}
+    for app in good:
+        if app["order"] in orders:
+            errors.append(f"{app['file']}: {orders[app['order']]} has the same order, {app['order']}")
+        orders.setdefault(app["order"], app["file"])
+        for bundle in app.get("apps", []):
+            shared.setdefault(bundle, []).append(app)
+    for bundle, apps in shared.items():
+        if len(apps) > 1 and sum(a.get("opens", False) for a in apps) != 1:
+            errors.append(f"{', '.join(a['file'] for a in apps)}: exactly one needs opens = true for {bundle}")
+    taken = taken_keys(src)
+    for app in good:
+        for sec in app["section"]:
+            for s in sec.get("shortcut", []):
+                warnings += [f"{app['file']}: {s['action']}: {taken[canonical(k)]} has {k}"
+                             for k in s.get("keys", []) if canonical(k) in taken]
+    return errors, warnings
+
+
+# ---- pages -------------------------------------------------------------------------------------
+
+def mac_page(src):
+    """Every trigger, by group, then the registry, by owner."""
+    sections = {}
+
+    def add(id_, name, shortcut):
+        sections.setdefault(id_, {"id": id_, "name": name, "shortcut": []})["shortcut"].append(shortcut)
+
+    for t in triggers(src):
+        if not t.get("keys"):
+            continue
+        group = t.get("group", "Mac")
+        prefix, _, rest = t["action"].partition(": ")
+        action = rest[:1].upper() + rest[1:] if rest and group in (prefix, prefix + "s") else t["action"]
+        add(re.sub(r"[^a-z0-9]+", "-", group.lower()), group, {"keys": t["keys"][:2], "action": action})
+    for e in registry(src):
+        name = owner_name(e["owner"])
+        add("macos" if name == "macOS" else e["owner"], name, {"keys": [e["keys"]], "action": e["action"]})
+    return {"id": "mac", "title": "Mac", "tab": "Mac", "section": list(sections.values())}
+
+
+def pages(src):
+    """Every page, ready to show: aliases filled in, and `taken` on a shortcut whose key belongs to
+    something that works in every app."""
+    taken, known = taken_keys(src), aliases(src)
+    out = load_apps(src)
+    for app in out:
+        for sec in app["section"]:
+            for s in sec.setdefault("shortcut", []):
+                owner = next((taken[c] for c in map(canonical, s.get("keys", [])) if c in taken), None)
+                if owner:
+                    s["taken"] = owner
+            sec["shortcut"] += [{"command": a, "action": known[a]} for a in sec.pop("aliases", [])]
+    return out + [mac_page(src)]
+
+
+# ---- commands ----------------------------------------------------------------------------------
+
+def count(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def cmd_check(_):
+    src = source_dir()
+    errors, warnings = problems(src)
+    for w in warnings:
+        print(f"warning: {w}")
+    if errors:
+        sys.exit("\n".join(f"sheets: {e}" for e in errors))
+    apps = load_apps(src)
+    n = sum(len(sec.get("shortcut", [])) + len(sec.get("aliases", [])) for a in apps for sec in a["section"])
+    print(f"ok: {count(n, 'shortcut')} in {count(len(apps), 'app')}")
+
+
+COMMANDS = {"check": cmd_check}
+
+
+def main():
+    cmd, *args = sys.argv[1:] or [""]
+    if cmd not in COMMANDS:
+        print("\n".join(l for l in __doc__.splitlines() if l.startswith("  sheets ")))
+        sys.exit(2)
+    COMMANDS[cmd](args)
+
+
+if __name__ == "__main__":
+    main()

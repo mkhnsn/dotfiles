@@ -124,6 +124,9 @@ jobs:
       - name: hints tests
         run: python3 -I tests/hints_test.py
 
+      - name: sheets tests (app shortcut files valid)
+        run: python3 -I tests/sheets_test.py
+
       - name: layout tests
         run: python3 -I tests/layout_test.py
 

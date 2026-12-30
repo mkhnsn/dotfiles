@@ -1,0 +1,209 @@
+# The defaults, plus ⇧↩ from .chezmoitemplates/vscode/keybindings.json.tmpl. That file's other keys run
+# work tasks and stay off this page, which is public.
+title = "VS Code"
+tab = "VS Code"
+order = 4
+apps = ["com.microsoft.VSCodeInsiders", "com.microsoft.VSCode"]
+source = "https://code.visualstudio.com/docs/reference/default-keybindings"
+checked = "VS Code 1.152 Insiders, 2026-12-29"
+
+[[section]]
+id = "find"
+name = "Find and go"
+
+[[section.shortcut]]
+keys = ["⇧⌘P"]
+action = "Command palette"
+essential = true
+hint = "⇧⌘P runs any command by name"
+
+[[section.shortcut]]
+keys = ["⌘P"]
+action = "Open a file by name"
+essential = true
+hint = "⌘P opens a file by name"
+
+[[section.shortcut]]
+keys = ["⇧⌘F"]
+action = "Find in files"
+essential = true
+
+[[section.shortcut]]
+keys = ["⇧⌘O"]
+action = "Go to symbol"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌃G"]
+action = "Go to line"
+
+[[section.shortcut]]
+keys = ["F12"]
+action = "Go to definition"
+label = "Definition"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥F12"]
+action = "Peek definition"
+
+[[section.shortcut]]
+keys = ["⌃-", "⌃⇧-"]
+action = "Back / forward"
+names = ["Back", "Forward"]
+essential = true
+
+[[section]]
+id = "edit"
+name = "Edit"
+
+[[section.shortcut]]
+keys = ["⌘D"]
+action = "Select next match"
+essential = true
+hint = "⌘D adds the next match of the selection, to edit them together"
+
+[[section.shortcut]]
+keys = ["⇧⌘L"]
+action = "Select every match"
+
+[[section.shortcut]]
+keys = ["⌥⌘↑", "⌥⌘↓"]
+action = "Add cursor above / below"
+names = ["Add cursor above", "Add cursor below"]
+
+[[section.shortcut]]
+keys = ["⌥↑", "⌥↓"]
+action = "Move line up / down"
+names = ["Move line up", "Move line down"]
+essential = true
+hint = "⌥↑ and ⌥↓ move the current line up or down"
+
+[[section.shortcut]]
+keys = ["⌥⇧↑", "⌥⇧↓"]
+action = "Copy line up / down"
+names = ["Copy line up", "Copy line down"]
+
+[[section.shortcut]]
+keys = ["⇧⌘K"]
+action = "Delete line"
+
+[[section.shortcut]]
+keys = ["⌘/"]
+action = "Comment or uncomment"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘F", "⌥⌘F"]
+action = "Find / replace"
+names = ["Find", "Replace"]
+
+[[section]]
+id = "code"
+name = "Code"
+
+[[section.shortcut]]
+keys = ["F2"]
+action = "Rename symbol"
+label = "Rename"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘."]
+action = "Quick fix"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥⇧F"]
+action = "Format document"
+essential = true
+
+[[section]]
+id = "view"
+name = "View"
+
+[[section.shortcut]]
+keys = ["⌘B"]
+action = "Sidebar"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘J"]
+action = "Panel"
+
+[[section.shortcut]]
+keys = ["⌃`"]
+action = "Terminal"
+essential = true
+hint = "⌃` shows or hides the terminal"
+
+[[section.shortcut]]
+keys = ["⌃⇧`"]
+action = "New terminal"
+
+[[section.shortcut]]
+keys = ["⇧↩"]
+action = "New line in the terminal"
+when = "in the terminal"
+
+[[section.shortcut]]
+keys = ["⌘\\"]
+action = "Split editor"
+
+[[section.shortcut]]
+keys = ["⌘K ⌘←", "⌘K ⌘→"]
+action = "Focus editor left / right"
+names = ["Focus editor left", "Focus editor right"]
+
+[[section.shortcut]]
+keys = ["⇧⌘E"]
+action = "Files"
+
+[[section.shortcut]]
+keys = ["⌃⇧G"]
+action = "Source control"
+
+[[section.shortcut]]
+keys = ["⇧⌘V"]
+action = "Markdown preview"
+
+[[section.shortcut]]
+keys = ["⌘K Z"]
+action = "Zen mode"
+
+[[section.shortcut]]
+keys = ["⌘W", "⇧⌘T"]
+action = "Close / reopen editor"
+names = ["Close editor", "Reopen editor"]
+
+[[section]]
+id = "debug"
+name = "Debug"
+
+[[section.shortcut]]
+keys = ["F5"]
+action = "Start debugging"
+label = "Debug"
+
+[[section.shortcut]]
+keys = ["F9"]
+action = "Breakpoint on or off"
+label = "Breakpoint"
+
+[[section.shortcut]]
+keys = ["F10", "F11"]
+action = "Step over / into"
+names = ["Step over", "Step into"]
+label = "Step"
+
+[[section]]
+id = "settings"
+name = "Settings"
+
+[[section.shortcut]]
+keys = ["⌘,"]
+action = "Settings"
+
+[[section.shortcut]]
+keys = ["⌘K ⌘S"]
+action = "Keyboard shortcuts"

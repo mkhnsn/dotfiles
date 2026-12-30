@@ -1,0 +1,66 @@
+title = "Shell"
+tab = "Shell"
+order = 6
+apps = ["com.mitchellh.ghostty", "com.apple.Terminal"]
+source = "dot_config/shell/functions.zsh and aliases.zsh"
+checked = "2026-12-29"
+
+[[section]]
+id = "projects"
+name = "Projects"
+
+[[section.shortcut]]
+command = "c"
+action = "Pick a project and go to it"
+essential = true
+hint = "In the shell, c picks a project from your repos and GitHub, and cds into it (cloning it first if needed)"
+
+[[section.shortcut]]
+command = "y"
+action = "Browse files; quit to go there"
+
+[[section.shortcut]]
+command = "gwt feature"
+action = "Open a branch in its own folder"
+
+[[section.shortcut]]
+command = "gwt -b feature"
+action = "The same, with a new branch"
+
+[[section.shortcut]]
+command = "gwl"
+action = "List those folders"
+
+[[section.shortcut]]
+command = "gwr feature"
+action = "Remove one"
+
+[[section]]
+id = "git"
+name = "Git"
+aliases = ["gst", "gl", "gsw", "gup", "gpf", "gca"]
+
+[[section]]
+id = "files"
+name = "Files"
+aliases = ["ll", "treee"]
+
+[[section]]
+id = "ai"
+name = "Ask Claude"
+
+[[section.shortcut]]
+command = "ai-commit"
+action = "Write a commit message"
+
+[[section.shortcut]]
+command = "ai-review"
+action = "Review uncommitted changes"
+
+[[section.shortcut]]
+command = "ai-explain file"
+action = "Explain a file"
+
+[[section.shortcut]]
+command = "ai \"question\""
+action = "Ask a quick question"

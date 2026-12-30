@@ -1,0 +1,203 @@
+title = "Slack"
+tab = "Slack"
+order = 8
+apps = ["com.tinyspeck.slackmacgap"]
+source = "https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts"
+checked = "Slack's list, 2026-12-29"
+
+[[section]]
+id = "go"
+name = "Go"
+
+[[section.shortcut]]
+keys = ["⌘K"]
+action = "Search, or go to a channel or person"
+essential = true
+hint = "⌘K jumps to a channel or person"
+
+[[section.shortcut]]
+keys = ["⌘F"]
+action = "Search this conversation"
+
+[[section.shortcut]]
+keys = ["⌘[", "⌘]"]
+action = "Back / forward"
+names = ["Back", "Forward"]
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥↑", "⌥↓"]
+action = "Previous / next channel"
+names = ["Previous channel", "Next channel"]
+
+[[section.shortcut]]
+keys = ["⇧⌘K"]
+action = "Direct messages"
+
+[[section.shortcut]]
+keys = ["⇧⌘T"]
+action = "Threads"
+essential = true
+
+[[section.shortcut]]
+keys = ["⇧⌘M"]
+action = "Activity"
+
+[[section.shortcut]]
+keys = ["⇧⌘L"]
+action = "Browse channels"
+
+[[section]]
+id = "unread"
+name = "Unread"
+
+[[section.shortcut]]
+keys = ["⇧⌘A"]
+action = "All unread messages"
+essential = true
+hint = "⇧⌘A shows all unread messages"
+
+[[section.shortcut]]
+keys = ["⌥⇧↑", "⌥⇧↓"]
+action = "Previous / next unread"
+names = ["Previous unread channel", "Next unread channel"]
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘J"]
+action = "Newest unread message"
+
+[[section.shortcut]]
+keys = ["⎋"]
+action = "Mark conversation read"
+label = "Mark read"
+
+[[section.shortcut]]
+keys = ["⇧⎋"]
+action = "Mark everything read"
+
+[[section.shortcut]]
+keys = ["⌥Click"]
+action = "Mark message unread"
+
+[[section]]
+id = "message"
+name = "On a message"
+
+[[section.shortcut]]
+keys = ["E"]
+action = "Edit"
+label = "Edit"
+
+[[section.shortcut]]
+keys = ["T"]
+action = "Reply in thread"
+label = "Thread"
+essential = true
+
+[[section.shortcut]]
+keys = ["R"]
+action = "React"
+label = "React"
+
+[[section.shortcut]]
+keys = ["F"]
+action = "Forward"
+label = "Forward"
+
+[[section.shortcut]]
+keys = ["A"]
+action = "Save for later"
+label = "Save"
+
+[[section.shortcut]]
+keys = ["M"]
+action = "Remind me"
+label = "Remind"
+
+[[section.shortcut]]
+keys = ["P"]
+action = "Pin or unpin"
+label = "Pin"
+
+[[section.shortcut]]
+keys = ["U"]
+action = "Mark unread from here"
+label = "Unread"
+
+[[section]]
+id = "write"
+name = "Write"
+
+[[section.shortcut]]
+keys = ["⌘N"]
+action = "New message"
+
+[[section.shortcut]]
+keys = ["↑"]
+action = "Edit your last message"
+label = "Edit last"
+essential = true
+when = "in an empty message"
+
+[[section.shortcut]]
+keys = ["⇧↩"]
+action = "New line"
+
+[[section.shortcut]]
+keys = ["⌘B"]
+action = "Bold"
+
+[[section.shortcut]]
+keys = ["⌘I"]
+action = "Italic"
+
+[[section.shortcut]]
+keys = ["⇧⌘X"]
+action = "Strikethrough"
+
+[[section.shortcut]]
+keys = ["⇧⌘U"]
+action = "Link the selected text"
+
+[[section.shortcut]]
+keys = ["⇧⌘C"]
+action = "Code"
+
+[[section.shortcut]]
+keys = ["⌥⇧⌘C"]
+action = "Code block"
+
+[[section.shortcut]]
+keys = ["⇧⌘9"]
+action = "Quote"
+
+[[section.shortcut]]
+keys = ["⇧⌘7", "⇧⌘8"]
+action = "Numbered / bulleted list"
+names = ["Numbered list", "Bulleted list"]
+
+[[section]]
+id = "more"
+name = "More"
+
+[[section.shortcut]]
+keys = ["⇧⌘H"]
+action = "Start or leave a huddle"
+
+[[section.shortcut]]
+keys = ["⇧⌘Space"]
+action = "Mute in a huddle"
+
+[[section.shortcut]]
+keys = ["⇧⌘Y"]
+action = "Set your status"
+
+[[section.shortcut]]
+keys = ["⌘."]
+action = "Hide right sidebar"
+
+[[section.shortcut]]
+keys = ["⌘/"]
+action = "List every shortcut"
+hint = "⌘/ lists every Slack shortcut"
