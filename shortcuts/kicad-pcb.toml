@@ -93,6 +93,7 @@ keys = ["E"]
 action = "Properties"
 label = "Props"
 essential = true
+hint = "E opens the selected item's properties"
 
 [[section.shortcut]]
 keys = ["U"]
@@ -257,12 +258,14 @@ keys = ["PgUp"]
 action = "Front copper"
 label = "F.Cu"
 essential = true
+hint = "PgUp switches to the front copper layer"
 
 [[section.shortcut]]
 keys = ["PgDn"]
 action = "Back copper"
 label = "B.Cu"
 essential = true
+hint = "PgDn switches to the back copper layer"
 
 [[section.shortcut]]
 keys = ["+", "-"]

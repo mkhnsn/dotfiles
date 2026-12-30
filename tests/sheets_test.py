@@ -478,6 +478,7 @@ name = "Other"
 
 
 class TmuxHelp(Source):
+    POPUP = 'bind ? display-popup -E -T " keys " -w {} -h {} "~/.config/tmux/keys.sh"\n'
     HINT_ROW = 'set -g status-format[1] "#[dim] ^a #[bold]#[fg=blue]{}#[nobold]#[dim]#[fg=default] tab"\n'
 
     def setUp(self):
@@ -485,6 +486,7 @@ class TmuxHelp(Source):
         self.write("shortcuts/tmux.toml", TMUX)
         self.write("dot_config/tmux/portable.conf", self.HINT_ROW.format("c"))
         self.write("dot_config/tmux/executable_keys.sh", "")
+        self.write("dot_config/tmux/tmux.conf", self.POPUP.format(66, 26))
 
     def generate(self):
         r = subprocess.run([sys.executable, "-I", SHEETS, "generate"], capture_output=True, text=True,
@@ -506,6 +508,39 @@ class TmuxHelp(Source):
                                       ["1-9", "Go", "to", "tab"], ["Other"],
                                       ["?", "Help", "drag", "Copy", "too"]])
         self.assertEqual(lines[7], ["C-s", "Save"])
+
+    @unittest.skipUnless(shutil.which("zsh"), "needs zsh")
+    def test_the_screen_prints_text_as_it_is(self):
+        text = r"$HOME \n %d $(id) ${b} \e[1m !!"
+        self.write("shortcuts/tmux.toml", TMUX + shortcut('["C-a z"]').replace('"Do it"', f"'{text}'"))
+        self.assertIn(text, self.screen())
+
+    def test_only_keys_pressed_after_c_a_are_colored(self):
+        self.generate()
+        with open(os.path.join(self.src, "dot_config/tmux/executable_keys.sh")) as f:
+            script = f.read()
+        self.assertRegex(script, r"\$\{b\}c +\$\{r\}New tab")
+        self.assertRegex(script, r"\$\{g\}Copy")  # the second section's color
+        self.assertRegex(script, r"\$\{r\}New tab +v +Select")  # in scroll mode
+        self.assertRegex(script, r"[^}]drag +Copy too")
+
+    def test_missing_pieces_are_errors(self):
+        self.generate()
+        for path, text in (("shortcuts/tmux.toml", None), ("dot_config/tmux/portable.conf", None), ("dot_config/tmux/tmux.conf", None),
+                           ("dot_config/tmux/tmux.conf", "# no popup\n"), ("dot_config/tmux/portable.conf", "# no row\n")):
+            with self.subTest(path=path, text=text):
+                self.setUp()
+                self.generate()
+                if text is None:
+                    os.remove(os.path.join(self.src, path))
+                else:
+                    self.write(path, text)
+                self.assertIn(os.path.basename(path), " ".join(sheets.problems(self.src)[0]))
+
+    def test_the_popup_size_comes_from_tmux_conf(self):
+        self.generate()
+        self.write("dot_config/tmux/tmux.conf", self.POPUP.format(40, 12))
+        self.assertIn("room for 38 × 10", " ".join(sheets.problems(self.src)[0]))
 
     def test_generate_says_when_the_list_is_broken(self):
         self.write("shortcuts/tmux.toml", "title = ")

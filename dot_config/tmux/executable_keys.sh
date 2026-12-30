@@ -4,7 +4,7 @@
 b=$'\e[1;34m' g=$'\e[1;32m' y=$'\e[1;33m' m=$'\e[1;35m' d=$'\e[2m' r=$'\e[0m'
 
 print -rn -- "
-  ${d}Press C-a, then the key.${r}
+  ${d}Press C-a, then the colored key.${r}
 
   ${b}Tabs${r}                           ${g}Splits${r}
   ${b}c       ${r}New tab                ${g}|       ${r}Split side by side
@@ -16,9 +16,9 @@ print -rn -- "
 
   ${y}Scroll and copy${r}                ${m}Session${r}
   ${y}[       ${r}Scroll mode (q exits)  ${m}d       ${r}Detach
-  ${y}v y     ${r}Select / copy          ${m}s       ${r}Pick a session
+  v y     Select / copy          ${m}s       ${r}Pick a session
   ${y}]       ${r}Paste                  ${m}\$       ${r}Rename session
-  ${y}drag    ${r}Copy with the mouse    ${m}C-s     ${r}Save now
+  drag    Copy with the mouse    ${m}C-s     ${r}Save now
                                  ${m}C-r     ${r}Restore saved
 
   Other

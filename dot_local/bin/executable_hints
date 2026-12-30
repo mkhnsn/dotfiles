@@ -152,7 +152,7 @@ def load_extra(src=None):
     out = {"shortcuts": []}
     try:
         registry = read_toml(os.path.join(src, "macos/shortcuts.toml")).get("shortcut", [])
-    except tomllib.TOMLDecodeError:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
         registry = []
     for e in registry if isinstance(registry, list) else []:
         if not isinstance(e, dict) or not all(isinstance(e.get(k), str) and e[k] for k in ("owner", "keys", "action")):
@@ -164,7 +164,12 @@ def load_extra(src=None):
         out["shortcuts"].append({"name": f"shortcut:{e['owner']}:{e['keys']}" + ("" if scope == "global" else f"@{scope}"),
                                  "tip": True, "hint": f"{keys_label(e['keys'])}  {e['action']} · {owner}",
                                  "apps": [] if scope == "global" else [scope]})
-    for h in sibling("sheets").hint_entries(src):  # each app file is a source of its own
+    try:
+        entries = sibling("sheets").hint_entries(src)
+    except Exception as e:  # BTT runs this on every app switch: never fail on a hand-edited file
+        print(f"hints: no hints from the shortcut sheets ({type(e).__name__}: {e}); see sheets check", file=sys.stderr)
+        entries = []
+    for h in entries:  # each app file is a source of its own
         out.setdefault(h["app"], []).append(h)
     return out
 
@@ -175,7 +180,7 @@ def load_hints():
     triggers = load_triggers()
     try:
         extra = list(load_extra().values())
-    except Exception as e:  # BTT runs this on every app switch: never fail on a hand-edited file
+    except Exception as e:
         print(f"hints: only the triggers' hints ({type(e).__name__}: {e}); see sheets check", file=sys.stderr)
         extra = []
     return [dict(t, src=i) for i, source in enumerate([triggers] + extra) for t in source]

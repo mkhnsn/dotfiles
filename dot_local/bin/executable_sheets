@@ -149,12 +149,12 @@ def aliases(src):
     """{name: what it runs}. The first definition wins (ll with eza)."""
     found = {}
     try:
-        with open(os.path.join(src, "dot_config/shell/aliases.zsh"), encoding="utf-8") as f:
+        with open(os.path.join(src, "dot_config/shell/aliases.zsh"), encoding="utf-8", errors="replace") as f:
             for line in f:
                 m = ALIAS.match(line.rstrip("\n"))
                 if m and m.group(3):
                     found.setdefault(m.group(1), m.group(3))
-    except FileNotFoundError:
+    except OSError:
         pass
     return found
 
@@ -288,7 +288,7 @@ def read_apps(src):
         name = os.path.basename(path)
         try:
             app = read_toml(path)
-        except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
             errors.append(f"{name}: can't read it: {e}")
             continue
         found = app_problems(app, known)
@@ -350,7 +350,6 @@ def hint_entries(src):
 
 
 TMUX_KEYS = "dot_config/tmux/executable_keys.sh"
-POPUP = (64, 24)  # inside the border of tmux.conf's 66 × 26 popup
 TMUX_COLORS = "bgym"  # by section, the same as the hint row in portable.conf; then none
 
 
@@ -359,13 +358,26 @@ def tmux_key(text):
     return text.split(" ")[-1].replace("–", "-").replace("Drag", "drag")
 
 
+def tmux_popup(src):
+    """The room inside the help popup's border, from tmux.conf."""
+    with open(os.path.join(src, "dot_config/tmux/tmux.conf"), encoding="utf-8") as f:
+        size = re.search(r"display-popup .*-w (\d+) -h (\d+) .*keys\.sh", f.read())
+    if not size:
+        raise ValueError("tmux.conf has no display-popup line for keys.sh with -w and -h")
+    return int(size.group(1)) - 2, int(size.group(2)) - 2
+
+
 def tmux_help(src):
     """The script for tmux's help popup: the sections in pairs, side by side, and an odd last one
     in two columns. ValueError when it doesn't fit the popup."""
     app = next(a for a in read_apps(src)[0] if a["id"] == "tmux")
+
+    def after_prefix(s):  # not in scroll mode, not the mouse: those keys get no color
+        return all(re.fullmatch(r"C-a \S+", k) for k in s["keys"])
+
     # A cell is (color, key, words); a header has no key.
     blocks = [[(TMUX_COLORS[i:i + 1], "", sec["name"])] +
-              [(TMUX_COLORS[i:i + 1], " ".join(tmux_key(k) for k in s["keys"]), s["action"])
+              [(TMUX_COLORS[i:i + 1] if after_prefix(s) else "", " ".join(tmux_key(k) for k in s["keys"]), s["action"])
                for s in sec.get("shortcut", []) if "keys" in s] for i, sec in enumerate(app["section"])]
     if len(blocks) % 2:
         head, *rows = blocks.pop()
@@ -383,7 +395,7 @@ def tmux_help(src):
         return bold(safe[0]) + safe[1] if key else bold(safe[1])
 
     left = max(width(c) for b in blocks[::2] for c in b) + 2
-    lines = ["", "  ${d}Press C-a, then the key.${r}"]
+    lines = ["", "  ${d}Press C-a, then the colored key.${r}"]
     for a, b in zip(blocks[::2], blocks[1::2]):
         lines.append("")
         for i in range(max(len(a), len(b))):
@@ -392,8 +404,9 @@ def tmux_help(src):
             lines.append(f"  {cell_text(one)}{gap}{cell_text(two)}".rstrip())
     lines += ["", "  ${d}Every key: C-a : list-keys. Any key closes this.${r}"]
     wide = 2 + left + max(width(c) for b in blocks[1::2] for c in b)
-    if wide > POPUP[0] or len(lines) > POPUP[1]:
-        raise ValueError(f"tmux's help doesn't fit its popup: {wide} × {len(lines)}, room for {POPUP[0]} × {POPUP[1]}")
+    room = tmux_popup(src)
+    if wide > room[0] or len(lines) > room[1]:
+        raise ValueError(f"tmux's help doesn't fit its popup: {wide} × {len(lines)}, room for {room[0]} × {room[1]}")
     body = "\n".join(lines)
     return f"""#!/usr/bin/env zsh
 # Key cheat sheet for the C-a ? popup. Generated from shortcuts/tmux.toml: run `sheets generate`.
@@ -409,17 +422,23 @@ def tmux_problems(src):
     """The help screen is current, and the hint row (portable.conf, by hand) has only listed keys."""
     app = next((a for a in read_apps(src)[0] if a["id"] == "tmux"), None)
     if not app:
-        return []
+        return ["tmux.toml is missing or invalid, and " + TMUX_KEYS + " is made from it"] if os.path.exists(
+            os.path.join(src, TMUX_KEYS)) else []
     out = []
     try:
         with open(os.path.join(src, TMUX_KEYS), encoding="utf-8") as f:
             if f.read() != tmux_help(src):
                 out.append(f"{TMUX_KEYS} is out of date: run sheets generate")
-    except (ValueError, FileNotFoundError) as e:
+    except (ValueError, OSError) as e:
         out.append(f"tmux.toml: {e}")
     listed = {tmux_key(k) for sec in app["section"] for s in sec.get("shortcut", []) for k in s.get("keys", [])}
-    with open(os.path.join(src, "dot_config/tmux/portable.conf"), encoding="utf-8") as f:
-        row = "".join(l for l in f if l.startswith("set -g status-format[1]"))
+    try:
+        with open(os.path.join(src, "dot_config/tmux/portable.conf"), encoding="utf-8") as f:
+            row = "".join(l for l in f if l.startswith("set -g status-format[1]"))
+    except OSError as e:
+        return out + [f"portable.conf: {e}"]
+    if not row:
+        out.append('portable.conf has no "set -g status-format[1]" line, the hint row')
     for key in dict.fromkeys(k for keys in re.findall(r"#\[bold\]#\[fg=\w+\](.+?)#\[nobold\]", row) for k in keys.split()):
         if key not in listed and not set(key) <= listed:  # hjkl is four keys
             out.append(f"portable.conf's hint row has {key}, which tmux.toml doesn't list")

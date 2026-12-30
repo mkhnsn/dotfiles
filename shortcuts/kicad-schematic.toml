@@ -95,6 +95,7 @@ keys = ["L"]
 action = "Net label"
 label = "Label"
 essential = true
+hint = "L places a net label"
 
 [[section.shortcut]]
 keys = ["⌘L"]
@@ -114,12 +115,14 @@ keys = ["E"]
 action = "Properties"
 label = "Props"
 essential = true
+hint = "E opens the selected item's properties"
 
 [[section.shortcut]]
 keys = ["V"]
 action = "Value"
 label = "Value"
 essential = true
+hint = "V edits a symbol's value"
 
 [[section.shortcut]]
 keys = ["U"]
@@ -131,6 +134,7 @@ keys = ["F"]
 action = "Footprint"
 label = "FP"
 essential = true
+hint = "F edits a symbol's footprint"
 
 [[section.shortcut]]
 keys = ["O"]

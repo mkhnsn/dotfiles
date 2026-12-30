@@ -231,6 +231,42 @@ class Hints(unittest.TestCase):
                 self.run_hints("next")
                 self.assertEqual(self.bodies()[-1], "⇧⌘T reopens the tab you just closed")
 
+    def test_an_unreadable_file_drops_only_its_own_hints(self):
+        shortcuts = os.path.join(self.src, "shortcuts")
+
+        def unreadable():
+            os.chmod(os.path.join(shortcuts, "shell.toml"), 0)
+
+        def dangling():
+            os.symlink("nowhere", os.path.join(shortcuts, ".#shell.toml"))
+
+        def bad_byte():
+            with open(os.path.join(self.src, "dot_config/shell/aliases.zsh"), "ab") as f:
+                f.write(b"alias x='\xff'\n")
+
+        self.more_sources()
+        for breaks in (unreadable, dangling, bad_byte):
+            with self.subTest(breaks.__name__):
+                breaks()
+                r = self.run_hints("status")
+                self.assertEqual((r.returncode, r.stderr), (0, ""))
+                self.assertIn("shortcuts: 1 hints", r.stdout)
+                self.assertIn("browser: 1 hints", r.stdout)
+
+    def test_without_sheets_the_registry_still_gives_hints(self):
+        self.more_sources()
+        for tool in ("hints", "trigger-check"):
+            shutil.copy(os.path.join(os.path.dirname(HINTS), f"executable_{tool}"), os.path.join(self.bin, tool))
+        env = dict(os.environ, PATH=self.bin + ":/usr/bin:/bin", XDG_STATE_HOME=self.state,
+                   CHEZMOI_SOURCE_DIR=self.src, HINTS_SETUP=self.setup)
+        for cmd in ("status", "app"):
+            r = subprocess.run([sys.executable, "-I", os.path.join(self.bin, "hints"), cmd], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("no hints from the shortcut sheets", r.stderr)
+            if cmd == "status":
+                self.assertIn("shortcuts: 1 hints", r.stdout)
+        self.assertEqual(len(self.shown()), 1)
+
     def test_essential_shortcuts_are_hints_and_others_are_not(self):
         self.app_file("browser", 1, "com.google.Chrome",
                       '[[section.shortcut]]\nkeys = ["⌘W"]\naction = "Close"\n'
