@@ -1,0 +1,399 @@
+title = "VCarve Pro"
+tab = "VCarve"
+order = 9
+platform = "windows"
+# No `apps`: it runs in the Windows VM, so the Mac can't tell when it is in front.
+source = "https://docs.vectric.com/docs/VCarvePro/V13.0/ENU/Help/page/keyboard-shortcuts/index.html"
+checked = "Vectric's list for VCarve Pro 13, 2026-12-29"
+
+[[section]]
+id = "view"
+name = "View and tabs"
+
+[[section.shortcut]]
+keys = ["F", "F6"]
+action = "Zoom to fit the material"
+label = "Fit"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌃F"]
+action = "Zoom to fit the selection"
+
+[[section.shortcut]]
+keys = ["Z"]
+action = "Zoom to an area you click"
+label = "Zoom"
+essential = true
+
+[[section.shortcut]]
+keys = ["F2"]
+action = "2D view"
+label = "2D view"
+essential = true
+
+[[section.shortcut]]
+keys = ["F3"]
+action = "3D preview"
+label = "3D view"
+essential = true
+
+[[section.shortcut]]
+keys = ["PgUp"]
+action = "2D and 3D side by side"
+label = "Side"
+
+[[section.shortcut]]
+keys = ["PgDn"]
+action = "2D and 3D stacked"
+label = "Stacked"
+
+[[section.shortcut]]
+keys = ["1", "2"]
+action = "Top side / bottom side"
+names = ["Top side", "Bottom side"]
+label = "Side"
+when = "in a two-sided job"
+
+[[section.shortcut]]
+keys = ["="]
+action = "Both sides at once"
+label = "Both"
+when = "in a two-sided job"
+
+[[section.shortcut]]
+keys = ["F11", "⌃D"]
+action = "Drawing tab"
+label = "Drawing"
+
+[[section.shortcut]]
+keys = ["F12"]
+action = "Toolpaths tab"
+label = "Paths"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌃L"]
+action = "Layers tab"
+
+[[section.shortcut]]
+keys = ["F8"]
+action = "Drawing or modeling tab"
+label = "Draw / model"
+
+[[section.shortcut]]
+keys = ["F5"]
+action = "Redraw the 2D view"
+label = "Redraw"
+
+[[section]]
+id = "select"
+name = "Select and move"
+
+[[section.shortcut]]
+keys = ["Drag"]
+action = "Select what's touching, or only what's inside"
+when = "right to left / left to right"
+
+[[section.shortcut]]
+keys = ["⌃A"]
+action = "Select everything"
+
+[[section.shortcut]]
+keys = ["⎋"]
+action = "Leave the tool, or deselect"
+label = "Leave"
+essential = true
+
+[[section.shortcut]]
+keys = ["M"]
+action = "Move"
+label = "Move"
+essential = true
+
+[[section.shortcut]]
+keys = ["T"]
+action = "Scale"
+label = "Scale"
+essential = true
+
+[[section.shortcut]]
+keys = ["R"]
+action = "Rotate"
+label = "Rotate"
+essential = true
+
+[[section.shortcut]]
+keys = ["9", "0"]
+action = "Rotate 45° left / right"
+names = ["Rotate 45° left", "Rotate 45° right"]
+label = "45°"
+
+[[section.shortcut]]
+keys = ["⌃Drag"]
+action = "Drag a copy"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥Drag"]
+action = "Drag straight across or up"
+
+[[section.shortcut]]
+keys = ["⌃⌥Drag"]
+action = "Drag a copy straight across or up"
+
+[[section.shortcut]]
+keys = ["←", "↑", "↓", "→"]
+action = "Nudge"
+label = "Nudge"
+
+[[section.shortcut]]
+keys = ["⌃Arrows"]
+action = "Nudge less"
+when = "unless macOS takes it first"
+
+[[section.shortcut]]
+keys = ["⇧Arrows"]
+action = "Nudge more"
+
+[[section.shortcut]]
+keys = ["⌃⇧Arrows"]
+action = "Nudge the distance set in F4"
+
+[[section]]
+id = "arrange"
+name = "Align, mirror and group"
+
+[[section.shortcut]]
+# Vectric lists F9 twice: this, and "center selected object in view"
+keys = ["F9"]
+action = "Center on the material"
+label = "Center"
+essential = true
+
+[[section.shortcut]]
+keys = ["F10"]
+action = "Alignment tools"
+label = "Align"
+essential = true
+
+[[section.shortcut]]
+keys = ["H", "V"]
+action = "Mirror left to right / top to bottom"
+names = ["Mirror left to right", "Mirror top to bottom"]
+label = "Mirror"
+when = "not editing nodes"
+
+[[section.shortcut]]
+keys = ["⇧H", "⇧V"]
+action = "Mirror across the center"
+
+[[section.shortcut]]
+keys = ["⌃H"]
+action = "Mirrored copy, left to right"
+
+[[section.shortcut]]
+keys = ["⌃⇧H", "⌃⇧V"]
+action = "Mirrored copy across the center"
+
+[[section.shortcut]]
+keys = ["G"]
+action = "Group"
+label = "Group"
+essential = true
+
+[[section.shortcut]]
+keys = ["U"]
+action = "Ungroup to the original layers"
+label = "Split"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌃U"]
+action = "Ungroup to the group's layer"
+
+[[section.shortcut]]
+keys = ["⇧U"]
+action = "Ungroup all levels to the original layers"
+
+[[section.shortcut]]
+keys = ["⌃⇧U"]
+action = "Ungroup all levels to the group's layer"
+
+[[section]]
+id = "nodes"
+name = "Edit nodes"
+
+[[section.shortcut]]
+keys = ["N"]
+action = "Node editing on or off"
+label = "Nodes"
+essential = true
+
+[[section.shortcut]]
+keys = ["I"]
+action = "Insert a point"
+label = "Insert"
+
+[[section.shortcut]]
+keys = ["D"]
+action = "Delete the point or span"
+label = "Delete"
+
+[[section.shortcut]]
+keys = ["S"]
+action = "Smooth point on or off"
+label = "Smooth"
+
+[[section.shortcut]]
+keys = ["C"]
+action = "Cut the vector open"
+label = "Cut"
+
+[[section.shortcut]]
+keys = ["J"]
+action = "Join two open vectors"
+label = "Join"
+when = "editing nodes"
+
+[[section.shortcut]]
+keys = ["L", "A", "B"]
+action = "Make the span a line / arc / Bezier"
+names = ["Make the span a line", "Make the span an arc", "Make the span a Bezier"]
+label = "Span"
+
+[[section.shortcut]]
+keys = ["K"]
+action = "Keep Bezier tangency while dragging"
+label = "Tangent"
+
+[[section.shortcut]]
+keys = ["P"]
+action = "Start machining here"
+label = "Start"
+essential = true
+
+[[section.shortcut]]
+keys = ["X", "Y"]
+action = "Line nodes up with the first in X / Y"
+names = ["Line nodes up with the first in X", "Line nodes up with the first in Y"]
+label = "Line up"
+
+[[section.shortcut]]
+keys = ["H", "V"]
+action = "Mirror mode, left to right / top to bottom"
+names = ["Mirror mode, left to right", "Mirror mode, top to bottom"]
+label = "Mirror"
+when = "editing nodes"
+
+[[section]]
+id = "draw"
+name = "Draw and measure"
+# Typed values are examples. Vectric calls these Quick Keys.
+
+[[section.shortcut]]
+command = "2 Enter"
+action = "Distance, radius or side of 2"
+when = "while dragging"
+essential = true
+
+[[section.shortcut]]
+command = "4,2 Enter"
+action = "4 wide and 2 high, or that far in X and Y"
+when = "while dragging"
+essential = true
+
+[[section.shortcut]]
+command = "1X3Y"
+action = "Exact position X 1, Y 3"
+when = "moving, or a polyline's next point"
+
+[[section.shortcut]]
+command = "2D"
+action = "Diameter of 2"
+when = "circle, polygon or star"
+
+[[section.shortcut]]
+command = "0.5R4X"
+action = "Corner radius 0.5, 4 wide"
+when = "rectangle"
+
+[[section.shortcut]]
+command = "6S2R"
+action = "6 sides, radius 2"
+when = "polygon"
+
+[[section.shortcut]]
+command = "5P2R"
+action = "5 points, radius 2"
+when = "star"
+
+[[section.shortcut]]
+command = "45A6L"
+action = "6 long at 45°"
+when = "polyline"
+
+[[section.shortcut]]
+keys = ["⌫"]
+action = "Undo the last span"
+label = "Undo span"
+when = "polyline"
+
+[[section.shortcut]]
+keys = ["Space"]
+action = "Finish this line and start another"
+label = "Next line"
+when = "polyline"
+
+[[section.shortcut]]
+keys = ["J"]
+action = "Join vectors"
+label = "Join"
+when = "not editing nodes"
+essential = true
+
+[[section.shortcut]]
+keys = ["F4"]
+action = "Snap settings"
+label = "Snap"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌃M"]
+action = "Measure"
+essential = true
+
+[[section]]
+id = "file"
+name = "File and edit"
+
+[[section.shortcut]]
+keys = ["⌃Z", "⌃Y"]
+action = "Undo / redo"
+names = ["Undo", "Redo"]
+
+[[section.shortcut]]
+keys = ["⌃X", "⌃C", "⌃V"]
+action = "Cut / copy / paste"
+names = ["Cut", "Copy", "Paste"]
+
+[[section.shortcut]]
+keys = ["⌃N"]
+action = "New job"
+
+[[section.shortcut]]
+keys = ["⌃O"]
+action = "Open"
+
+[[section.shortcut]]
+keys = ["⌃S"]
+action = "Save"
+
+[[section.shortcut]]
+keys = ["⌃I"]
+action = "Import"
+
+[[section.shortcut]]
+keys = ["F1"]
+action = "Help"
+label = "Help"
