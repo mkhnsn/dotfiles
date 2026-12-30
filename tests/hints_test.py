@@ -165,18 +165,24 @@ class Hints(unittest.TestCase):
         self.run_hints("on")
         self.assertTrue(self.state_json()["enabled"])
 
-    # ---- hints that aren't triggers: the shortcut registry, hints.toml, shell aliases ----
+    # ---- hints that aren't triggers: the shortcut registry and the app files ----
     def more_sources(self):
         os.makedirs(os.path.join(self.src, "dot_config/shell"))
         with open(os.path.join(self.src, "macos/shortcuts.toml"), "w") as f:
             f.write('[[shortcut]]\nkeys = "⇧⌘V"\nowner = "raycast"\naction = "Clipboard History"\n'
                     '[[shortcut]]\nkeys = "⌘Q"\nowner = "app-menus"\naction = "Quit"\n'
                     '[[shortcut]]\nkeys = "⌃⇧⌘V"\nowner = "zoom"\nscope = "us.zoom.xos"\naction = "Video"\nhint = false\n')
-        with open(os.path.join(self.src, "macos/hints.toml"), "w") as f:
-            f.write('[shell]\napps = ["com.apple.Terminal"]\naliases = ["ll"]\n'
-                    '[[tip]]\nname = "reopen"\ntext = "⇧⌘T reopens the tab you just closed"\napps = ["com.google.Chrome"]\n')
+        self.app_file("browser", 1, "com.google.Chrome", '[[section.shortcut]]\nkeys = ["⇧⌘T"]\naction = "Reopen"\n'
+                      'hint = "⇧⌘T reopens the tab you just closed"\n')
+        self.app_file("shell", 2, "com.apple.Terminal", 'aliases = ["ll"]\n')
         with open(os.path.join(self.src, "dot_config/shell/aliases.zsh"), "w") as f:
             f.write("alias g='git'\nif x; then\n  alias ll='eza -al'\nelse\n  alias ll='ls -al'\nfi\nalias -s md=markless\n")
+
+    def app_file(self, id_, order, bundle, section, head=""):
+        os.makedirs(os.path.join(self.src, "shortcuts"), exist_ok=True)
+        with open(os.path.join(self.src, "shortcuts", id_ + ".toml"), "w") as f:
+            f.write(f'title = "{id_.capitalize()}"\ntab = "{id_.capitalize()}"\norder = {order}\napps = ["{bundle}"]\n{head}'
+                    f'source = "made up"\nchecked = "1.0"\n[[section]]\nid = "s"\nname = "S"\n{section}')
 
     def bodies(self):
         return [s.split(" | ", 1)[1] for s in self.shown()]
@@ -191,7 +197,7 @@ class Hints(unittest.TestCase):
                                          "Hyper+K keeps the Mac awake · Hyper+H for all",
                                          "Hyper+M mutes the mic · Hyper+H for all"])
 
-    def test_app_hints_come_from_tips_and_aliases(self):
+    def test_app_hints_come_from_the_app_files(self):
         self.more_sources()
         self.front("com.google.Chrome", "Chrome")
         self.run_hints("next")
@@ -204,48 +210,55 @@ class Hints(unittest.TestCase):
         self.more_sources()
         self.front("com.google.Chrome", "Chrome")
         with open(os.path.join(self.state, "hints.json"), "w") as f:
-            json.dump({"seen": {"tip:reopen": 3}}, f)
+            json.dump({"seen": {"sheet:browser:s:Reopen": 3}}, f)
         self.run_hints("app")
         self.assertEqual(self.bodies(), ["Hyper+M mutes the mic · Hyper+H for all"])  # the general one only
-        self.assertIn("tips: 1 hints, 0 being shown, 1 done", self.run_hints("status").stdout)
+        self.assertIn("browser: 1 hints, 0 being shown, 1 done", self.run_hints("status").stdout)
 
-    def test_hint_false_and_a_bad_tips_file(self):
+    def test_hint_false_leaves_a_registry_entry_out(self):
         self.more_sources()
         self.front("us.zoom.xos", "zoom.us")
         self.run_hints("next")
         self.assertEqual(self.bodies(), ["Hyper+V turns the Zoom camera on or off · Hyper+H for all"])
-        self.assertEqual(self.run_hints("check").stdout, "ok: 3 hints besides the triggers\n")
-        with open(os.path.join(self.src, "macos/hints.toml"), "a") as f:
-            f.write('[[tip]]\nname = "Bad Name"\napps = "chrome"\n')
-        r = self.run_hints("check")
-        self.assertEqual(r.returncode, 1)
-        for want in ("name must be lowercase", "needs text", "apps must be a list"):
-            self.assertIn(want, r.stderr)
+
+    def test_a_broken_app_file_drops_only_its_own_hints(self):
+        self.more_sources()
+        for broken in ("title = ", 'title = "Shell"\n'):
+            with self.subTest(broken):
+                with open(os.path.join(self.src, "shortcuts/shell.toml"), "w") as f:
+                    f.write(broken)
+                self.front("com.google.Chrome", "Chrome")
+                self.run_hints("next")
+                self.assertEqual(self.bodies()[-1], "⇧⌘T reopens the tab you just closed")
+
+    def test_essential_shortcuts_are_hints_and_others_are_not(self):
+        self.app_file("browser", 1, "com.google.Chrome",
+                      '[[section.shortcut]]\nkeys = ["⌘W"]\naction = "Close"\n'
+                      '[[section.shortcut]]\nkeys = ["⌘[", "⌘]"]\naction = "Back / forward"\nwhen = "on a page"\nessential = true\n')
         self.front("com.google.Chrome", "Chrome")
-        self.run_hints("next")  # a bad file gives no tips (Chrome's only hint), and the others still show
-        self.assertEqual(self.bodies()[1:], ["Hyper+M mutes the mic · Hyper+H for all"])
+        self.run_hints("next")
+        self.assertEqual(self.bodies(), ["⌘[ / ⌘]  Back / forward (on a page) · Browser"])
+        self.assertIn("browser: 1 hints", self.run_hints("status").stdout)
 
     def test_wrong_shaped_files_never_break_the_triggers_hints(self):
         self.more_sources()
         self.front("com.apple.Finder", "Finder")
-        for tips, registry in (('[tip]\nname = "x"\n', None), ('tip = "x"\n', None), ('shell = "x"\n', None),
+        for app, registry in (('section = "x"\n', None), ('[section]\nid = "x"\n', None), ("order = {}\n", None),
                                (None, '[shortcut]\nkeys = "⌘K"\n'), (None, '[[shortcut]]\nkeys = "⌘K"\naction = 5\n'),
                                (None, '[[shortcut]]\nkeys = ["⌘K"]\nowner = ["a"]\naction = "A"\n')):
-            with self.subTest(tips=tips, registry=registry):
-                for name, text in (("hints.toml", tips), ("shortcuts.toml", registry)):
+            with self.subTest(app=app, registry=registry):
+                for name, text in (("shortcuts/browser.toml", app), ("macos/shortcuts.toml", registry)):
                     if text is not None:
-                        with open(os.path.join(self.src, "macos", name), "w") as f:
+                        with open(os.path.join(self.src, name), "w") as f:
                             f.write(text)
                 before = len(self.shown())
                 r = self.run_hints("next")
                 self.assertEqual((r.returncode, len(self.shown())), (0, before + 1), r.stderr)
-                self.assertNotIn("Traceback", self.run_hints("check").stderr)
 
     def test_sources_take_turns_within_an_app(self):
         self.more_sources()
-        with open(os.path.join(self.src, "macos/hints.toml"), "a") as f:
-            f.write('[[tip]]\nname = "t1"\ntext = "tip one"\napps = ["com.apple.Terminal"]\n'
-                    '[[tip]]\nname = "t2"\ntext = "tip two"\napps = ["com.apple.Terminal"]\n')
+        tip = '[[section.shortcut]]\ncommand = "{0}"\naction = "{0}"\nhint = "tip {0}"\n'
+        self.app_file("mux", 1, "com.apple.Terminal", tip.format("one") + tip.format("two"), "opens = true\n")
         with open(os.path.join(self.src, "macos/shortcuts.toml"), "a") as f:
             f.write('[[shortcut]]\nkeys = "⌃⌥⇧⌘B"\nowner = "bartender"\nscope = "com.apple.Terminal"\naction = "Bar"\n')
         for _ in range(4):
@@ -259,22 +272,7 @@ class Hints(unittest.TestCase):
             self.run_hints("next")
         # the Chrome tip three times, then a general hint: not the retired tip forever
         self.assertEqual(self.bodies(), ["⇧⌘T reopens the tab you just closed"] * 3 + ["Hyper+M mutes the mic · Hyper+H for all"])
-        self.assertEqual(self.state_json()["seen"]["tip:reopen"], 3)
-
-    def test_check_names_an_alias_that_isnt_in_the_shell_config(self):
-        self.more_sources()
-        with open(os.path.join(self.src, "macos/hints.toml")) as f:
-            text = f.read()
-        with open(os.path.join(self.src, "macos/hints.toml"), "w") as f:
-            f.write(text.replace('aliases = ["ll"]', 'aliases = ["ll", "nope"]'))
-        r = self.run_hints("check")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("no alias nope", r.stderr)
-
-    def test_repo_hints_file_is_valid(self):
-        env = dict(os.environ, CHEZMOI_SOURCE_DIR=REPO, XDG_STATE_HOME=self.state)
-        r = subprocess.run([sys.executable, "-I", HINTS, "check"], env=env, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.state_json()["seen"]["sheet:browser:s:Reopen"], 3)
 
     def test_a_group_of_app_rows_shows_its_header_with_them(self):
         with open(os.path.join(self.src, "macos/btt/triggers.toml"), "w") as f:

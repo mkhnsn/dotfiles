@@ -955,7 +955,7 @@
               "BTTMenuAvailability" : 0,
               "BTTMenuConfig" : {
                 "BTTMenuAlwaysUseLightMode" : 1,
-                "BTTMenuAttributedText" : "<html><body style='text-align:left;'><span style='font-size:14px; color:white; font-family:-apple-system;'><b>Hyper+G</b>&nbsp;&nbsp;Shortcut sheet: the page for the app in front</span></body></html>",
+                "BTTMenuAttributedText" : "<html><body style='text-align:left;'><span style='font-size:14px; color:white; font-family:-apple-system;'><b>Hyper+G</b>&nbsp;&nbsp;Shortcuts for this app</span></body></html>",
                 "BTTMenuItemBackgroundColor" : "0, 0, 0, 0",
                 "BTTMenuItemBackgroundColorHover" : "10, 132, 255, 255",
                 "BTTMenuItemBackgroundType" : 4,
@@ -2915,7 +2915,7 @@
               "BTTUUID" : "C561604D-0873-5016-8508-6271A0F191AB"
             }
           ],
-          "BTTGestureNotes" : "Shortcut sheet: the page for the app in front",
+          "BTTGestureNotes" : "Shortcuts for this app",
           "BTTNamedTriggerAIDescription" : "Hyper+G opens the shortcut sheet for the app you're in",
           "BTTOrder" : 79,
           "BTTTriggerClass" : "BTTTriggerTypeOtherTriggers",
@@ -2944,7 +2944,7 @@
             }
           ],
           "BTTAutoAdaptToKeyboardLayout" : 0,
-          "BTTGestureNotes" : "Shortcut sheet: the page for the app in front",
+          "BTTGestureNotes" : "Shortcuts for this app",
           "BTTOrder" : 80,
           "BTTShortcutKeyCode" : 5,
           "BTTShortcutKeyboardType" : 0,

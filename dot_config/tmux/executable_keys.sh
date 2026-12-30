@@ -1,29 +1,30 @@
 #!/usr/bin/env zsh
-# Key cheat sheet for the C-a ? popup. Colors match the hint row in portable.conf.
+# Key cheat sheet for the C-a ? popup. Generated from shortcuts/tmux.toml: run `sheets generate`.
+# Colors match the hint row in portable.conf.
 b=$'\e[1;34m' g=$'\e[1;32m' y=$'\e[1;33m' m=$'\e[1;35m' d=$'\e[2m' r=$'\e[0m'
 
-print -r -- "
+print -rn -- "
   ${d}Press C-a, then the key.${r}
 
-  ${b}Tabs${r}                          ${g}Splits${r}
-    ${b}c${r}      new tab                ${g}|${r}      split side by side
-    ${b}1-9${r}    go to tab              ${g}-${r}      split top/bottom
-    ${b}n  p${r}   next / previous        ${g}h j k l${r}  move
-    ${b},${r}      rename                 ${g}z${r}      zoom in/out
-    ${b}&${r}      close                  ${g}x${r}      close
-    ${b}w${r}      pick from list         ${g}q${r}      show numbers
+  ${b}Tabs${r}                           ${g}Splits${r}
+  ${b}c       ${r}New tab                ${g}|       ${r}Split side by side
+  ${b}1-9     ${r}Go to tab              ${g}-       ${r}Split top and bottom
+  ${b}n p     ${r}Next / previous tab    ${g}h j k l ${r}Move to a split
+  ${b},       ${r}Rename tab             ${g}z       ${r}Zoom in or out
+  ${b}&       ${r}Close tab              ${g}x       ${r}Close split
+  ${b}w       ${r}Pick from a list       ${g}q       ${r}Show numbers
 
-  ${y}Scroll and copy${r}               ${m}Session${r}
-    ${y}[${r}      scroll mode (q exits)  ${m}d${r}      detach
-    ${y}v  y${r}   select / copy          ${m}s${r}      pick session
-    ${y}]${r}      paste                  ${m}\$${r}      rename
-    ${d}drag with the mouse to copy${r}   ${m}C-s${r}    save now
-                                  ${m}C-r${r}    restore saved
+  ${y}Scroll and copy${r}                ${m}Session${r}
+  ${y}[       ${r}Scroll mode (q exits)  ${m}d       ${r}Detach
+  ${y}v y     ${r}Select / copy          ${m}s       ${r}Pick a session
+  ${y}]       ${r}Paste                  ${m}\$       ${r}Rename session
+  ${y}drag    ${r}Copy with the mouse    ${m}C-s     ${r}Save now
+                                 ${m}C-r     ${r}Restore saved
 
   Other
-    r  reload config   :  command   H  hide hint row
-    m  mouse on/off
-    Full list: C-a :list-keys
+  ?       Show the keys          r       Reload config
+  H       Show or hide hint row  :       Type a command
+  m       Mouse on or off        C-a     Reach an inner tmux
 
-  ${d}Press any key to close.${r}"
+  ${d}Every key: C-a : list-keys. Any key closes this.${r}"
 read -sk1

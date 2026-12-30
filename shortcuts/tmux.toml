@@ -77,7 +77,7 @@ name = "Scroll and copy"
 
 [[section.shortcut]]
 keys = ["C-a ["]
-action = "Scroll mode (q leaves it)"
+action = "Scroll mode (q exits)"
 essential = true
 
 [[section.shortcut]]
@@ -131,7 +131,7 @@ hint = "In tmux, C-a ? shows its keys, grouped"
 
 [[section.shortcut]]
 keys = ["C-a H"]
-action = "Show or hide the hint row"
+action = "Show or hide hint row"
 
 [[section.shortcut]]
 keys = ["C-a m"]
@@ -147,4 +147,4 @@ action = "Type a command"
 
 [[section.shortcut]]
 keys = ["C-a C-a"]
-action = "Send C-a to an inner tmux"
+action = "Reach an inner tmux"

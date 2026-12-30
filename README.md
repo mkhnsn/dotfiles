@@ -365,23 +365,11 @@ on the host.
 
 The prefix is `C-a`; with tmux nested on a Mac, `C-a C-a` reaches the inner one.
 
-| Keys | What it does |
-|---|---|
-| `C-a c` | New window |
-| `C-a 1`…`9` / `n` / `p` | Window by number / next / previous |
-| `C-a ,` | Rename window |
-| `C-a \|` / `C-a -` | Split side by side / top and bottom |
-| `C-a h` `j` `k` `l` | Move between panes (the mouse works too) |
-| `C-a z` | Zoom a pane, and back |
-| `C-a x` / `C-a &` | Close pane / close window |
-| `C-a s` / `C-a w` | Pick a session / pick a window |
-| `C-a $` | Rename session |
-| `C-a d` | Detach |
-| `C-a [` | Copy mode: `v` selects, `y` copies to the local clipboard, `q` quits |
-| `C-a r` | Reload config |
-| `C-a ?` | Cheat sheet, grouped (`C-a :list-keys` shows every binding) |
-| `C-a H` | Hide or show the key hint row under the status bar |
-| `C-a m` | Turn mouse handling off or on (try off if touch input misbehaves, e.g. on an iPad) |
+The keys are on the [tmux page](https://mkhnsn.github.io/dotfiles/tmux/), and `C-a ?` shows them in
+tmux. Both come from `shortcuts/tmux.toml`: after changing it, run `sheets generate` for the `C-a ?`
+screen. The hint row is written by hand in `portable.conf`; `sheets check` fails if it names a key the
+list doesn't have. The mouse moves between panes too; `C-a m` turns it off if touch input
+misbehaves, e.g. on an iPad.
 
 ---
 
@@ -802,14 +790,13 @@ Hyper key.
   each hint after 4 seconds, while its banner is still up, so none pile up in Notification Center.
   Focus and Do Not Disturb silence them like any notification.
 - **More than triggers**: hints also come from the shortcut registry (`macos/shortcuts.toml`:
-  every entry but the stock macOS and app-menu ones; `hint = false` leaves one out), from tips
-  written by hand in `macos/hints.toml` (`[[tip]]` with `name`, `text` and optional `apps`), and
-  from the shell aliases that `hints.toml` names under `[shell] aliases` (from
-  `dot_config/shell/aliases.zsh`), shown in the terminal apps it lists. In each scope (general,
+  every entry but the stock macOS and app-menu ones; `hint = false` leaves one out) and
+  from the [shortcut sheets](#shortcut-sheets): every shortcut marked `essential` or given a
+  `hint`, and the shell aliases, shown in the apps its file lists. In each scope (general,
   or an app) the sources take turns, so one doesn't crowd out the rest.
   Their use can't be measured, so each of these stops after it has been shown 3 times.
-  `hints check` validates `hints.toml`; one bad entry there drops every tip and alias hint until
-  it's fixed, and the trigger hints carry on. `hints status` counts each source. The cheat sheet
+  An invalid app file gives no hints until it's fixed (`sheets check` says what's wrong), and the
+  others carry on. `hints status` counts each source. The cheat sheet
   stays triggers only.
 - **Setups**: docked with the lid closed, docked with the lid open, or laptop only, read from the
   online displays, sleeping and mirrored ones included (an external one means docked; the

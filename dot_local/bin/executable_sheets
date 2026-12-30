@@ -8,7 +8,8 @@ dot_config/shell/aliases.zsh to list what they run.
   sheets open [app[#section]]   open a page in its own Chrome window; with no app, the page for
                           the app in front, or the one viewed last when it has none
   sheets build [folder]   write the site (default: ~/.cache/sheets), to look at a change
-  sheets check            the files are valid (make test runs this); warns about keys the Mac takes
+  sheets generate         write tmux's help screen (C-a ?) from shortcuts/tmux.toml
+  sheets check            the files are valid and the help screen is current (make test runs this); warns about keys the Mac takes
 
 The site is shortcuts/site/ filled in from the list. Pushing to main publishes it (GitHub Pages,
 .github/workflows/sheets.yml).
@@ -315,6 +316,7 @@ def problems(src):
     for bundle, apps in shared.items():
         if len(apps) > 1 and sum(a.get("opens", False) for a in apps) != 1:
             errors.append(f"{', '.join(a['file'] for a in apps)}: exactly one needs opens = true for {bundle}")
+    errors += tmux_problems(src)
     if broken := mac_problems(src):
         return errors + broken, warnings
     taken = taken_keys(src)
@@ -324,6 +326,104 @@ def problems(src):
                 warnings += [f"{app['file']}: {s['action']}: {taken[canonical(k)]} has {k}"
                              for k in s.get("keys", []) if canonical(k) in taken]
     return errors, warnings
+
+
+# ---- hints and tmux's help ---------------------------------------------------------------------
+
+def hint_entries(src):
+    """The daily hints, for `hints`: every shortcut that is essential or has a `hint`, and every
+    alias. An app file that isn't valid gives none."""
+    known, out = aliases(src), []
+    for app in read_apps(src)[0]:
+        def add(sec, name, text):
+            out.append({"name": f"sheet:{app['id']}:{sec['id']}:{name}", "tip": True, "hint": text, "app": app["id"],
+                        "apps": app.get("apps", [])})
+        for sec in app["section"]:
+            for s in sec.get("shortcut", []):
+                if s.get("essential") or "hint" in s:
+                    when = f" ({s['when']})" if "when" in s else ""
+                    how = " / ".join(s["keys"]) if "keys" in s else s["command"]
+                    add(sec, s["action"], s.get("hint") or f"{how}  {s['action']}{when} · {app['tab']}")
+            for a in sec.get("aliases", []):
+                add(sec, a, f"In the shell, {a} runs: {known[a]}")
+    return [h for h in out if h["apps"]]
+
+
+TMUX_KEYS = "dot_config/tmux/executable_keys.sh"
+POPUP = (64, 24)  # inside the border of tmux.conf's 66 × 26 popup
+TMUX_COLORS = "bgym"  # by section, the same as the hint row in portable.conf; then none
+
+
+def tmux_key(text):
+    """What to press after C-a: "C-a |" is |, "C-a 1–9" is 1-9."""
+    return text.split(" ")[-1].replace("–", "-").replace("Drag", "drag")
+
+
+def tmux_help(src):
+    """The script for tmux's help popup: the sections in pairs, side by side, and an odd last one
+    in two columns. ValueError when it doesn't fit the popup."""
+    app = next(a for a in read_apps(src)[0] if a["id"] == "tmux")
+    # A cell is (color, key, words); a header has no key.
+    blocks = [[(TMUX_COLORS[i:i + 1], "", sec["name"])] +
+              [(TMUX_COLORS[i:i + 1], " ".join(tmux_key(k) for k in s["keys"]), s["action"])
+               for s in sec.get("shortcut", []) if "keys" in s] for i, sec in enumerate(app["section"])]
+    if len(blocks) % 2:
+        head, *rows = blocks.pop()
+        half = (len(rows) + 1) // 2
+        blocks += [[head] + rows[:half], [("", "", "")] + rows[half:]]
+    keys = max(len(c[1]) for b in blocks for c in b) + 1
+
+    def width(cell):
+        return (keys if cell[1] else 0) + len(cell[2])
+
+    def cell_text(cell):
+        color, key, words = ("", *cell[1:]) if not cell[0] else cell
+        safe = [re.sub(r'([\\$`"])', r"\\\1", t) for t in (key + " " * (keys - len(key)) if key else "", words)]
+        bold = (lambda t: f"${{{color}}}{t}${{r}}" if color and t else t)
+        return bold(safe[0]) + safe[1] if key else bold(safe[1])
+
+    left = max(width(c) for b in blocks[::2] for c in b) + 2
+    lines = ["", "  ${d}Press C-a, then the key.${r}"]
+    for a, b in zip(blocks[::2], blocks[1::2]):
+        lines.append("")
+        for i in range(max(len(a), len(b))):
+            one, two = (c[i] if i < len(c) else ("", "", "") for c in (a, b))
+            gap = " " * (left - width(one)) if two[2] else ""
+            lines.append(f"  {cell_text(one)}{gap}{cell_text(two)}".rstrip())
+    lines += ["", "  ${d}Every key: C-a : list-keys. Any key closes this.${r}"]
+    wide = 2 + left + max(width(c) for b in blocks[1::2] for c in b)
+    if wide > POPUP[0] or len(lines) > POPUP[1]:
+        raise ValueError(f"tmux's help doesn't fit its popup: {wide} × {len(lines)}, room for {POPUP[0]} × {POPUP[1]}")
+    body = "\n".join(lines)
+    return f"""#!/usr/bin/env zsh
+# Key cheat sheet for the C-a ? popup. Generated from shortcuts/tmux.toml: run `sheets generate`.
+# Colors match the hint row in portable.conf.
+b=$'\\e[1;34m' g=$'\\e[1;32m' y=$'\\e[1;33m' m=$'\\e[1;35m' d=$'\\e[2m' r=$'\\e[0m'
+
+print -rn -- "{body}"
+read -sk1
+"""
+
+
+def tmux_problems(src):
+    """The help screen is current, and the hint row (portable.conf, by hand) has only listed keys."""
+    app = next((a for a in read_apps(src)[0] if a["id"] == "tmux"), None)
+    if not app:
+        return []
+    out = []
+    try:
+        with open(os.path.join(src, TMUX_KEYS), encoding="utf-8") as f:
+            if f.read() != tmux_help(src):
+                out.append(f"{TMUX_KEYS} is out of date: run sheets generate")
+    except (ValueError, FileNotFoundError) as e:
+        out.append(f"tmux.toml: {e}")
+    listed = {tmux_key(k) for sec in app["section"] for s in sec.get("shortcut", []) for k in s.get("keys", [])}
+    with open(os.path.join(src, "dot_config/tmux/portable.conf"), encoding="utf-8") as f:
+        row = "".join(l for l in f if l.startswith("set -g status-format[1]"))
+    for key in dict.fromkeys(k for keys in re.findall(r"#\[bold\]#\[fg=\w+\](.+?)#\[nobold\]", row) for k in keys.split()):
+        if key not in listed and not set(key) <= listed:  # hjkl is four keys
+            out.append(f"portable.conf's hint row has {key}, which tmux.toml doesn't list")
+    return out
 
 
 # ---- pages -------------------------------------------------------------------------------------
@@ -587,6 +687,17 @@ def cmd_open(args):
     sys.exit(subprocess.run(["open", "-na", "Google Chrome", "--args", f"--app={SITE}{address}"]).returncode)
 
 
+def cmd_generate(_):
+    src = source_dir()
+    try:
+        text = tmux_help(src)
+    except (StopIteration, ValueError) as e:
+        sys.exit(f"sheets: {str(e) or 'shortcuts/tmux.toml is missing or not valid: run sheets check'}")
+    with open(os.path.join(src, TMUX_KEYS), "w", encoding="utf-8") as f:
+        f.write(text)
+    print(os.path.join(src, TMUX_KEYS))
+
+
 def cmd_build(args):
     src, out = source_dir(), args[0] if args else os.path.expanduser("~/.cache/sheets")
     errors, _ = problems(src)
@@ -596,7 +707,7 @@ def cmd_build(args):
     print(os.path.join(out, "index.html"))
 
 
-COMMANDS = {"open": cmd_open, "build": cmd_build, "check": cmd_check}
+COMMANDS = {"open": cmd_open, "generate": cmd_generate, "build": cmd_build, "check": cmd_check}
 
 
 def main():
