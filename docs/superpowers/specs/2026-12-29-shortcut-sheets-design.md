@@ -1,6 +1,6 @@
 # Shortcut sheets: one list, many views
 
-Status: draft for Mike's approval, 2026-12-29.
+Status: approved by Mike, 2026-12-29.
 Mockup: [2026-12-29-shortcut-sheets-mockup.html](2026-12-29-shortcut-sheets-mockup.html) (open it in a browser). It is the approved look. It is throwaway code: build the page fresh.
 
 ## Why
