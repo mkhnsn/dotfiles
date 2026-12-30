@@ -66,7 +66,10 @@ payload="$({ printf '%s\n' '# Sent by tssh. Safe to delete.' 'source-file -q /et
 #  - base64 -D is for macOS before 13
 #  - a terminal type the host doesn't know (xterm-ghostty on first contact) would stop
 #    tmux from starting
-script="$(tr '\n' ' ' <<'EOF'
+# It is read straight from the heredoc, not through $(...): bash 3.2 (macOS) takes the )
+# of a case pattern as the end of $(...), even in a quoted heredoc. read returns 1 at the
+# end of the input.
+IFS= read -r -d '' script <<'EOF' || true
 d="${XDG_RUNTIME_DIR:-}";
 if [ -d "$d" ] && [ -w "$d" ]; then :; else d="${TMPDIR:-/tmp}/tmux-$(id -u)"; mkdir -p -m 700 "$d" || exit 1; fi;
 case "$(ls -ld "$d")" in drwx------*) : ;; *) echo "tssh: $d is not a private directory" >&2; exit 1 ;; esac;
@@ -76,7 +79,7 @@ printf %s "$p" | base64 -d > "$f" 2>/dev/null || printf %s "$p" | base64 -D > "$
 infocmp "$TERM" >/dev/null 2>&1 || TERM=xterm-256color; export TERM;
 exec tmux -L @SOCKET@ -f "$f" new-session -A -s @SESSION@
 EOF
-)"
+script="${script//$'\n'/ }"
 script="${script% }"
 script="${script//@SOCKET@/$socket}"
 script="${script//@SESSION@/$session}"
