@@ -38,6 +38,7 @@ action = "Direct messages"
 keys = ["⇧⌘T"]
 action = "Threads"
 essential = true
+hint = "⇧⌘T opens your threads"
 
 [[section.shortcut]]
 keys = ["⇧⌘M"]
@@ -94,6 +95,7 @@ keys = ["T"]
 action = "Reply in thread"
 label = "Thread"
 essential = true
+hint = "T replies in a thread, with a message selected and not while typing"
 
 [[section.shortcut]]
 keys = ["R"]

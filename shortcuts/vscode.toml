@@ -126,6 +126,7 @@ name = "View"
 keys = ["⌘B"]
 action = "Sidebar"
 essential = true
+hint = "⌘B shows or hides the sidebar"
 
 [[section.shortcut]]
 keys = ["⌘J"]

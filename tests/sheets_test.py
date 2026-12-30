@@ -462,6 +462,117 @@ class Open(Source):
         self.assertOpens("paint/", python="/usr/bin/python3", path=self.bin + ":/usr/bin:/bin")
 
 
+TMUX = HEAD.replace('title = "Paint"', 'title = "tmux"') + '''
+[[section]]
+id = "tabs"
+name = "Tabs"
+''' + shortcut('["C-a c"]', "New tab") + shortcut('["C-a n", "C-a p"]', "Next / previous") + shortcut('["C-a 1–9"]', "Go to tab") + '''
+[[section]]
+id = "copy"
+name = "Copy"
+''' + shortcut('["C-a [ v"]', "Select", 'when = "in scroll mode"') + shortcut('["C-a $"]', 'Say \\"hi\\" to `x`') + '''
+[[section]]
+id = "other"
+name = "Other"
+''' + shortcut('["C-a ?"]', "Help") + shortcut('["C-a C-s"]', "Save") + shortcut('["Drag"]', "Copy too")
+
+
+class TmuxHelp(Source):
+    POPUP = 'bind ? display-popup -E -T " keys " -w {} -h {} "~/.config/tmux/keys.sh"\n'
+    HINT_ROW = 'set -g status-format[1] "#[dim] ^a #[bold]#[fg=blue]{}#[nobold]#[dim]#[fg=default] tab"\n'
+
+    def setUp(self):
+        super().setUp()
+        self.write("shortcuts/tmux.toml", TMUX)
+        self.write("dot_config/tmux/portable.conf", self.HINT_ROW.format("c"))
+        self.write("dot_config/tmux/executable_keys.sh", "")
+        self.write("dot_config/tmux/tmux.conf", self.POPUP.format(66, 26))
+
+    def generate(self):
+        r = subprocess.run([sys.executable, "-I", SHEETS, "generate"], capture_output=True, text=True,
+                           env={**os.environ, "CHEZMOI_SOURCE_DIR": self.src})
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def screen(self):
+        """What the popup shows, without colors."""
+        self.generate()
+        r = subprocess.run(["zsh", "-f", os.path.join(self.src, "dot_config/tmux/executable_keys.sh")],
+                           input="x", capture_output=True, text=True)
+        return re.sub(r"\x1b\[[\d;]*m", "", r.stdout)
+
+    @unittest.skipUnless(shutil.which("zsh"), "needs zsh")
+    def test_two_columns_then_the_last_section(self):
+        lines = [l.split() for l in self.screen().splitlines() if l.strip()]
+        self.assertEqual(lines[1:7], [["Tabs", "Copy"], ["c", "New", "tab", "v", "Select"],
+                                      ["n", "p", "Next", "/", "previous", "$", "Say", '"hi"', "to", "`x`"],
+                                      ["1-9", "Go", "to", "tab"], ["Other"],
+                                      ["?", "Help", "drag", "Copy", "too"]])
+        self.assertEqual(lines[7], ["C-s", "Save"])
+
+    @unittest.skipUnless(shutil.which("zsh"), "needs zsh")
+    def test_the_screen_prints_text_as_it_is(self):
+        text = r"$HOME \n %d $(id) ${b} \e[1m !!"
+        self.write("shortcuts/tmux.toml", TMUX + shortcut('["C-a z"]').replace('"Do it"', f"'{text}'"))
+        self.assertIn(text, self.screen())
+
+    def test_only_keys_pressed_after_c_a_are_colored(self):
+        self.generate()
+        with open(os.path.join(self.src, "dot_config/tmux/executable_keys.sh")) as f:
+            script = f.read()
+        self.assertRegex(script, r"\$\{b\}c +\$\{r\}New tab")
+        self.assertRegex(script, r"\$\{g\}Copy")  # the second section's color
+        self.assertRegex(script, r"\$\{r\}New tab +v +Select")  # in scroll mode
+        self.assertRegex(script, r"[^}]drag +Copy too")
+
+    def test_missing_pieces_are_errors(self):
+        self.generate()
+        for path, text in (("shortcuts/tmux.toml", None), ("dot_config/tmux/portable.conf", None), ("dot_config/tmux/tmux.conf", None),
+                           ("dot_config/tmux/tmux.conf", "# no popup\n"), ("dot_config/tmux/portable.conf", "# no row\n")):
+            with self.subTest(path=path, text=text):
+                self.setUp()
+                self.generate()
+                if text is None:
+                    os.remove(os.path.join(self.src, path))
+                else:
+                    self.write(path, text)
+                self.assertIn(os.path.basename(path), " ".join(sheets.problems(self.src)[0]))
+
+    def test_the_popup_size_comes_from_tmux_conf(self):
+        self.generate()
+        self.write("dot_config/tmux/tmux.conf", self.POPUP.format(40, 12))
+        self.assertIn("room for 38 × 10", " ".join(sheets.problems(self.src)[0]))
+
+    def test_generate_says_when_the_list_is_broken(self):
+        self.write("shortcuts/tmux.toml", "title = ")
+        r = subprocess.run([sys.executable, "-I", SHEETS, "generate"], capture_output=True, text=True,
+                           env={**os.environ, "CHEZMOI_SOURCE_DIR": self.src})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("run sheets check", r.stderr)
+
+    def test_check_wants_the_generated_file(self):
+        self.assertIn("run sheets generate", " ".join(sheets.problems(self.src)[0]))
+        self.generate()
+        self.assertEqual(sheets.problems(self.src)[0], [])
+
+    def test_a_screen_too_big_for_the_popup_is_an_error(self):
+        self.generate()
+        for more in (shortcut('["C-a z"]', "A name much too long for half of the popup's width"),
+                     "".join(shortcut(f'["C-a {c}"]', "More") for c in "abdefghijklmoqrstuvwxyzABCDEFGHIJKLMNOPQRSTU")):
+            with self.subTest(more[:60]):
+                self.write("shortcuts/tmux.toml", TMUX + more)
+                self.assertIn("doesn't fit", " ".join(sheets.problems(self.src)[0]))
+
+    def test_the_hint_row_names_only_listed_keys(self):
+        self.generate()
+        for keys, missing in (("c n p", None), ("np", None), ("1-9", None), ("v", None), ("k", "k"), ("nk", "nk")):
+            with self.subTest(keys):
+                self.write("dot_config/tmux/portable.conf", self.HINT_ROW.format(keys))
+                errors = sheets.problems(self.src)[0]
+                self.assertEqual(len(errors), 0 if missing is None else 1, errors)
+                if missing:
+                    self.assertIn(f"hint row has {missing}", errors[0])
+
+
 class Command(Source):
     def run_check(self):
         return subprocess.run([sys.executable, "-I", SHEETS, "check"], capture_output=True, text=True,
