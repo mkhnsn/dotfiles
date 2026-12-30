@@ -1,0 +1,49 @@
+name: sheets
+
+# Builds the shortcut pages (shortcuts/, `sheets build`) and publishes them from main:
+# https://mkhnsn.github.io/dotfiles/
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sheets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check and build
+        env:
+          CHEZMOI_SOURCE_DIR: ${{ github.workspace }}
+        run: |
+          python3 -I dot_local/bin/executable_sheets check
+          python3 -I dot_local/bin/executable_sheets build "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

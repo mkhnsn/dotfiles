@@ -1,0 +1,148 @@
+title = "Google Chrome"
+tab = "Chrome"
+order = 7
+apps = ["com.google.Chrome"]
+source = "https://support.google.com/chrome/answer/157179?co=GENIE.Platform%3DDesktop"
+checked = "Chrome 159 and its menus, 2026-12-29"
+
+[[section]]
+id = "tabs"
+name = "Tabs"
+
+[[section.shortcut]]
+keys = ["⌘T"]
+action = "New tab"
+
+[[section.shortcut]]
+keys = ["⌘W"]
+action = "Close tab"
+
+[[section.shortcut]]
+keys = ["⇧⌘T"]
+action = "Reopen closed tab"
+essential = true
+hint = "⇧⌘T reopens the tab you just closed"
+
+[[section.shortcut]]
+keys = ["⇧⌘A"]
+action = "Search open tabs"
+essential = true
+hint = "⇧⌘A searches your open tabs"
+
+[[section.shortcut]]
+keys = ["⌥⌘→", "⌥⌘←"]
+action = "Next / previous tab"
+names = ["Next tab", "Previous tab"]
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘1–8"]
+action = "Go to tab"
+
+[[section.shortcut]]
+keys = ["⌘9"]
+action = "Last tab"
+
+[[section]]
+id = "go"
+name = "Go"
+
+[[section.shortcut]]
+keys = ["⌘L"]
+action = "Address bar"
+essential = true
+hint = "⌘L jumps to the address bar"
+
+[[section.shortcut]]
+keys = ["⌘[", "⌘]"]
+action = "Back / forward"
+names = ["Back", "Forward"]
+
+[[section.shortcut]]
+keys = ["⌘R", "⇧⌘R"]
+action = "Reload / skip the cache"
+names = ["Reload", "Reload, skipping the cache"]
+
+[[section.shortcut]]
+keys = ["⌘Click"]
+action = "Open link in a new tab"
+
+[[section]]
+id = "page"
+name = "Page"
+
+[[section.shortcut]]
+keys = ["⌘F"]
+action = "Find"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘G", "⇧⌘G"]
+action = "Next / previous match"
+names = ["Next match", "Previous match"]
+
+[[section.shortcut]]
+keys = ["⌘+", "⌘-"]
+action = "Zoom in / out"
+names = ["Zoom in", "Zoom out"]
+
+[[section.shortcut]]
+keys = ["⌘0"]
+action = "Actual size"
+
+[[section.shortcut]]
+keys = ["⌘D"]
+action = "Bookmark"
+
+[[section]]
+id = "windows"
+name = "Windows"
+
+[[section.shortcut]]
+keys = ["⌘N"]
+action = "New window"
+
+[[section.shortcut]]
+keys = ["⇧⌘N"]
+action = "New incognito window"
+
+[[section.shortcut]]
+keys = ["⇧⌘W"]
+action = "Close window"
+
+[[section.shortcut]]
+keys = ["⌥⌘N"]
+action = "New split view"
+
+[[section]]
+id = "tools"
+name = "Tools"
+
+[[section.shortcut]]
+keys = ["⌥⌘I"]
+action = "Developer tools"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌥⌘J"]
+action = "JavaScript console"
+
+[[section.shortcut]]
+keys = ["⌥⌘U"]
+action = "Page source"
+
+[[section.shortcut]]
+keys = ["⌘Y"]
+action = "History"
+
+[[section.shortcut]]
+keys = ["⇧⌘J"]
+action = "Downloads"
+
+[[section.shortcut]]
+keys = ["⇧⌘B"]
+action = "Bookmarks bar"
+
+[[section.shortcut]]
+keys = ["⇧⌘Del"]
+action = "Delete browsing data"

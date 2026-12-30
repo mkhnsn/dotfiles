@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortcuts</title>
+<link rel="stylesheet" href="sheet.css">
+<script>
+// Open the page viewed last in this browser, or the first one.
+addEventListener('DOMContentLoaded', () => {
+  let last;
+  try { last = localStorage.getItem('sheets.page'); } catch {}
+  const pages = [...document.querySelectorAll('nav a')];
+  location.replace((pages.find(a => a.getAttribute('href') === last + '/') ?? pages[0]).href);
+});
+</script>
+</head>
+<body>
+<nav aria-label="Apps">{{apps}}</nav>
+</body>
+</html>

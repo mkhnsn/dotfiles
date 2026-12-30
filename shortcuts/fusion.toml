@@ -1,0 +1,227 @@
+title = "Autodesk Fusion"
+tab = "Fusion"
+order = 3
+apps = ["com.autodesk.fusion360"]
+source = "https://help.autodesk.com/view/fusion360/ENU/?guid=GUID-F0491540-0324-470A-B651-2238D0EFAC30"
+checked = "Autodesk's list, 2026-12-29"
+
+[[section]]
+id = "sketch"
+name = "Sketch"
+# Planned, not set in Fusion yet: center rectangle, centerline, constraints (H/V, coincident, tangent,
+# equal, parallel, perpendicular, midpoint)
+
+[[section.shortcut]]
+keys = ["L"]
+action = "Line"
+label = "Line"
+essential = true
+
+[[section.shortcut]]
+keys = ["R"]
+action = "Rectangle, corner to corner"
+label = "Rect"
+essential = true
+
+[[section.shortcut]]
+keys = ["C"]
+action = "Circle"
+label = "Circle"
+essential = true
+
+[[section.shortcut]]
+keys = ["D"]
+action = "Dimension"
+label = "Dim"
+essential = true
+
+[[section.shortcut]]
+keys = ["T"]
+action = "Trim"
+label = "Trim"
+essential = true
+
+[[section.shortcut]]
+keys = ["O"]
+action = "Offset"
+label = "Offset"
+essential = true
+
+[[section.shortcut]]
+keys = ["P"]
+action = "Project"
+label = "Project"
+essential = true
+
+[[section.shortcut]]
+keys = ["X"]
+action = "Construction line on or off"
+label = "Constr."
+essential = true
+
+[[section]]
+id = "model"
+name = "Model"
+# Planned, not set in Fusion yet: revolve, chamfer, shell, offset plane, axis
+
+[[section.shortcut]]
+keys = ["E"]
+action = "Extrude"
+label = "Extrude"
+essential = true
+
+[[section.shortcut]]
+keys = ["Q"]
+action = "Press pull"
+label = "Press pull"
+essential = true
+
+[[section.shortcut]]
+keys = ["F"]
+action = "Fillet"
+label = "Fillet"
+essential = true
+
+[[section.shortcut]]
+keys = ["H"]
+action = "Hole"
+label = "Hole"
+essential = true
+
+[[section.shortcut]]
+keys = ["M"]
+action = "Move or copy"
+label = "Move"
+essential = true
+
+[[section.shortcut]]
+keys = ["A"]
+action = "Appearance"
+label = "Look"
+
+[[section.shortcut]]
+keys = ["⌘B"]
+action = "Compute all"
+
+[[section]]
+id = "assemble"
+name = "Assemble and inspect"
+# Planned, not set in Fusion yet: assembly constraints, rigid group, interference, ground
+
+[[section.shortcut]]
+keys = ["J"]
+action = "Joint"
+label = "Joint"
+essential = true
+
+[[section.shortcut]]
+keys = ["⇧J"]
+action = "As-built joint"
+
+[[section.shortcut]]
+keys = ["I"]
+action = "Measure"
+label = "Measure"
+essential = true
+
+[[section.shortcut]]
+keys = ["⇧N"]
+action = "Color each component"
+
+[[section]]
+id = "select"
+name = "Select"
+
+[[section.shortcut]]
+keys = ["1"]
+action = "Select with a window"
+label = "Window"
+
+[[section.shortcut]]
+keys = ["2"]
+action = "Select freeform"
+label = "Lasso"
+
+[[section.shortcut]]
+keys = ["3"]
+action = "Select by painting"
+label = "Paint"
+
+[[section]]
+id = "anywhere"
+name = "Anywhere"
+
+[[section.shortcut]]
+keys = ["S"]
+action = "Find any command"
+label = "Find"
+essential = true
+
+[[section.shortcut]]
+keys = ["V"]
+action = "Show or hide"
+label = "Show or hide"
+essential = true
+
+[[section.shortcut]]
+keys = ["⇧S"]
+action = "Scripts and add-ins"
+
+[[section.shortcut]]
+keys = ["⌘Z", "⇧⌘Z"]
+action = "Undo / redo"
+names = ["Undo", "Redo"]
+
+[[section.shortcut]]
+keys = ["⌘S"]
+action = "Save"
+
+[[section.shortcut]]
+keys = ["⌘⇥"]
+action = "Next open document"
+
+[[section]]
+id = "view"
+name = "View"
+# Planned, not set in Fusion yet: views (top, front, left, right, home), timeline back / forward
+
+[[section.shortcut]]
+keys = ["⇧Middle-drag"]
+action = "Orbit"
+
+[[section.shortcut]]
+keys = ["Middle-drag"]
+action = "Pan"
+
+[[section.shortcut]]
+keys = ["Scroll"]
+action = "Zoom"
+
+[[section.shortcut]]
+keys = ["⌥⌘B"]
+action = "Browser"
+
+[[section.shortcut]]
+keys = ["⌥⌘V"]
+action = "ViewCube"
+
+[[section.shortcut]]
+keys = ["⌥⌘P"]
+action = "Data panel"
+
+[[section.shortcut]]
+keys = ["⌥⌘N"]
+action = "Navigation bar"
+
+[[section.shortcut]]
+keys = ["⌥⌘R"]
+action = "Reset the layout"
+
+[[section]]
+id = "manufacture"
+name = "Manufacture"
+
+[[section.shortcut]]
+keys = ["⌘G"]
+action = "Generate toolpath"
+when = "in Manufacture"

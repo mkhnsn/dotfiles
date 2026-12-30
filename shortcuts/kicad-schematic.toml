@@ -1,0 +1,261 @@
+# Keys are the macOS defaults in KiCad's source (the TOOL_ACTION tables), which differ from the
+# manual's in places: the manual lists the Windows and Linux ones.
+title = "KiCad Schematic Editor"
+tab = "KiCad schematic"
+order = 2
+apps = ["org.kicad.eeschema", "org.kicad.kicad"]
+window = "Schematic Editor"
+source = "https://gitlab.com/kicad/code/kicad/-/blob/10.0.8/eeschema/tools/sch_actions.cpp"
+checked = "KiCad 10.0.8, 2026-12-29"
+
+[[section]]
+id = "place"
+name = "Place"
+
+[[section.shortcut]]
+keys = ["A"]
+action = "Place a symbol"
+label = "Symbol"
+essential = true
+
+[[section.shortcut]]
+keys = ["P"]
+action = "Place a power symbol"
+label = "Power"
+essential = true
+
+[[section.shortcut]]
+keys = ["Q"]
+action = "Mark as not connected"
+label = "No connect"
+essential = true
+
+[[section.shortcut]]
+keys = ["S"]
+action = "Draw a sheet"
+label = "Sheet"
+
+[[section.shortcut]]
+keys = ["T"]
+action = "Draw text"
+label = "Text"
+
+[[section.shortcut]]
+keys = ["I"]
+action = "Draw lines"
+label = "Lines"
+
+[[section.shortcut]]
+keys = ["⇧B"]
+action = "Place a design block"
+
+[[section.shortcut]]
+keys = ["F1"]
+action = "Repeat last item"
+label = "Repeat"
+essential = true
+
+[[section]]
+id = "wire"
+name = "Wire and label"
+
+[[section.shortcut]]
+keys = ["W"]
+action = "Draw a wire"
+label = "Wire"
+essential = true
+
+[[section.shortcut]]
+keys = ["B"]
+action = "Draw a bus"
+label = "Bus"
+
+[[section.shortcut]]
+keys = ["Z"]
+action = "Wire to bus entry"
+label = "Bus entry"
+
+[[section.shortcut]]
+keys = ["C"]
+action = "Unfold from bus"
+label = "Unfold"
+
+[[section.shortcut]]
+keys = ["J"]
+action = "Place a junction"
+label = "Junction"
+
+[[section.shortcut]]
+keys = ["/"]
+action = "Switch corner direction"
+label = "Corner"
+
+[[section.shortcut]]
+keys = ["L"]
+action = "Net label"
+label = "Label"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘L"]
+action = "Global label"
+
+[[section.shortcut]]
+keys = ["H"]
+action = "Hierarchical label"
+label = "Hier label"
+
+[[section]]
+id = "edit"
+name = "Edit"
+
+[[section.shortcut]]
+keys = ["E"]
+action = "Properties"
+label = "Props"
+essential = true
+
+[[section.shortcut]]
+keys = ["V"]
+action = "Value"
+label = "Value"
+essential = true
+
+[[section.shortcut]]
+keys = ["U"]
+action = "Reference"
+label = "Ref"
+
+[[section.shortcut]]
+keys = ["F"]
+action = "Footprint"
+label = "FP"
+essential = true
+
+[[section.shortcut]]
+keys = ["O"]
+action = "Tidy the fields"
+label = "Tidy"
+
+[[section.shortcut]]
+keys = ["⌘D"]
+action = "Duplicate"
+
+[[section.shortcut]]
+keys = ["⌫"]
+action = "Delete"
+label = "Delete"
+
+[[section.shortcut]]
+keys = ["⌘Z", "⇧⌘Z"]
+action = "Undo / redo"
+names = ["Undo", "Redo"]
+
+[[section.shortcut]]
+keys = ["⌘E"]
+action = "Edit in Symbol Editor"
+
+[[section.shortcut]]
+keys = ["⇧⌘E"]
+action = "Edit library symbol"
+
+[[section]]
+id = "move"
+name = "Move"
+
+[[section.shortcut]]
+keys = ["M"]
+action = "Move, leaving wires"
+label = "Move"
+essential = true
+
+[[section.shortcut]]
+keys = ["G"]
+action = "Drag, keeping wires"
+label = "Drag"
+essential = true
+
+[[section.shortcut]]
+keys = ["R", "⇧R"]
+action = "Rotate left / right"
+names = ["Rotate left", "Rotate right"]
+label = "Rotate"
+essential = true
+
+[[section.shortcut]]
+keys = ["X"]
+action = "Mirror left to right"
+label = "Mirror ↔"
+
+[[section.shortcut]]
+keys = ["Y"]
+action = "Mirror top to bottom"
+label = "Mirror ↕"
+
+[[section.shortcut]]
+keys = ["⌥S"]
+action = "Swap positions"
+
+[[section]]
+id = "sheets"
+name = "Sheets"
+
+[[section.shortcut]]
+keys = ["PgUp", "PgDn"]
+action = "Previous / next sheet"
+names = ["Previous sheet", "Next sheet"]
+label = "Sheet"
+
+[[section.shortcut]]
+keys = ["⌥⌫"]
+action = "Leave sheet"
+
+[[section.shortcut]]
+keys = ["⌥↑"]
+action = "Up one sheet"
+
+[[section.shortcut]]
+keys = ["⌥←", "⌥→"]
+action = "Back / forward"
+names = ["Back", "Forward"]
+
+[[section]]
+id = "inspect"
+name = "View and check"
+
+[[section.shortcut]]
+keys = ["`", "~"]
+action = "Highlight net / clear"
+names = ["Highlight net", "Clear highlight"]
+label = "Net"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘4"]
+action = "Select whole connection"
+
+[[section.shortcut]]
+keys = ["D"]
+action = "Open datasheet"
+label = "Data"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘0"]
+action = "Zoom to fit"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘F", "⌥⌘F"]
+action = "Find / replace"
+names = ["Find", "Find and replace"]
+
+[[section.shortcut]]
+keys = ["F8"]
+action = "Update the PCB"
+label = "Update PCB"
+essential = true
+
+[[section.shortcut]]
+keys = ["⌘F1"]
+action = "List every hotkey"

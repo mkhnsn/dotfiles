@@ -38,6 +38,7 @@ test:
 	@python3 -I tests/btt_preset_test.py
 	@python3 -I tests/trigger_check_test.py
 	@python3 -I tests/hints_test.py
+	@python3 -I tests/sheets_test.py
 	@python3 -I tests/layout_test.py
 	@python3 -I tests/claude_gh_test.py
 	@python3 -I tests/no_pycache_test.py

@@ -653,6 +653,28 @@ app, export it (`btt-sync export`, `app-prefs export`), update the registry, and
 `shortcut-check`. The keys of BTT named triggers are listed in `macos/btt/triggers.toml`
 instead (below), and `shortcut-check` reads them from there.
 
+### Shortcut sheets
+
+<https://mkhnsn.github.io/dotfiles/> has a page of shortcuts per app, grouped by task, to keep
+open beside the app. **Hyper+G** opens the page for the app in front in its own window; after that it stays
+on that page until you pick another. `sheets open fusion` or `sheets open kicad-pcb#route` opens
+one by name.
+
+- **On the page**: search, "Essentials only", and a keyboard picture (point at a key for
+  everything it does, click to keep the list open). Clicking a section's name copies a link to
+  it; the address at the bottom copies a link to the page. A page you have visited works offline.
+- **The list** is `shortcuts/<app>.toml`, one file per app: its sections, and each shortcut's
+  keys, action and optional `label` (for the keyboard picture), `essential`, `hint` and `when`.
+  `sheets --help` describes every field. Take keys from the app or its official documentation and
+  note the version in `checked`.
+- **Mac** has no file: its page is built from the triggers and `macos/shortcuts.toml`. Shell
+  takes its aliases from `dot_config/shell/aliases.zsh`.
+- `sheets check` (in CI) fails on an invalid file, a key listed twice, or a label too long for its key. It warns when a
+  Mac-wide shortcut takes an app's key, and the page says so on that row.
+- `sheets build [folder]` writes the site. Merging to `main` publishes it (`.github/workflows/sheets.yml`).
+
+The pages are public, like this repo: no client names or tasks.
+
 ## BetterTouchTool
 
 BTT is installed from [folivora.ai](https://folivora.ai), not Homebrew (BTT warns about
@@ -709,7 +731,8 @@ so Hyper+V can be the camera in each call app.
 Now: Hyper+M mic mute (also ⌃⌥⌘M, the Stream Deck's Mic key), Hyper+V
 camera in Zoom, Teams and Chrome for Meet (also F13 on the Q6 Max, and ⌃⌥⌘V, the Stream Deck's
 Camera key; each sends that app's own video shortcut), Hyper+K Keep Awake (`keep-awake`,
-caffeinate until pressed again), Hyper+H the cheat sheet (also F19), and the window
+caffeinate until pressed again), Hyper+H the cheat sheet (also F19), Hyper+G the shortcut
+sheet for the app in front (see [Shortcut sheets](#shortcut-sheets)), and the window
 keys below. The Q6 Max's F14 and F15 stay macOS's display brightness; F17 and F18 stay unbound, because
 turning its knob fires them in BTT. `trigger-check --list`
 prints them.

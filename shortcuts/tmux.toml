@@ -1,0 +1,150 @@
+title = "tmux"
+tab = "tmux"
+order = 5
+apps = ["com.mitchellh.ghostty", "com.apple.Terminal"]
+opens = true
+source = "dot_config/tmux/portable.conf and tmux.conf; https://man.openbsd.org/tmux"
+checked = "the dotfiles, 2026-12-29"
+
+[[section]]
+id = "tabs"
+name = "Tabs"
+
+[[section.shortcut]]
+keys = ["C-a c"]
+action = "New tab"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a 1–9"]
+action = "Go to tab"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a n", "C-a p"]
+action = "Next / previous tab"
+names = ["Next tab", "Previous tab"]
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a ,"]
+action = "Rename tab"
+
+[[section.shortcut]]
+keys = ["C-a &"]
+action = "Close tab"
+
+[[section.shortcut]]
+keys = ["C-a w"]
+action = "Pick from a list"
+
+[[section]]
+id = "splits"
+name = "Splits"
+
+[[section.shortcut]]
+keys = ["C-a |"]
+action = "Split side by side"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a -"]
+action = "Split top and bottom"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a h", "C-a j", "C-a k", "C-a l"]
+action = "Move to a split"
+names = ["Move left", "Move down", "Move up", "Move right"]
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a z"]
+action = "Zoom in or out"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a x"]
+action = "Close split"
+
+[[section.shortcut]]
+keys = ["C-a q"]
+action = "Show numbers"
+
+[[section]]
+id = "copy"
+name = "Scroll and copy"
+
+[[section.shortcut]]
+keys = ["C-a ["]
+action = "Scroll mode (q leaves it)"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a [ v", "C-a [ y"]
+action = "Select / copy"
+names = ["Select", "Copy"]
+when = "in scroll mode"
+
+[[section.shortcut]]
+keys = ["C-a ]"]
+action = "Paste"
+essential = true
+
+[[section.shortcut]]
+keys = ["Drag"]
+action = "Copy with the mouse"
+
+[[section]]
+id = "session"
+name = "Session"
+
+[[section.shortcut]]
+keys = ["C-a d"]
+action = "Detach"
+essential = true
+
+[[section.shortcut]]
+keys = ["C-a s"]
+action = "Pick a session"
+
+[[section.shortcut]]
+keys = ["C-a $"]
+action = "Rename session"
+
+[[section.shortcut]]
+keys = ["C-a C-s"]
+action = "Save now"
+
+[[section.shortcut]]
+keys = ["C-a C-r"]
+action = "Restore saved"
+
+[[section]]
+id = "other"
+name = "Other"
+
+[[section.shortcut]]
+keys = ["C-a ?"]
+action = "Show the keys"
+hint = "In tmux, C-a ? shows its keys, grouped"
+
+[[section.shortcut]]
+keys = ["C-a H"]
+action = "Show or hide the hint row"
+
+[[section.shortcut]]
+keys = ["C-a m"]
+action = "Mouse on or off"
+
+[[section.shortcut]]
+keys = ["C-a r"]
+action = "Reload config"
+
+[[section.shortcut]]
+keys = ["C-a :"]
+action = "Type a command"
+
+[[section.shortcut]]
+keys = ["C-a C-a"]
+action = "Send C-a to an inner tmux"

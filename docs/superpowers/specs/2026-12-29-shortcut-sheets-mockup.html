@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortcut sheet mockups</title>
+<style>
+:root{
+  --mat:#1d3a63; --mat-deep:#152c4d; --mat-line:#3b5b88; --silk:#f2f6fc; --silk-dim:#b4c6e0;
+  --route:#ff9d86; --place:#ffd166; --edit:#eef2f7; --zones:#8fe0b8; --view:#8ccbff; --inspect:#d0b6ff;
+  --ink:#14233a; --u:min(60px,calc((100vw - 64px)/16.4));
+}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe4eb;color:var(--ink);font:15px/1.4 "Avenir Next",Avenir,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.picker{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}
+.picker button{border:1px solid #9aa8ba;background:#fff;border-radius:6px;padding:6px 14px;cursor:pointer}
+.picker button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.picker p{margin:0;flex-basis:100%;color:#41506a}
+.stage{margin:0 16px 24px}
+.stage.side{display:grid;grid-template-columns:minmax(0,1fr) 370px}
+.stand-in{background:#0a1626;color:#7f93ad;display:grid;place-items:center;min-height:720px;border-radius:10px 0 0 10px}
+.mat{background:var(--mat);color:var(--silk);border-radius:10px;padding:18px 20px 14px}
+.side .mat{border-radius:0 10px 10px 0;padding:14px;height:720px;overflow:auto;color-scheme:dark}
+.apps{display:flex;gap:4px 16px;flex-wrap:wrap;margin-bottom:14px;color:var(--silk-dim)}
+.apps b{color:var(--silk);font-weight:600;border-bottom:3px solid var(--place)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}
+.bar h1{font-size:26px;line-height:1.1;margin:0;font-weight:700;flex:1 1 auto;white-space:nowrap}
+.bar input[type=search]{flex:0 1 270px;min-width:150px;background:var(--mat-deep);border:1px solid var(--mat-line);border-radius:6px;padding:7px 11px;color:var(--silk)}
+.bar input::placeholder{color:var(--silk-dim)}
+.bar label{display:flex;gap:6px;align-items:center;white-space:nowrap;cursor:pointer}
+.side .bar input[type=search]{flex:1 1 100%}
+.groups{columns:300px 3;column-gap:30px}
+.side .groups{columns:auto 1}
+.group{break-inside:avoid;margin:0 0 20px}
+.group h2{font-size:18px;margin:0 0 4px;font-weight:700}
+.group h2 button{all:unset;cursor:pointer;color:var(--c)}
+.group h2 button:hover{text-decoration:underline}
+.group h2 button:focus-visible{outline:3px solid #ffd166}
+.group.linked{box-shadow:-10px 0 0 -6px var(--c)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:33px;border-bottom:1px solid #2b4a76;white-space:nowrap}
+.row .name{overflow:hidden;text-overflow:ellipsis}
+.row.lit{background:#2b4a76}
+.keys{display:flex;gap:3px;align-items:center;flex:none}
+.cap{display:inline-grid;place-items:center;min-width:25px;height:25px;padding:0 6px;border-radius:5px;background:var(--c);color:var(--ink);font-size:13px;font-weight:600;box-shadow:inset 0 -3px 0 rgba(20,35,58,.24)}
+.or{color:var(--silk-dim);font-size:13px;margin:0 2px}
+.none{color:var(--silk-dim)}
+.link{margin-top:4px;color:var(--silk-dim);font-size:13px}
+.board{margin:0 0 18px}
+.hold{display:flex;gap:6px;align-items:center;margin-bottom:10px;color:var(--silk-dim)}
+.hold button{background:var(--mat-deep);border:1px solid var(--mat-line);border-radius:6px;padding:3px 12px;color:var(--silk);cursor:pointer}
+.hold button[aria-pressed=true]{background:var(--silk);color:var(--ink)}
+.krow{display:flex;gap:3px;margin-bottom:3px}
+.k{width:calc(var(--u)*var(--w,1) - 3px);height:calc(var(--u)*.92);border-radius:6px;background:var(--mat-deep);color:#8ba3c6;padding:calc(var(--u)*.08);font-size:calc(var(--u)*.2);line-height:1.1;overflow:hidden;flex:none}
+.k.on{background:var(--c);color:var(--ink);box-shadow:inset 0 -4px 0 rgba(20,35,58,.24);cursor:default}
+.k b{display:block;font-weight:700;font-size:calc(var(--u)*.23)}
+.k span{font-weight:500}
+.k.lit{outline:3px solid #fff}
+@media(max-width:700px){.stage.side{grid-template-columns:1fr}.stand-in{display:none}.side .mat{border-radius:10px}.bar h1{flex-basis:100%}}
+.stage{margin-top:16px}
+.board{position:relative}
+button.k{border:0;text-align:left;font-family:inherit;position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;cursor:pointer}
+.k.has:not(.on){color:var(--silk)}
+.k b,.k span{position:relative}
+.k i{position:absolute;right:calc(var(--u)*.07);top:calc(var(--u)*.08);display:flex;gap:3px;padding:3px;border-radius:9px;background:var(--mat-deep)}
+.k u{width:calc(var(--u)*.13);height:calc(var(--u)*.13);border-radius:50%}
+#pop{position:absolute;z-index:2;background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;box-shadow:0 6px 20px rgba(8,18,34,.45);white-space:nowrap}
+#pop div{display:grid;grid-template-columns:88px auto;align-items:center;min-height:33px}
+@media(max-width:720px){.board,.kbtoggle{display:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<script>
+const G=[
+ {id:'route',name:'Route',items:[
+  ['Route a track',['X'],1,'Track'],['Route a differential pair',['6'],1,'Diff pair'],['Place a via',['V'],1,'Via'],
+  ['Next / previous width',['W','⇧ W'],1,'Width',['Next width','Previous width']],['Switch corner direction',['/'],1,'Corner'],['Custom track or via size',['Q'],0,'Size'],
+  ['Tune track length',['7'],0,'Tune'],['Tune pair length',['8'],0,'Tune pair'],['Tune pair skew',['9'],0,'Skew']]},
+ {id:'edit',name:'Edit',items:[
+  ['Properties',['E'],1,'Props'],['Select whole connection',['U'],1,'Select'],['Lock or unlock',['L'],0,'Lock'],
+  ['Duplicate',['⌘ D'],0,'Copy'],['Delete full track',['⇧ Del'],0,'Full track'],['Undo',['⌘ Z'],0,'Undo']]},
+ {id:'place',name:'Place and move',items:[
+  ['Place a footprint',['A'],1,'Place'],['Move',['M'],1,'Move'],['Drag, keeping 45°',['D'],1,'Drag 45°'],['Drag at any angle',['G'],0,'Drag free'],
+  ['Rotate left / right',['R','⇧ R'],1,'Rotate',['Rotate left','Rotate right']],['Flip to other side',['F'],1,'Flip'],['Move by exact distance',['⇧ M'],0,'Exact'],['Position relative to',['⇧ P'],0,'Relative'],
+  ['Find a footprint and move it',['T'],0,'Get part'],['Pack and move footprints',['P'],0,'Pack']]},
+ {id:'zones',name:'Zones',items:[
+  ['Draw a filled zone',['⇧ ⌘ Z'],0,'Zone'],['Fill all zones',['B'],1,'Fill'],['Unfill all zones',['⌘ B'],0,'Unfill'],['Cut out part of a zone',['⇧ C'],0,'Cutout']]},
+ {id:'view',name:'View and layers',items:[
+  ['Front copper',['PgUp'],1,'F.Cu'],['Back copper',['PgDn'],1,'B.Cu'],['Next / previous layer',['+','-'],0,'Layer',['Next layer','Previous layer']],
+  ['Dim or hide other layers',['H'],1,'Dim others'],['Highlight net',['`'],1,'Net'],['Zoom to fit',['Home'],0,'Fit'],['3D viewer',['⌥ 3'],0,'3D']]},
+ {id:'inspect',name:'Inspect and update',items:[
+  ['Measure',['⇧ ⌘ M'],1,'Measure'],['Find',['⌘ F'],0,'Find'],['Update from schematic',['F8'],1,'Update'],['List every hotkey',['⌘ F1'],0,'All keys']]}
+];
+const ROWS=[
+ [['Esc'],['F1'],['F2'],['F3'],['F4'],['F5'],['F6'],['F7'],['F8'],['F9'],['F10'],['F11'],['F12'],['Del',2],['Home']],
+ [['`'],['1'],['2'],['3'],['4'],['5'],['6'],['7'],['8'],['9'],['0'],['-'],['+'],['⌫',2],['PgUp']],
+ [['Tab',1.5],['Q'],['W'],['E'],['R'],['T'],['Y'],['U'],['I'],['O'],['P'],['['],[']'],['\\',1.5],['PgDn']],
+ [['Caps',1.75],['A'],['S'],['D'],['F'],['G'],['H'],['J'],['K'],['L'],[';'],["'"],['Return',2.25],['End']],
+ [['⇧',2.25],['Z'],['X'],['C'],['V'],['B'],['N'],['M'],[','],['.'],['/'],['⇧',2.75],['']]];
+let q='',ess=false,kb=true,link='',pinned='';
+const $=s=>document.querySelector(s), esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const combo=k=>k.split(' ').map(p=>`<span class="cap">${esc(p)}</span>`).join('');
+function groups(){
+  const words=q.toLowerCase().split(/\s+/).filter(Boolean);
+  const out=G.map(g=>{
+    const rows=g.items.filter(i=>(!ess||i[2])&&words.every(w=>(i[0]+' '+g.name+' '+i[3]).toLowerCase().includes(w)));
+    return rows.length?`<section class="group ${link===g.id?'linked':''}" style="--c:var(--${g.id})"><h2><button data-link="${g.id}">${g.name}</button></h2>${rows.map(i=>
+      `<div class="row" data-keys="${esc(i[1].join('|'))}"><span class="name">${i[0]}</span><span class="keys">${i[1].map(combo).join('<span class="or">/</span>')}</span></div>`).join('')}</section>`:'';
+  }).join('');
+  return out||`<p class="none">No commands match “${esc(q)}”.</p>`;
+}
+function variants(){
+  const map={};
+  G.forEach(g=>g.items.forEach(i=>i[1].forEach((k,n)=>{const b=k.split(' ').pop();(map[b]??=[]).push({g:g.id,l:i[3],k,name:i[4]?i[4][n]:i[0],plain:k===b})})));
+  Object.values(map).forEach(v=>v.sort((a,b)=>a.k.length-b.k.length));
+  return map;
+}
+const MAP=variants();
+function keyboard(){
+  return ROWS.map(r=>`<div class="krow">${r.map(([k,w=1])=>{
+    const v=MAP[k];
+    if(!v)return `<div class="k" style="--w:${w}"><b>${esc(k)}</b></div>`;
+    const p=v.find(x=>x.plain),more=v.filter(x=>!x.plain);
+    return `<button class="k has ${p?'on':''}" style="--w:${w}${p?`;--c:var(--${p.g})`:''}" data-key="${esc(k)}" aria-label="${esc(k+': '+v.map(x=>x.k+' '+x.name).join(', '))}"><b>${esc(k)}</b>${p?`<span>${p.l}</span>`:''}${more.length?`<i>${more.map(x=>`<u style="background:var(--${x.g})"></u>`).join('')}</i>`:''}</button>`}).join('')}</div>`).join('');
+}
+function show(key){
+  document.querySelectorAll('.lit').forEach(x=>x.classList.remove('lit'));
+  const pop=$('#pop'); if(!pop)return;
+  const el=key&&document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  if(!el){pop.hidden=true;return}
+  el.classList.add('lit');
+  pop.innerHTML=MAP[key].map(v=>`<div style="--c:var(--${v.g})"><span class="keys">${combo(v.k)}</span><span>${v.name}</span></div>`).join('');
+  pop.hidden=MAP[key].length===1&&MAP[key][0].plain&&MAP[key][0].l===MAP[key][0].name;
+  const b=$('.board').getBoundingClientRect(),k=el.getBoundingClientRect();
+  pop.style.left=Math.max(0,Math.min(k.left-b.left,b.width-pop.offsetWidth))+'px';
+  pop.style.top=k.bottom-b.top+5+'px';
+  document.querySelectorAll('.row').forEach(x=>x.dataset.keys.split('|').some(c=>c.split(' ').pop()===key)&&x.classList.add('lit'));
+}
+function fill(){
+  $('.groups').innerHTML=groups();
+  
+  $('#link').textContent='Link to this view: shortcuts/kicad-pcb'+(link?'#'+link:'');
+}
+function draw(){
+  $('#stage').innerHTML=`<main class="mat">
+   <div class="apps"><b>KiCad PCB</b><span>KiCad schematic</span><span>Fusion</span><span>VCarve</span><span>VS Code</span><span>tmux</span><span>Mac</span></div>
+   <div class="bar"><h1>KiCad PCB Editor</h1><label class="kbtoggle"><input type="checkbox" id="kb" ${kb?'checked':''}> Keyboard</label><label><input type="checkbox" id="ess" ${ess?'checked':''}> Essentials only</label><input type="search" id="q" aria-label="Find a command" placeholder="Find a command" value="${esc(q)}"></div>
+   ${kb?`<div class="board"><div id="keys">${keyboard()}</div><div id="pop" hidden></div></div>`:''}
+   <div class="groups"></div><div class="link" id="link"></div></main>`;
+  fill();
+}
+document.addEventListener('click',e=>{
+  const l=e.target.closest('[data-link]'),k=e.target.closest('[data-key]');
+  if(l){link=link===l.dataset.link?'':l.dataset.link;fill()}
+  pinned=k&&pinned!==k.dataset.key?k.dataset.key:''; show(pinned);
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;fill()}if(e.target.id==='ess'){ess=e.target.checked;fill()}if(e.target.id==='kb'){kb=e.target.checked;pinned='';draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){pinned='';show('')}});
+document.addEventListener('focusin',e=>{const k=e.target.closest('[data-key]');if(k&&k.matches(':focus-visible'))show(k.dataset.key)});
+document.addEventListener('mouseover',e=>{
+  const k=e.target.closest('[data-key]'),r=e.target.closest('.row');
+  if(k)return show(k.dataset.key);
+  if(e.target.closest('#pop'))return;
+  show(pinned);
+  if(r&&!pinned){r.classList.add('lit');r.dataset.keys.split('|').forEach(c=>document.querySelector(`[data-key="${CSS.escape(c.split(' ').pop())}"]`)?.classList.add('lit'))}
+});
+draw();
+</script>
+</body>
+</html>
