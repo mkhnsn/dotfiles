@@ -30,6 +30,18 @@ hooks='{
     {"type": "command", "command": "[ -x ~/.local/bin/claude-memory ] && ~/.local/bin/claude-memory hook-end || true", "timeout": 2}]}]
 }'
 
+# SidePulse lights (mac-setup's sidepulse step), only where its CLI is. The app would add these
+# itself, but the merge below replaces every hook. Same events and exact command as it writes
+# (sidepulse-swift, HookInstall.swift), so its Settings and `sidepulse doctor` recognize them.
+sidepulse="$HOME/.local/bin/sidepulse"
+if [ -x "$sidepulse" ]; then
+  hooks="$(jq --arg cmd "$sidepulse hook-log --provider claude ; true" '
+    reduce ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+            "PermissionRequest", "Notification", "PreCompact", "PostCompact", "SubagentStop", "Stop",
+            "SessionEnd") as $e
+      (.; .[$e] += [{matcher: "*", hooks: [{type: "command", command: $cmd, timeout: 10}]}])' <<<"$hooks")"
+fi
+
 # ---- status line ----
 statusline='{
   "type": "command",

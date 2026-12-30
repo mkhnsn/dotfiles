@@ -86,7 +86,7 @@ setup() {
   for a in 1Password OpenSCAD Festivitas Cursorful HueForge "MASSO Link" "EXStar Hub" 3DconnexionSettings Nomad Blender "Gridfinity Studio"; do
     mkdir -p "$MAC_SETUP_APPS/$a.app"
   done
-  export MAC_SETUP_LIBRARY="$T/Library"
+  export MAC_SETUP_LIBRARY="$T/Library" MAC_SETUP_VOLUMES="$T/Volumes"
   FUSION_PLUGINS="$HOME/Library/Application Support/Autodesk/ApplicationPlugins"
   for b in SendCutSend ShaperUtilities MapBoardsPro SaveAsSVG QuadRemesher_Fusion360; do mkdir -p "$FUSION_PLUGINS/$b.bundle"; done
   mkdir -p "$HOME/Library/Application Support/Blender/5.3/scripts/addons/quad_remesher_1_4"
@@ -1771,6 +1771,47 @@ test_bartender_keys_read_from_bartender() {
   stub defaults 'case "$*" in *showHiddenItems*) echo "{\"carbonModifiers\":69120,\"carbonKeyCode\":11}" ;; *quickSearch*) echo "{\"carbonModifiers\":6912,\"carbonKeyCode\":44}" ;; *) exit 1 ;; esac'
   run "$SCRIPT" --status
   assert_open "Bartender on Hyper+B (hidden items) and Hyper+/ (Command Bar)"
+}
+
+test_sidepulse_only_with_the_device() {
+  run "$SCRIPT" --status
+  assert_lacks "SidePulse running"
+  mkdir -p "$T/Volumes/SidePulse"; touch "$T/Volumes/SidePulse/LEDS.LED"
+  run "$SCRIPT" --status
+  assert_open "SidePulse running, with its Claude Code hooks"
+  run "$SCRIPT_SERVER" --status
+  assert_lacks "SidePulse running"
+}
+
+sidepulse_stubs() {
+  mkdir -p "$T/Volumes/SidePulse"; touch "$T/Volumes/SidePulse/LEDS.LED"
+  stub gh 'while [ $# -gt 0 ]; do [ "$1" = -D ] && touch "$2/SidePulse-0.4.0.zip"; shift; done; exit 0'
+  # ditto: unzipping makes an app whose CLI installs the login item; copying copies it.
+  stub ditto "if [ \"\$1\" = -x ]; then h=\"\$4/SidePulse.app/Contents/Helpers\"; mkdir -p \"\$h\"; cp '$T/sp-cli' \"\$h/sidepulse\"; else cp -R \"\$1\" \"\$2\"; fi"
+  printf '#!/bin/sh\n[ "$*" = "app install" ] && mkdir -p "$HOME/Library/LaunchAgents" && touch "$HOME/Library/LaunchAgents/io.sidepulse.swift.plist"\n' > "$T/sp-cli"; chmod +x "$T/sp-cli"
+  stub codesign "echo \"\$*\" >> '$T/codesign'"; stub spctl 'exit 0'
+  stub chezmoi "case \"\$1\" in source-path) echo $T/src ;; apply) echo \"\$*\" >> '$T/applied'; mkdir -p \"\$HOME/.claude\"; echo 'sidepulse hook-log --provider claude' > \"\$HOME/.claude/settings.json\" ;; esac"
+}
+
+test_sidepulse_installs() {
+  sidepulse_stubs
+  printf 'y\n\nq\n' > "$T/answers"
+  MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+  assert_done "SidePulse running, with its Claude Code hooks"
+  grep -q '"policy": "never"' "$HOME/Library/Application Support/SidePulse/settings.json" || fail "Keep Awake wasn't set to Never"
+  grep -qx "apply --force $HOME/.claude/settings.json" "$T/applied" || fail "the hooks weren't applied"
+  grep -q 'subject.OU\] = "9S7S229365"' "$T/codesign" || fail "the developer's team wasn't checked"
+}
+
+test_sidepulse_refuses_a_bad_signature() {
+  local tool
+  for tool in codesign spctl; do
+    sidepulse_stubs; stub "$tool" 'exit 3'
+    printf 'y\nq\n' > "$T/answers"
+    MAC_SETUP_TTY="$T/answers" run "$SCRIPT"
+    assert_has "signature or notarization didn't check out"
+    [ ! -e "$MAC_SETUP_APPS/SidePulse.app" ] || fail "SidePulse.app was installed anyway ($tool)"
+  done
 }
 
 # ---- Run -------------------------------------------------------------------------

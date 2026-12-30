@@ -15,6 +15,8 @@ fixture='{
   },
   "model": "opus"
 }'
+# A home of its own, so whether this machine has the SidePulse app doesn't matter.
+HOME="$(mktemp -d)"; export HOME; trap 'rm -rf "$HOME"' EXIT
 OUT="$(printf '%s' "$fixture" | bash "$ROOT/dot_claude/modify_settings.json")" || { echo "FAIL merge exited non-zero"; exit 1; }
 studio='guard-main-branch|nudge-speckit|nudge-echo-libs|post-edit-lint'
 check "studio hooks absent" "[.hooks[][].hooks[].command | test(\"$studio\")] | any | not"
@@ -32,6 +34,13 @@ check "hand-added key kept" '.extraKnownMarketplaces["unstable-studios"].note ==
 check "other marketplace untouched" '.extraKnownMarketplaces.somewhere == {"source": {"source": "github", "repo": "someone/plugins"}}'
 check "unrelated key kept" '.model == "opus"'
 check "session pushes on" '[.agentPushNotifEnabled, .inputNeededNotifEnabled] == [true, true]'
+check "no sidepulse hooks without the app" '[.hooks[][].hooks[].command | select(test("sidepulse"))] == []'
+mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\n' > "$HOME/.local/bin/sidepulse"; chmod +x "$HOME/.local/bin/sidepulse"
+OUT="$(printf '%s' "$fixture" | bash "$ROOT/dot_claude/modify_settings.json")" || { echo "FAIL merge with sidepulse exited non-zero"; exit 1; }
+check "sidepulse hooks on its 12 events" "[.hooks[][].hooks[].command | select(. == \"$HOME/.local/bin/sidepulse hook-log --provider claude ; true\")] | length == 12"
+check "ha-session hooks kept with sidepulse" '[.hooks[][].hooks[].command | select(test("ha-session.sh"))] | length == 5'
+OUT="$(printf '%s' "$OUT" | bash "$ROOT/dot_claude/modify_settings.json")"
+check "sidepulse hooks not doubled by a second apply" '[.hooks[][].hooks[].command | select(test("sidepulse"))] | length == 12'
 OUT="$(printf '' | bash "$ROOT/dot_claude/modify_settings.json")" || { echo "FAIL merge of empty settings exited non-zero"; exit 1; }
 check "empty settings get both marketplaces" '.extraKnownMarketplaces | keys == ["claude-plugins-official", "unstable-studios"]'
 exit "$FAIL"
