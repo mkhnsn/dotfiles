@@ -334,6 +334,24 @@ class Build(Source):
         self.build(("paint", 'platform = "windows"\n' + PAINT + shortcut('["⌃⇧S"]', "Save as")))
         self.assertIn("Ctrl Shift S", self.text("paint/index.html"))
 
+    def test_arrows_with_a_modifier_take_one_key(self):
+        self.build(("paint", PAINT + shortcut('["⌃⇧Arrows"]', "Nudge")))
+        self.assertIn("⌃ ⇧ Arrows", self.text("paint/index.html"))
+        self.write("shortcuts/paint.toml", PAINT + shortcut('["Arrows"]', "Nudge", 'label = "Nudge"'))
+        self.assertIn("Arrows needs a modifier", " ".join(sheets.problems(self.src)[0]))
+
+    def test_a_windows_keyboard(self):
+        self.build(("paint", 'platform = "windows"\n' + PAINT + shortcut('["⌃L"]', "Layers") + shortcut('["⌥↩"]', "Properties") + shortcut('["⇧⎋"]', "Stop")))
+        page = self.read("paint/index.html")
+        self.assertNotRegex(self.text("paint/index.html").split("Draw a line")[0], "[⌃⌥⌘]")
+        for legend in ("Ctrl", "Alt", "Win", "Enter"):
+            self.assertIn(f"<b>{legend}</b>", page)
+        self.assertIn("Ctrl L: Layers", page)
+        self.assertIn('aria-label="Alt Enter"', page)
+        self.assertIn('aria-label="Shift Escape"', page)
+        self.assertIn("<kbd>Enter</kbd>", page)
+        self.assertIn("<b>⌘</b>", self.read("mac/index.html"))
+
     def key(self, legend):
         return re.search(rf'<button[^>]*data-key="{re.escape(html.escape(legend))}".*?</button>', self.read("paint/index.html"), re.S)
 

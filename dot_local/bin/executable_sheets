@@ -21,11 +21,12 @@ An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-desig
   apps             bundle IDs its hints show in, and that open this page
   opens            true on the one page that opens, when several list the same app
   window           text in the window's title that picks this page over the one that opens
-  platform         "windows" shows modifiers as Ctrl, Alt and Shift
+  platform         "windows" shows its key names (Ctrl, Alt, Win, Enter, Backspace)
   source, checked  where the keys come from, and the version they were checked against
   [[section]]      id (its link, never changed), name, aliases (optional)
   [[section.shortcut]]
-    keys           ["X", "⇧⌘Z"]: glyphs ⌃⌥⇧⌘, then the key. A space separates steps ("C-a c")
+    keys           ["X", "⇧⌘Z"]: glyphs ⌃⌥⇧⌘, then the key. A space separates steps ("C-a c");
+                   Arrows, with a modifier, is any arrow key
     command        instead of keys: something typed
     action         what it does; `names` has one per key when they differ
     label          its name on the keyboard picture; needed for a key with no modifier
@@ -51,7 +52,8 @@ except ModuleNotFoundError:
 MODS = "⌃⌥⇧⌘"  # the order they're written in
 NAMED = {"Space", "↩", "⇥", "⌫", "⎋", "⇪", "←", "→", "↑", "↓", "Home", "End", "PgUp", "PgDn", "Ins", "Del",
          *(f"F{n}" for n in range(1, 21))}
-MOUSE = {"Click", "Double-click", "Right-click", "Middle-click", "Drag", "Middle-drag", "Scroll"}
+MOUSE = {"Click", "Double-click", "Right-click", "Middle-click", "Drag", "Middle-drag", "Scroll",
+         "Arrows"}  # not on the keyboard picture; Arrows is any arrow key, with a modifier
 LABEL_LINE, LABEL_LINES = 8, 2  # what fits on a drawn key
 OWNER_NAMES = {"btt": "BetterTouchTool", "macos": "macOS", "macos-default": "macOS", "alttab": "AltTab",
                "raycast": "Raycast", "bartender": "Bartender", "app-menus": "In most apps"}
@@ -66,6 +68,8 @@ SPOKEN = {"⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "
                      "Vertical bar,Tilde,Underscore,Plus,Exclamation mark,At sign,Number sign,Dollar sign,Percent,"
                      "Caret,Ampersand,Asterisk,Left parenthesis,Right parenthesis".split(",")))}
 SHOWN = {"⎋": "Esc", "⇥": "Tab", "↩": "Return", "⇪": "Caps"}  # clearer than their glyphs
+WINDOWS_KEYS = {**WINDOWS, "↩": "Enter", "⌫": "Backspace"}
+WINDOWS_SHOWN, WINDOWS_SPOKEN = {**SHOWN, **WINDOWS_KEYS}, {**SPOKEN, **WINDOWS_KEYS}
 # The keyboard picture (US): the keys of each row, "=2" its width when not 1. "" is a gap.
 BOARD = [r.split(" ") for r in (
     "⎋ F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Del=2 Home", "` 1 2 3 4 5 6 7 8 9 0 - + ⌫=2 PgUp",
@@ -233,6 +237,8 @@ def shortcut_problems(s, where):
         plain = any(needs_label(k) for k in s["keys"])
     except ValueError as e:
         return out + [f"{where}{e}"]
+    if any(p["key"] == "Arrows" and not p["mods"] for k in s["keys"] for p in parse_keys(k)):
+        out.append(f"{where}Arrows needs a modifier; list ← ↑ ↓ → to show them on the keyboard picture")
     if plain and "label" not in s:
         out.append(f"{where}needs a label for the keyboard picture")
     if "label" in s and not label_fits(s["label"]):
@@ -489,14 +495,18 @@ def pages(src):
 esc = html.escape
 
 
+def legend(key, windows):
+    return (WINDOWS_SHOWN if windows else SHOWN).get(key, key)
+
+
 def caps(steps, windows=False):
     """A combination as keycaps. All four modifiers are Mike's Hyper key (Caps Lock)."""
     out, spoken = [], []
     for step in steps:
-        mods = ["Hyper"] if step["mods"] == MODS else [WINDOWS[m] if windows else m for m in step["mods"]]
-        out += [*mods, step["key"]]
-        spoken += [SPOKEN.get(c, c) for c in (*mods, step["key"])]
-    return "".join(f"<kbd>{esc(SHOWN.get(c, c))}</kbd>" for c in out), " ".join(spoken)
+        pressed = [*(["Hyper"] if step["mods"] == MODS else step["mods"]), step["key"]]
+        out += [legend(c, windows) for c in pressed]
+        spoken += [(WINDOWS_SPOKEN if windows else SPOKEN).get(c, c) for c in pressed]
+    return "".join(f"<kbd>{esc(c)}</kbd>" for c in out), " ".join(spoken)
 
 
 def board_key(steps):
@@ -554,13 +564,13 @@ def row_html(s, section, windows):
 
 def board_html(app):
     """The keyboard picture, or "" when nothing on the page is a single key press."""
-    on = {}
+    on, windows = {}, app.get("platform") == "windows"
     for n, sec in enumerate(app["section"]):
         for s in sec["shortcut"]:
             for i, keys in enumerate(s.get("keys", [])):
                 steps = parse_keys(keys)
                 if base := board_key(steps):
-                    on.setdefault(base, []).append((n % COLORS, is_plain(steps), s, name_of(s, i), caps(steps)[1]))
+                    on.setdefault(base, []).append((n % COLORS, is_plain(steps), s, name_of(s, i), caps(steps, windows)[1]))
     if not on:
         return ""
     rows = []
@@ -573,14 +583,14 @@ def board_html(app):
             if not key:
                 out.append('<div class="gap"></div>')
             elif not uses:
-                out.append(f'<div class="key"{style}><b>{esc(SHOWN.get(key, key))}</b></div>')
+                out.append(f'<div class="key"{style}><b>{esc(legend(key, windows))}</b></div>')
             else:
                 plain = [u for u in uses if u[1] and "label" in u[2]]
                 plain = max(plain, key=lambda u: u[2].get("essential", False), default=None)  # the first, if tied
                 dots = "".join(f'<u class="c{c}"></u>' for c in dict.fromkeys(u[0] for u in uses if u is not plain))
                 says = ", ".join(f"{u[4]}: {u[3]}" for u in uses)
                 out.append(f'<button type="button" class="key{f" on c{plain[0]}" if plain else ""}" data-key="{esc(key)}"'
-                           f'{style} aria-label="{esc(says)}"><b>{esc(SHOWN.get(key, key))}</b>'
+                           f'{style} aria-label="{esc(says)}"><b>{esc(legend(key, windows))}</b>'
                            + (f'<span>{esc(plain[2]["label"])}</span>' if plain else "")
                            + (f'<span class="dots">{dots}</span>' if dots else "") + "</button>")
         rows.append(f'<div class="krow">{"".join(out)}</div>')

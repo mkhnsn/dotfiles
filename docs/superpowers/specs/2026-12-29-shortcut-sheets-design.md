@@ -86,7 +86,8 @@ label = "Width"
 - `label` is required for an entry with a single-step key. Without `names`, all keys do `action`.
 - Two files may list the same app: tmux and Shell both show hints in Ghostty and Terminal. One of them
   then sets `opens = true`, and Hyper+G opens that one. For the terminals it's tmux.
-- `platform = "windows"` on an app writes modifiers as Ctrl, Alt and Shift (VCarve).
+- `platform = "windows"` on an app shows Windows key names: Ctrl, Alt, Win, Enter and Backspace
+  (VCarve). `Arrows`, with a modifier, stands for any arrow key.
 - Commands planned but not set in the app stay as TOML comments, so no view shows them. That covers
   the "planned" rows in today's Fusion sheet.
 
