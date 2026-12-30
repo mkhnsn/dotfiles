@@ -289,6 +289,27 @@ class Build(Source):
         self.assertNotIn("<i>", page.split("<main", 1)[1].replace("<i></i>", ""))
         self.assertIn('</script><b>&', self.text("paint/index.html") + html.unescape(page))
 
+    def test_a_quote_key_stays_inside_its_attributes(self):
+        self.build(("paint", PAINT + shortcut("['⌘\"']", 'Say \\"hi\\"')))
+        page = self.read("paint/index.html")
+        self.assertIn('aria-label="Command Quote"', page)
+        self.assertIn('data-name="Say &quot;hi&quot;"', page)
+
+    def test_punctuation_keys_have_spoken_names(self):
+        self.build(("paint", PAINT + "".join(shortcut(f'["⌘{c}"]', "Do it") for c in ",./;'[]-+`")))
+        for spoken in re.findall(r'aria-label="Command ([^":]*)', self.read("paint/index.html")):
+            self.assertRegex(spoken, r"^[A-Z][a-z ]+$")
+
+    def source(self, path):
+        with open(os.path.join(REPO, path)) as f:
+            return f.read()
+
+    def test_ids_are_unique_whatever_the_sections_are_called(self):
+        page_ids = re.findall(r'\bid="([^"{]+)"', self.source("shortcuts/site/page.html") + self.source("dot_local/bin/executable_sheets"))
+        self.assertTrue(page_ids)
+        for id_ in page_ids:  # a section id can't have an underscore
+            self.assertIn("_", id_)
+
     def test_section_links(self):
         self.build()
         page = self.read("paint/index.html")
@@ -338,8 +359,8 @@ class Build(Source):
 
     def test_essentials_only_needs_essentials(self):
         self.build(("paint", PAINT + "essential = true\n"))
-        self.assertIn('id="essential"', self.read("paint/index.html"))
-        self.assertNotIn('id="essential"', self.read("mac/index.html"))
+        self.assertIn('id="essential_"', self.read("paint/index.html"))
+        self.assertNotIn('id="essential_"', self.read("mac/index.html"))
 
     def test_a_page_of_sequences_has_no_keyboard(self):
         self.build(("paint", HEAD + SECTION + shortcut('["C-a c"]', "New tab")))
@@ -410,6 +431,21 @@ class Open(Source):
         self.stub("osascript", "exit 1")  # no Accessibility access: the page that opens
         self.assertOpens("paint/")
 
+    def test_broken_mac_files_dont_stop_the_apps(self):
+        for path, text in (("macos/btt/triggers.toml", "trigger = "), ("macos/shortcuts.toml", REGISTRY.replace("⇧⌘V", "⌘Enter", 1)),
+                           ("macos/shortcuts.toml", "[[shortcut]]\nkeys = 5\n")):
+            with self.subTest(text[:40]):
+                self.write("macos/btt/triggers.toml", TRIGGERS)
+                self.write("macos/shortcuts.toml", REGISTRY)
+                self.write(path, text)
+                self.assertOpens("paint/", "paint")
+                self.assertOpens("paint/")
+                r = self.open("mac")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(path, r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertIn(path, " ".join(sheets.problems(self.src)[0]))
+
     def test_unknown_names_list_the_known_ones(self):
         for arg, words in (("pain", "paint"), ("paint#drew", "draw")):
             r = self.open(arg)
@@ -439,6 +475,14 @@ class Command(Source):
         bad = self.run_check()
         self.assertEqual(bad.returncode, 1)
         self.assertIn("esential", bad.stderr)
+
+    def test_help_describes_the_fields(self):
+        r = subprocess.run([sys.executable, "-I", SHEETS, "--help"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("essential      true", r.stdout)
+        r = subprocess.run([sys.executable, "-I", SHEETS, "nope"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("or the one viewed last when it has none", r.stdout)
 
     def test_the_real_files_pass(self):
         self.assertEqual(sheets.problems(REPO)[0], [])

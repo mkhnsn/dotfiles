@@ -58,7 +58,12 @@ SITE = "https://mkhnsn.github.io/dotfiles/"
 COLORS = 6  # .c0 to .c5 in sheet.css, in section order
 WINDOWS = {"⌃": "Ctrl", "⌥": "Alt", "⇧": "Shift", "⌘": "Win"}
 SPOKEN = {"⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "↩": "Return", "⇥": "Tab", "⌫": "Delete",
-          "⎋": "Escape", "⇪": "Caps Lock", "←": "Left", "→": "Right", "↑": "Up", "↓": "Down"}
+          "⎋": "Escape", "⇪": "Caps Lock", "←": "Left", "→": "Right", "↑": "Up", "↓": "Down",
+          **dict(zip(",./;'[]\\`-=", "Comma,Period,Slash,Semicolon,Apostrophe,Left bracket,Right bracket,Backslash,"
+                     "Backquote,Minus,Equals".split(","))),
+          **dict(zip('<>?:"{}|~_+!@#$%^&*()', "Less than,Greater than,Question mark,Colon,Quote,Left brace,Right brace,"
+                     "Vertical bar,Tilde,Underscore,Plus,Exclamation mark,At sign,Number sign,Dollar sign,Percent,"
+                     "Caret,Ampersand,Asterisk,Left parenthesis,Right parenthesis".split(",")))}
 SHOWN = {"⎋": "Esc", "⇥": "Tab", "↩": "Return", "⇪": "Caps"}  # clearer than their glyphs
 # The keyboard picture (US): the keys of each row, "=2" its width when not 1. "" is a gap.
 BOARD = [r.split(" ") for r in (
@@ -163,6 +168,25 @@ def registry(src):
 
 def owner_name(owner):
     return OWNER_NAMES.get(owner, owner.capitalize())
+
+
+def mac_problems(src):
+    """What's wrong with the two files the Mac page is built from, as text."""
+    out = []
+    for path, read, needs in (("macos/btt/triggers.toml", triggers, ("action",)),
+                              ("macos/shortcuts.toml", registry, ("owner", "keys", "action"))):
+        try:
+            for e in read(src):
+                name = e.get("name", e.get("action", "an entry"))
+                keys = e.get("keys", [])
+                out += [f"{path}: {name}: needs {k}" for k in needs if not e.get(k)]
+                for k in [keys] if isinstance(keys, str) else keys:
+                    canonical(k)
+        except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+            out.append(f"{path}: can't read it: {e}")
+        except (AttributeError, TypeError, ValueError) as e:
+            out.append(f"{path}: {e}")
+    return out
 
 
 def taken_keys(src):
@@ -291,6 +315,8 @@ def problems(src):
     for bundle, apps in shared.items():
         if len(apps) > 1 and sum(a.get("opens", False) for a in apps) != 1:
             errors.append(f"{', '.join(a['file'] for a in apps)}: exactly one needs opens = true for {bundle}")
+    if broken := mac_problems(src):
+        return errors + broken, warnings
     taken = taken_keys(src)
     for app in good:
         for sec in app["section"]:
@@ -439,7 +465,7 @@ def board_html(app):
                            + (f'<span>{esc(plain[2]["label"])}</span>' if plain else "")
                            + (f'<span class="dots">{dots}</span>' if dots else "") + "</button>")
         rows.append(f'<div class="krow">{"".join(out)}</div>')
-    return f'<div class="board" hidden>\n{chr(10).join(rows)}\n<div id="variants" hidden></div>\n</div>\n'
+    return f'<div class="board" hidden>\n{chr(10).join(rows)}\n<div id="variants_" hidden></div>\n</div>\n'
 
 
 def fill(template, **values):
@@ -455,9 +481,9 @@ def page_html(template, app, all_pages):
     current = ' aria-current="page"'  # no backslash inside an f-string: macOS's Python 3.9 parses this file first
     links = " ".join(f'<a href="../{p["id"]}/"{current if p is app else ""}>{esc(p["tab"])}</a>' for p in all_pages)
     board = board_html(app)
-    toggles = '<label class="keyboard"><input type="checkbox" id="keyboard"> Keyboard</label>\n' if board else ""
+    toggles = '<label class="keyboard"><input type="checkbox" id="keyboard_"> Keyboard</label>\n' if board else ""
     if any(s.get("essential") for sec in app["section"] for s in sec["shortcut"]):
-        toggles += '<label><input type="checkbox" id="essential"> Essentials only</label>\n'
+        toggles += '<label><input type="checkbox" id="essential_"> Essentials only</label>\n'
     checked = f"<p>Keys checked against {esc(app['checked'])}</p>\n" if "checked" in app else ""
     return fill(template, id=app["id"], title=esc(app["title"]), apps=links, sections=sections, board=board, checked=checked,
                 url=f"{SITE}{app['id']}/", toggles=toggles)
@@ -542,10 +568,14 @@ def page_in_front(apps):
 
 
 def cmd_open(args):
-    all_pages = pages(source_dir())
+    src = source_dir()
+    broken = mac_problems(src)  # then every other page still opens
+    all_pages = read_apps(src)[0] + ([] if broken else [mac_page(src)])
     if args:
         page, _, section = args[0].partition("#")
         ids = {p["id"]: [s["id"] for s in p["section"]] for p in all_pages}
+        if page == "mac" and broken:
+            sys.exit("\n".join(f"sheets: {b}" for b in broken))
         if page not in ids:
             sys.exit(f"sheets: no page {page}; there are {', '.join(ids)}")
         if section and section not in ids[page]:
@@ -571,8 +601,11 @@ COMMANDS = {"open": cmd_open, "build": cmd_build, "check": cmd_check}
 
 def main():
     cmd, *args = sys.argv[1:] or [""]
+    if cmd in ("-h", "--help"):
+        print(__doc__.strip())
+        return
     if cmd not in COMMANDS:
-        print("\n".join(l for l in __doc__.splitlines() if l.startswith("  sheets ")))
+        print(next(p for p in __doc__.split("\n\n") if p.startswith("  sheets ")))
         sys.exit(2)
     COMMANDS[cmd](args)
 

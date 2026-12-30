@@ -24,6 +24,7 @@ addEventListener('fetch', e => {
     } catch (error) {
       const kept = await caches.match(e.request, {ignoreSearch: true});
       if (kept) return kept;
+      if (e.request.mode === 'navigate' && !e.request.url.endsWith('/')) return Response.redirect(e.request.url + '/');
       throw error;
     }
   })());
