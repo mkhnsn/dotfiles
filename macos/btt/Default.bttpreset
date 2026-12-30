@@ -631,7 +631,7 @@
             "BTTMenuCloseOnOutsideClick" : 1,
             "BTTMenuDisableDrag" : 1,
             "BTTMenuElementIdentifier" : "Hints",
-            "BTTMenuFrameHeight" : 746,
+            "BTTMenuFrameHeight" : 778,
             "BTTMenuFrameWidth" : 500,
             "BTTMenuHorizontalSpacing" : 2,
             "BTTMenuItemBackgroundColor" : "28, 28, 30, 200",
@@ -955,6 +955,50 @@
               "BTTMenuAvailability" : 0,
               "BTTMenuConfig" : {
                 "BTTMenuAlwaysUseLightMode" : 1,
+                "BTTMenuAttributedText" : "<html><body style='text-align:left;'><span style='font-size:14px; color:white; font-family:-apple-system;'><b>Hyper+G</b>&nbsp;&nbsp;Shortcut sheet: the page for the app in front</span></body></html>",
+                "BTTMenuItemBackgroundColor" : "0, 0, 0, 0",
+                "BTTMenuItemBackgroundColorHover" : "10, 132, 255, 255",
+                "BTTMenuItemBackgroundType" : 4,
+                "BTTMenuItemCornerRadius" : 7,
+                "BTTMenuItemIconColor1" : "255, 255, 255, 217",
+                "BTTMenuItemIconPosition" : 0,
+                "BTTMenuItemIconType" : 2,
+                "BTTMenuItemImageHeight" : 16,
+                "BTTMenuItemImageOffsetX" : 16,
+                "BTTMenuItemImageWidth" : 16,
+                "BTTMenuItemMaxHeight" : 30,
+                "BTTMenuItemMaxWidth" : 488,
+                "BTTMenuItemMinHeight" : 30,
+                "BTTMenuItemMinWidth" : 488,
+                "BTTMenuItemResizeImage" : 2,
+                "BTTMenuItemSFSymbolName" : "keyboard",
+                "BTTMenuItemSFSymbolStyle" : 1,
+                "BTTMenuItemVisibleWhileActive" : 1,
+                "BTTMenuItemVisibleWhileInactive" : 1,
+                "BTTMenuTextOffsetX" : 18
+              },
+              "BTTMenuItemActions" : [
+                {
+                  "BTTIsPureAction" : true,
+                  "BTTOrder" : 0,
+                  "BTTPredefinedActionType" : 206,
+                  "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+                  "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" shortcut-sheet menu",
+                  "BTTTriggerParentUUID" : "5104E351-68E3-598F-B9D3-608FE9D75266",
+                  "BTTUUID" : "1F60A0C4-188F-50AE-872D-F74262455B0B"
+                }
+              ],
+              "BTTMenuName" : "shortcut-sheet",
+              "BTTOrder" : 85,
+              "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
+              "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
+              "BTTTriggerType" : 773,
+              "BTTUUID" : "5104E351-68E3-598F-B9D3-608FE9D75266"
+            },
+            {
+              "BTTMenuAvailability" : 0,
+              "BTTMenuConfig" : {
+                "BTTMenuAlwaysUseLightMode" : 1,
                 "BTTMenuAttributedText" : "<html><body style='text-align:left;'><span style='font-size:14px; color:rgba(255,255,255,0.6); font-family:-apple-system;'>Windows</span></body></html>",
                 "BTTMenuItemBackgroundColor" : "0, 0, 0, 0",
                 "BTTMenuItemBackgroundColorHover" : "0, 0, 0, 0",
@@ -969,11 +1013,11 @@
                 "BTTMenuTextOffsetX" : 10
               },
               "BTTMenuName" : "Group: Windows",
-              "BTTOrder" : 65,
+              "BTTOrder" : 86,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "BC70CB06-0B42-5A38-AF12-FFE6573BD7AF"
+              "BTTUUID" : "5DB451A2-E312-597A-AB32-BCB40B971764"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1008,16 +1052,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-left-half menu",
-                  "BTTTriggerParentUUID" : "825C3388-E107-52F6-888C-F4B0CBEDC5FE",
-                  "BTTUUID" : "4D17BBD1-B6ED-5348-813A-49093D61FE02"
+                  "BTTTriggerParentUUID" : "4F97CFA9-E8FC-5EE0-A70A-55E68B5C4855",
+                  "BTTUUID" : "1C4D7140-7EDE-51A3-AC75-E4F20D414F16"
                 }
               ],
               "BTTMenuName" : "window-left-half",
-              "BTTOrder" : 66,
+              "BTTOrder" : 87,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "825C3388-E107-52F6-888C-F4B0CBEDC5FE"
+              "BTTUUID" : "4F97CFA9-E8FC-5EE0-A70A-55E68B5C4855"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1052,16 +1096,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-right-half menu",
-                  "BTTTriggerParentUUID" : "8571E701-09B0-5B03-B580-15CCF9DE4B19",
-                  "BTTUUID" : "4651971E-D98B-579A-B197-51662068B975"
+                  "BTTTriggerParentUUID" : "C02B52DE-9584-5FF5-BF41-06B838DA693F",
+                  "BTTUUID" : "3F0D70F7-E73A-5AB1-9F11-295DB5F3B718"
                 }
               ],
               "BTTMenuName" : "window-right-half",
-              "BTTOrder" : 67,
+              "BTTOrder" : 88,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "8571E701-09B0-5B03-B580-15CCF9DE4B19"
+              "BTTUUID" : "C02B52DE-9584-5FF5-BF41-06B838DA693F"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1096,16 +1140,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-maximize menu",
-                  "BTTTriggerParentUUID" : "9122BFAD-8677-55E0-8B6A-C94A070D15E6",
-                  "BTTUUID" : "C316AD3D-DA3B-5AC1-94DB-15484310CBED"
+                  "BTTTriggerParentUUID" : "17CF4C52-CA45-538A-92D8-8F4108C47B20",
+                  "BTTUUID" : "3E4E668C-E3F1-566B-9410-4DE4675AB90B"
                 }
               ],
               "BTTMenuName" : "window-maximize",
-              "BTTOrder" : 68,
+              "BTTOrder" : 89,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "9122BFAD-8677-55E0-8B6A-C94A070D15E6"
+              "BTTUUID" : "17CF4C52-CA45-538A-92D8-8F4108C47B20"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1140,16 +1184,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-left-third menu",
-                  "BTTTriggerParentUUID" : "195875CF-7F28-5A44-8C90-1A993D001516",
-                  "BTTUUID" : "2C5ED403-5633-5213-BD09-D7AA6EA8D65C"
+                  "BTTTriggerParentUUID" : "B301F2B7-1A07-5BA8-9426-667334A43CDE",
+                  "BTTUUID" : "6CD17E28-CFCF-55A1-A1D5-CB277293FD9E"
                 }
               ],
               "BTTMenuName" : "window-left-third",
-              "BTTOrder" : 69,
+              "BTTOrder" : 90,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "195875CF-7F28-5A44-8C90-1A993D001516"
+              "BTTUUID" : "B301F2B7-1A07-5BA8-9426-667334A43CDE"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1184,16 +1228,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-center-third menu",
-                  "BTTTriggerParentUUID" : "A9B7EA63-D10B-5F59-98E0-5A8926656F19",
-                  "BTTUUID" : "ADF2E1F5-55CA-564B-95E6-12A6A0312165"
+                  "BTTTriggerParentUUID" : "F894B23F-57BA-57BA-8E31-149153E7CBC9",
+                  "BTTUUID" : "DBDA9400-A2A1-516B-8098-D8504083A1DD"
                 }
               ],
               "BTTMenuName" : "window-center-third",
-              "BTTOrder" : 70,
+              "BTTOrder" : 91,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "A9B7EA63-D10B-5F59-98E0-5A8926656F19"
+              "BTTUUID" : "F894B23F-57BA-57BA-8E31-149153E7CBC9"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1228,16 +1272,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-right-third menu",
-                  "BTTTriggerParentUUID" : "7FC26907-8929-5CD7-897C-FC6595258251",
-                  "BTTUUID" : "C489F3FC-507D-54DB-B24C-43E6523695B2"
+                  "BTTTriggerParentUUID" : "302F3C1D-3543-5A19-84CE-5EA88A7052DA",
+                  "BTTUUID" : "BDB2C32A-A45F-50B6-AFA8-79B21F235579"
                 }
               ],
               "BTTMenuName" : "window-right-third",
-              "BTTOrder" : 71,
+              "BTTOrder" : 92,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "7FC26907-8929-5CD7-897C-FC6595258251"
+              "BTTUUID" : "302F3C1D-3543-5A19-84CE-5EA88A7052DA"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1272,16 +1316,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-left-two-thirds menu",
-                  "BTTTriggerParentUUID" : "D4218126-860C-5A36-96F4-EC99C71CD8EC",
-                  "BTTUUID" : "DD7B3008-7089-547B-912E-3F10B5151C77"
+                  "BTTTriggerParentUUID" : "C1EA20D3-A700-5C36-9D10-E0D113B04D4B",
+                  "BTTUUID" : "C91F803F-1134-5365-815E-F31B806F947A"
                 }
               ],
               "BTTMenuName" : "window-left-two-thirds",
-              "BTTOrder" : 72,
+              "BTTOrder" : 93,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "D4218126-860C-5A36-96F4-EC99C71CD8EC"
+              "BTTUUID" : "C1EA20D3-A700-5C36-9D10-E0D113B04D4B"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1316,16 +1360,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-right-two-thirds menu",
-                  "BTTTriggerParentUUID" : "2B36D6E4-3984-5053-BCD3-0399B2ACB827",
-                  "BTTUUID" : "9F4B8558-F005-5DDA-9DBE-43BA5E091204"
+                  "BTTTriggerParentUUID" : "46ABDAA7-22FD-532F-8141-991CFE349DCD",
+                  "BTTUUID" : "FB7BD553-E2A5-5DFD-BB16-2D2C7E4FED87"
                 }
               ],
               "BTTMenuName" : "window-right-two-thirds",
-              "BTTOrder" : 73,
+              "BTTOrder" : 94,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "2B36D6E4-3984-5053-BCD3-0399B2ACB827"
+              "BTTUUID" : "46ABDAA7-22FD-532F-8141-991CFE349DCD"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1360,16 +1404,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-full-height menu",
-                  "BTTTriggerParentUUID" : "8EC9F0DD-17E5-546F-B99D-93CAE179D777",
-                  "BTTUUID" : "590C0FD5-9D3D-5301-8EB2-B0C029AA8C9F"
+                  "BTTTriggerParentUUID" : "11B72088-5D91-567F-BF13-C503EB74A294",
+                  "BTTUUID" : "89CE1BD1-EA1B-59E6-BE95-B32D32D2D44B"
                 }
               ],
               "BTTMenuName" : "window-full-height",
-              "BTTOrder" : 74,
+              "BTTOrder" : 95,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "8EC9F0DD-17E5-546F-B99D-93CAE179D777"
+              "BTTUUID" : "11B72088-5D91-567F-BF13-C503EB74A294"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1384,7 +1428,7 @@
                 "BTTMenuItemIconPosition" : 0,
                 "BTTMenuItemIconType" : 2,
                 "BTTMenuItemImageHeight" : 16,
-                "BTTMenuItemImageOffsetX" : 17.5,
+                "BTTMenuItemImageOffsetX" : 17,
                 "BTTMenuItemImageWidth" : 16,
                 "BTTMenuItemMaxHeight" : 30,
                 "BTTMenuItemMaxWidth" : 488,
@@ -1395,7 +1439,7 @@
                 "BTTMenuItemSFSymbolStyle" : 1,
                 "BTTMenuItemVisibleWhileActive" : 1,
                 "BTTMenuItemVisibleWhileInactive" : 1,
-                "BTTMenuTextOffsetX" : 21
+                "BTTMenuTextOffsetX" : 20
               },
               "BTTMenuItemActions" : [
                 {
@@ -1404,16 +1448,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-center menu",
-                  "BTTTriggerParentUUID" : "A4B27804-F027-51C0-8CD0-B8FBBF677370",
-                  "BTTUUID" : "249A6111-C21E-58BF-AE34-80BBAAAC64E4"
+                  "BTTTriggerParentUUID" : "FB28E855-9986-546C-97D6-4C505C3B55BA",
+                  "BTTUUID" : "19A5A1EF-E3CD-531C-8C00-903C03E72E3B"
                 }
               ],
               "BTTMenuName" : "window-center",
-              "BTTOrder" : 75,
+              "BTTOrder" : 96,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "A4B27804-F027-51C0-8CD0-B8FBBF677370"
+              "BTTUUID" : "FB28E855-9986-546C-97D6-4C505C3B55BA"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1448,16 +1492,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-desktop-left menu",
-                  "BTTTriggerParentUUID" : "BD081C85-85DD-5996-A180-A500D870C01A",
-                  "BTTUUID" : "6D1FD2B3-805B-541A-BECA-DEC76577C844"
+                  "BTTTriggerParentUUID" : "E920BD74-3073-54F1-A14D-44140106703E",
+                  "BTTUUID" : "2C0956D2-0B4B-59D8-B430-49CFA3227C23"
                 }
               ],
               "BTTMenuName" : "window-desktop-left",
-              "BTTOrder" : 76,
+              "BTTOrder" : 97,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "BD081C85-85DD-5996-A180-A500D870C01A"
+              "BTTUUID" : "E920BD74-3073-54F1-A14D-44140106703E"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1492,16 +1536,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-desktop-right menu",
-                  "BTTTriggerParentUUID" : "C04CCE2C-45C6-5169-A7EF-FD7A1CB4D85E",
-                  "BTTUUID" : "0530D374-B5AF-54D2-BAC3-46E858CD947B"
+                  "BTTTriggerParentUUID" : "164F6B92-119B-5152-8301-CB8290579D1F",
+                  "BTTUUID" : "A249DC4B-0A2C-5E99-B3B0-CD7E643F2643"
                 }
               ],
               "BTTMenuName" : "window-desktop-right",
-              "BTTOrder" : 77,
+              "BTTOrder" : 98,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "C04CCE2C-45C6-5169-A7EF-FD7A1CB4D85E"
+              "BTTUUID" : "164F6B92-119B-5152-8301-CB8290579D1F"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1536,16 +1580,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" window-next-display menu",
-                  "BTTTriggerParentUUID" : "54D35506-C3E8-52FE-A4CB-0F9BED091E59",
-                  "BTTUUID" : "87C2E00A-E0F0-5B9B-B146-DBFC99E9214B"
+                  "BTTTriggerParentUUID" : "44D60701-1719-5FE3-A45A-C3E7FD8BBB83",
+                  "BTTUUID" : "112197EB-2DCE-5531-A45D-14DB6EB1CAC4"
                 }
               ],
               "BTTMenuName" : "window-next-display",
-              "BTTOrder" : 78,
+              "BTTOrder" : 99,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "54D35506-C3E8-52FE-A4CB-0F9BED091E59"
+              "BTTUUID" : "44D60701-1719-5FE3-A45A-C3E7FD8BBB83"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1580,16 +1624,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" layout-save menu",
-                  "BTTTriggerParentUUID" : "BEE29217-38E5-551B-84AE-1ED91F8D16CB",
-                  "BTTUUID" : "C0545561-6296-5B8A-8784-63A5CDAAC220"
+                  "BTTTriggerParentUUID" : "5F6F1F98-376C-5D2F-A2B0-D5C086AA2915",
+                  "BTTUUID" : "CD2BA373-1521-5AB0-81F9-0A70D0B0624D"
                 }
               ],
               "BTTMenuName" : "layout-save",
-              "BTTOrder" : 81,
+              "BTTOrder" : 100,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "BEE29217-38E5-551B-84AE-1ED91F8D16CB"
+              "BTTUUID" : "5F6F1F98-376C-5D2F-A2B0-D5C086AA2915"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1624,16 +1668,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" layout-restore menu",
-                  "BTTTriggerParentUUID" : "E9B8228B-DD1A-5367-814E-7756EF585A2A",
-                  "BTTUUID" : "0AE5860D-0BFC-5D36-8080-5F2594DE70E9"
+                  "BTTTriggerParentUUID" : "8C7633C4-9152-5252-8434-B1706D8CD435",
+                  "BTTUUID" : "E58DEE53-60DF-5D13-B851-5D4B3A7AE08E"
                 }
               ],
               "BTTMenuName" : "layout-restore",
-              "BTTOrder" : 82,
+              "BTTOrder" : 101,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "E9B8228B-DD1A-5367-814E-7756EF585A2A"
+              "BTTUUID" : "8C7633C4-9152-5252-8434-B1706D8CD435"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1659,16 +1703,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/hints\" next",
-                  "BTTTriggerParentUUID" : "97B48EFA-6A6E-5A5E-B67E-0941EFA471FC",
-                  "BTTUUID" : "A7E87A00-3BD4-5BD8-9E6B-4FC8B7D99FFE"
+                  "BTTTriggerParentUUID" : "04F71757-6724-57B3-BD2C-B7310CD30064",
+                  "BTTUUID" : "01630254-12CB-5DFB-A125-9D6731AA3DCA"
                 }
               ],
               "BTTMenuName" : "hints-next",
-              "BTTOrder" : 83,
+              "BTTOrder" : 102,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "97B48EFA-6A6E-5A5E-B67E-0941EFA471FC"
+              "BTTUUID" : "04F71757-6724-57B3-BD2C-B7310CD30064"
             },
             {
               "BTTMenuAvailability" : 0,
@@ -1694,16 +1738,16 @@
                   "BTTPredefinedActionType" : 206,
                   "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
                   "BTTShellTaskActionScript" : "\"$HOME/.local/bin/hints\" mute",
-                  "BTTTriggerParentUUID" : "CDDB05F9-DD26-59E4-8988-D20554EFFE7F",
-                  "BTTUUID" : "CF91D764-7927-557D-B8DF-E481A8B9BEDD"
+                  "BTTTriggerParentUUID" : "E5B088C3-87D0-5CF6-B525-45AF6FDE8D6A",
+                  "BTTUUID" : "B3A5F0F1-317A-579C-8EE4-6DB4A24BBD90"
                 }
               ],
               "BTTMenuName" : "hints-mute",
-              "BTTOrder" : 84,
+              "BTTOrder" : 103,
               "BTTTriggerClass" : "BTTTriggerTypeFloatingMenu",
               "BTTTriggerParentUUID" : "03FA5A81-6DA1-548F-BDDA-30CE65BE5B8E",
               "BTTTriggerType" : 773,
-              "BTTUUID" : "CDDB05F9-DD26-59E4-8988-D20554EFFE7F"
+              "BTTUUID" : "E5B088C3-87D0-5CF6-B525-45AF6FDE8D6A"
             }
           ],
           "BTTMenuName" : "Hints",
@@ -2858,6 +2902,57 @@
           "BTTTriggerOnDown" : 1,
           "BTTTriggerType" : 0,
           "BTTUUID" : "44CD784B-286E-5F25-86B9-E5093590B765"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "exec \"$HOME/.local/bin/sheets\" open",
+              "BTTTriggerParentUUID" : "F9DCB34F-6D0C-56F9-8932-7578E529D823",
+              "BTTUUID" : "C561604D-0873-5016-8508-6271A0F191AB"
+            }
+          ],
+          "BTTGestureNotes" : "Shortcut sheet: the page for the app in front",
+          "BTTNamedTriggerAIDescription" : "Hyper+G opens the shortcut sheet for the app you're in",
+          "BTTOrder" : 79,
+          "BTTTriggerClass" : "BTTTriggerTypeOtherTriggers",
+          "BTTTriggerName" : "shortcut-sheet",
+          "BTTTriggerType" : 643,
+          "BTTUUID" : "F9DCB34F-6D0C-56F9-8932-7578E529D823"
+        },
+        {
+          "BTTActionsToExecute" : [
+            {
+              "BTTIsPureAction" : true,
+              "BTTOrder" : 0,
+              "BTTPredefinedActionType" : 206,
+              "BTTShellTaskActionConfig" : "/bin/bash:::-c:::-:::",
+              "BTTShellTaskActionScript" : "\"$HOME/.local/bin/trigger\" --log-only shortcut-sheet key",
+              "BTTTriggerParentUUID" : "F8689C40-8C92-5F90-9310-FDA70E61E1EE",
+              "BTTUUID" : "AF511CFD-EAB1-58C0-920C-D66F70AAB4A7"
+            },
+            {
+              "BTTIsPureAction" : true,
+              "BTTNamedTriggerToTrigger" : "shortcut-sheet",
+              "BTTOrder" : 1,
+              "BTTPredefinedActionType" : 248,
+              "BTTTriggerParentUUID" : "F8689C40-8C92-5F90-9310-FDA70E61E1EE",
+              "BTTUUID" : "BD8A1E22-768E-556E-92DB-257D72F64097"
+            }
+          ],
+          "BTTAutoAdaptToKeyboardLayout" : 0,
+          "BTTGestureNotes" : "Shortcut sheet: the page for the app in front",
+          "BTTOrder" : 80,
+          "BTTShortcutKeyCode" : 5,
+          "BTTShortcutKeyboardType" : 0,
+          "BTTShortcutModifierKeys" : 1966080,
+          "BTTTriggerClass" : "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerOnDown" : 1,
+          "BTTTriggerType" : 0,
+          "BTTUUID" : "F8689C40-8C92-5F90-9310-FDA70E61E1EE"
         }
       ]
     },

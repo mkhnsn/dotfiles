@@ -8,6 +8,7 @@
 "arrow.up.left.and.arrow.down.right" = 19
 "cup.and.saucer.fill" = 25
 "display.2" = 30
+"keyboard" = 24
 "mic.slash" = 16
 "rectangle.3.group" = 26
 "rectangle.center.inset.filled" = 23
@@ -17,6 +18,6 @@
 "rectangle.righthalf.filled" = 23
 "rectangle.righthalf.inset.filled" = 23
 "rectangle.rightthird.inset.filled" = 23
-"scope" = 21
+"scope" = 22
 "square.and.arrow.down" = 18
 "video" = 23
