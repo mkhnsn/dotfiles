@@ -578,6 +578,17 @@ check_replaced()   { [ -z "$(replaced_present)" ] && [ -z "$(replaced_casks)" ];
 colima_at_login()  { brew services info colima --json 2>/dev/null | grep -Eq '"registered": *true'; }
 check_containers() { colima_at_login && colima status >/dev/null 2>&1; }
 check_ollama()     { ollama list >/dev/null 2>&1; }
+# SidePulse Pro lights in the SD card slot. The step shows only with one mounted (or the app
+# already here). The hooks come from modify_settings.json, which adds them once the CLI is linked.
+SIDEPULSE_CLI="$HOME/.local/bin/sidepulse"
+sidepulse_steps()  { local f
+  for f in "${MAC_SETUP_VOLUMES:-/Volumes}"/*/LEDS.LED "$APPS/SidePulse.app"; do
+    [ -e "$f" ] && { echo "sidepulse|SidePulse running, with its Claude Code hooks|Apps"; return; }
+  done; }
+check_sidepulse()  { [ -d "$APPS/SidePulse.app" ] && [ -x "$SIDEPULSE_CLI" ] &&
+                     [ -f "$HOME/Library/LaunchAgents/io.sidepulse.swift.plist" ] &&
+                     pgrep -u "$(id -u)" -f "$APPS/SidePulse.app/Contents/MacOS/" >/dev/null 2>&1 &&
+                     grep -q 'sidepulse hook-log --provider claude' "$HOME/.claude/settings.json" 2>/dev/null; }
 check_gridfinity() { [ -d "$APPS/Gridfinity Studio.app" ]; }   # the release zip unpacks to this name
 # Confirmations saved before the US spelling ("licence:<app>", "licences") still count.
 check_hueforge_plugins() { confirmed hueforge_plugins; }
@@ -726,6 +737,8 @@ help_blender_addon() { local f; f="$(newest_installer "$(blender_addon_field "$1
                     elif [ -n "$f" ]; then echo "Blender add-on $1: found $(basename "$f") in $(tilde "${f%/*}"); install and turn it on in Blender's preferences."
                     else echo "Blender add-on $1: download its Blender zip for macOS from $(blender_addon_field "$1" 2) (the link arrives by email). mac-setup then installs it from Downloads."; fi; }
 help_hueforge_plugins() { echo "Install your HueForge plugins ($HUEFORGE_PLUGINS): Plugins > Install Plugin in HueForge, pick each plugin's zip (from the same download page), then accept its signature. HueForge itself has no license to enter: the download from your account is the license."; }
+help_sidepulse()   { echo "The SidePulse lights show Claude Code sessions and \`pulse run\` commands. The action installs the app (github.com/khromov/sidepulse-swift), starts it at login and adds its hooks."
+                     echo "    Allow access to the removable volume when macOS asks. Its Eject Prevention keeps any SD card in the built-in reader mounted; turn it off in SidePulse's settings before you swap cards."; }
 help_gridfinity() { echo "Gridfinity Studio, from the latest GitHub release of unstable-studios/gridfinity-studio."; }
 help_license()    { local n; n="$(license_field "$1" 3)"; echo "Open $1 and sign in or enter its license.${n:+ $n}"; }
 help_login()       { local n; n="$(login_field "$1" 2)"
@@ -928,6 +941,34 @@ PYEOF
   echo
 }
 act_ollama()       { brew services start ollama; }
+act_sidepulse() {
+  local app="$APPS/SidePulse.app" support="$HOME/Library/Application Support/SidePulse" tmp new
+  if [ ! -d "$app" ]; then
+    tmp="$(mktemp -d)" new="$tmp/app/SidePulse.app"
+    if ! gh release download -R khromov/sidepulse-swift --pattern 'SidePulse-*.zip' -D "$tmp" ||
+       ! ditto -x -k "$tmp"/SidePulse-*.zip "$tmp/app"; then
+      rm -rf "$tmp"; echo "    Couldn't download SidePulse."; return 1
+    fi
+    # Intact, signed by its developer (Apple team ID of Stanislav Khromov) and notarized.
+    if ! codesign --verify --deep --strict -R='identifier "io.sidepulse.swift" and anchor apple generic and certificate leaf[subject.OU] = "9S7S229365"' "$new" ||
+       ! spctl --assess --type execute "$new"; then
+      rm -rf "$tmp"; echo "    SidePulse's signature or notarization didn't check out; not installed."; return 1
+    fi
+    # Copied under another name first: a half-finished copy must not pass for the app next time.
+    if ! { rm -rf "$app.new" && ditto "$new" "$app.new" && mv "$app.new" "$app"; }; then
+      rm -rf "$tmp" "$app.new"; echo "    Couldn't copy SidePulse to $APPS."; return 1
+    fi
+    rm -rf "$tmp"
+  fi
+  # First install only: Keep Awake off, since keep-awake does that. The app fills in the rest.
+  [ -e "$support/settings.json" ] || { mkdir -p "$support" &&
+    echo '{"sleep_prevention": {"policy": "never"}}' > "$support/settings.json"; }
+  mkdir -p "${SIDEPULSE_CLI%/*}"
+  [ -e "$SIDEPULSE_CLI" ] || ln -sfn "$app/Contents/Helpers/sidepulse" "$SIDEPULSE_CLI"
+  "$SIDEPULSE_CLI" app install || return 1
+  # --force: Claude Code rewrites this file, so chezmoi would ask; the merge keeps those changes.
+  chezmoi apply --force "$HOME/.claude/settings.json"
+}
 act_gridfinity() {
   local tmp; tmp="$(mktemp -d)"
   gh release download -R unstable-studios/gridfinity-studio --pattern '*arm64-mac.zip' -D "$tmp" &&
@@ -1034,6 +1075,7 @@ replaced|Replaced apps removed (Rectangle, Bartender 6, Docker Desktop)|Apps
 containers|Docker engine (Colima) runs at login|Apps
 ollama|Ollama server runs at login|Apps
 gridfinity|Gridfinity Studio installed|Apps
+$(sidepulse_steps)
 $(license_steps)
 app_prefs|Saved app settings applied (Bartender, BetterMouse, AltTab, ...)|Apps
 $(login_steps)
@@ -1064,7 +1106,7 @@ browser|Default browser is Chrome|Settings"
 
 # Steps for one role only. The other role's run leaves them out: they aren't checked,
 # shown or counted. Listed by base id, so "export" covers every "export:<app>" step.
-WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm vcarve_mcp streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser screen_sharing ac_sleep "
+WORKSTATION_ONLY=" filevault escrow ninja_backup ninja_backup_run onepassword op_ssh claude_ha claude_memory ha_mcp cf_mcp op_browser icloud_docs icloud_local doppler_repos btt btt_snapping btt_preset btt_mcp capslock raycast_sync raycast_local zoom bartender_keys m365_admin widgets ws_apps vendor replaced containers ollama gridfinity sidepulse hueforge_plugins fusion_addin blender_addon license app_prefs login spacemouse onedrive raycast_backup export vm vcarve_mcp streamdeck streamdeck_perms finder_sidebar printer defaults timemachine tm_no_vms browser screen_sharing ac_sleep "
 SERVER_ONLY=" ts_app "
 applies() {
   if workstation; then case "$SERVER_ONLY" in *" $1 "*) return 1 ;; esac

@@ -483,7 +483,7 @@ the computer name (renamed in SimpleMDM), Desktop & Documents in iCloud,
 Tailscale (name and tag), Remote Login, Remote Management (for you only) and staying awake on power, BetterTouchTool (preset, snapping, MCP server), Raycast (Cloud
 Sync, weekly exports, the settings that stay on each Mac, and the echo-m365 sign-in its Generate TAP command needs: the
 `AdminAccount` from that repo's `tenant.psd1`), Zoom's video shortcut, Stream Deck's Device Control and Data Access and Local Network switches, workstation apps (Brewfile, vendor
-downloads, Gridfinity Studio, licenses, HueForge plugins, Fusion add-ins, the Quad Remesher Blender add-on), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first
+downloads, Gridfinity Studio, the SidePulse lights when one is plugged in, licenses, HueForge plugins, Fusion add-ins, the Quad Remesher Blender add-on), Ninja Remote's Screen Recording approval, Ninja Backup's deployment and a first
 backup run, macOS settings and the Dock, desktop widgets, the Finder sidebar favorites (set by hand from the list it prints: Home, `~/src`, Applications, Desktop, Downloads, iCloud Drive, OneDrive, Google Drive; no Recents, AirDrop or Documents), the printers (EPSON ET-3850 and Rollo X1040, added driverless with `lpadmin -m everywhere` when missing), Time Machine to echo-nas (virtual machines excluded), and the default browser. It ticks what's done, says what to do next, offers to do it when it
 can, and re-checks before moving on. Re-run it any time; `mac-setup --status` only checks.
 For apps with no Homebrew cask it opens the download page, waits for the file in `~/Downloads`
@@ -842,6 +842,25 @@ command line, the only way the bridge takes it. The post processors and other VC
 unstable-studios/vectric-config.
 
 This repo is public: keep secrets out of BTT triggers.
+
+## SidePulse lights
+
+The SidePulse Pro in the SD card slot shows what Claude Code sessions on this Mac are doing,
+through [sidepulse-swift](https://github.com/khromov/sidepulse-swift). `mac-setup` installs it when
+a SidePulse is plugged in; the app updates itself. Its Claude Code hooks are in
+`dot_claude/modify_settings.json`, not added by the app, because an apply replaces all hooks.
+
+- `pulse run <command>` shows a long command too: working, then green, or red if it failed. It
+  exits with the command's status. Ctrl-C clears it. Aliases and shell functions don't work, only
+  programs. `--name` sets what the menu shows; without it that's the program and its first plain
+  argument, since the app keeps a log.
+- The lights show one state for everything: failed, then waiting for you, then working, then
+  done. So red from a failed command (double blink; waiting is solid) hides what agents are doing,
+  and a command's green shows only when nothing else is working, for up to 20 minutes.
+- Red from a failed command goes when the next `pulse run` starts, with `pulse clear`, or after an hour.
+- **Swapping SD cards**: turn off Eject Prevention in SidePulse's settings first. While it's on, no
+  card in the built-in reader can be ejected.
+- The app's log (`~/Library/Application Support/SidePulse/logs`) keeps prompt text, on this Mac only.
 
 ## Raycast
 
