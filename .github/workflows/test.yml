@@ -88,6 +88,9 @@ jobs:
       - name: tssh tests (portable tmux config sent inside the ssh command, stub ssh and tmux)
         run: bash tests/tssh.test.sh
 
+      - name: tssh tests (bash 3.2, as on macOS)
+        run: docker run --rm -v "$PWD:/w" -w /w bash:3.2 bash tests/tssh.test.sh
+
       - name: clip tests (each platform's clipboard tool stubbed, OSC 52 fallback)
         run: bash tests/clip.test.sh
 

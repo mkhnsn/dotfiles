@@ -14,7 +14,7 @@ bad() { echo "FAIL $1"; FAIL=1; }
 mkdir -p "$T/bin"
 printf '#!/bin/sh\nfor a in "$@"; do printf "%%s\\n" "$a"; done > "%s/ssh.args"\n' "$T" > "$T/bin/ssh"
 chmod +x "$T/bin/ssh"
-tssh() { PATH="$T/bin:$PATH" TSSH_CONF="$PORTABLE" TSSH_SOCKET=tester /bin/bash "$TSSH" "$@"; }
+tssh() { PATH="$T/bin:$PATH" TSSH_CONF="$PORTABLE" TSSH_SOCKET=tester "$BASH" "$TSSH" "$@"; }
 
 # portable.conf must not depend on this machine.
 # shellcheck disable=SC2088
@@ -82,7 +82,7 @@ for name in 'a b' 'x;id' "q'q" '$(id)' ''; do
   if tssh --session "$name" --print host >/dev/null 2>&1; then bad "accepted session name '$name'"; else ok "refuses session name '$name'"; fi
 done
 if tssh --print >/dev/null 2>&1; then bad "ran without a host"; else ok "needs a host"; fi
-msg="$(TSSH_SOCKET=first.last /bin/bash "$TSSH" --print host 2>&1)"
+msg="$(TSSH_SOCKET=first.last "$BASH" "$TSSH" --print host 2>&1)"
 case "$msg" in *--socket*) ok "a bad default socket name points to --socket" ;; *) bad "bad socket name message does not mention --socket: $msg" ;; esac
 
 # With a real tmux, portable.conf loads cleanly on a throwaway server.
