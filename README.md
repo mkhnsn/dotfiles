@@ -850,14 +850,15 @@ through [sidepulse-swift](https://github.com/khromov/sidepulse-swift). `mac-setu
 a SidePulse is plugged in; the app updates itself. Its Claude Code hooks are in
 `dot_claude/modify_settings.json`, not added by the app, because an apply replaces all hooks.
 
-- `pulse run <command>` shows a long command too: working, then green, or red if it failed. It
+- `pulse run <command>` shows a long command too: working, then a green flash, or red if it failed. It
   exits with the command's status. Ctrl-C clears it. Aliases and shell functions don't work, only
   programs. `--name` sets what the menu shows; without it that's the program and its first plain
   argument, since the app keeps a log.
 - The lights show one state for everything: failed, then waiting for you, then working, then
-  done. So red from a failed command (double blink; waiting is solid) hides what agents are doing,
-  and a command's green shows only when nothing else is working, for up to 20 minutes.
-- Red from a failed command goes when the next `pulse run` starts, with `pulse clear`, or after an hour.
+  done. A command that succeeds flashes green for three seconds over any of them; the green stays,
+  for up to 20 minutes, only when nothing else is working.
+- Red from a failed command (double blink; waiting is solid) hides what agents are doing. It clears
+  after a minute, or sooner with `pulse clear` or the next `pulse run`.
 - **Swapping SD cards**: turn off Eject Prevention in SidePulse's settings first. While it's on, no
   card in the built-in reader can be ejected.
 - The app's log (`~/Library/Application Support/SidePulse/logs`) keeps prompt text, on this Mac only.
