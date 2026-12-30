@@ -41,7 +41,7 @@ essential = true
 [[section.shortcut]]
 keys = ["PgUp"]
 action = "2D and 3D side by side"
-label = "Side"
+label = "Beside"
 
 [[section.shortcut]]
 keys = ["PgDn"]
@@ -52,7 +52,7 @@ label = "Stacked"
 keys = ["1", "2"]
 action = "Top side / bottom side"
 names = ["Top side", "Bottom side"]
-label = "Side"
+label = "Top / bottom"
 when = "in a two-sided job"
 
 [[section.shortcut]]
@@ -294,14 +294,19 @@ name = "Draw and measure"
 [[section.shortcut]]
 command = "2 Enter"
 action = "Distance, radius or side of 2"
-when = "while dragging"
+when = "while dragging, or a polyline's next point"
 essential = true
 
 [[section.shortcut]]
 command = "4,2 Enter"
 action = "4 wide and 2 high, or that far in X and Y"
-when = "while dragging"
+when = "while dragging, or a polyline's next point"
 essential = true
+
+[[section.shortcut]]
+command = "30 Enter"
+action = "Rotate 30° left"
+when = "dragging the rotation handle"
 
 [[section.shortcut]]
 command = "1X3Y"

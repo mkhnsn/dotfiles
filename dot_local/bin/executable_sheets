@@ -21,11 +21,12 @@ An app file (the design: docs/superpowers/specs/2026-12-29-shortcut-sheets-desig
   apps             bundle IDs its hints show in, and that open this page
   opens            true on the one page that opens, when several list the same app
   window           text in the window's title that picks this page over the one that opens
-  platform         "windows" shows Ctrl, Alt, Shift and Enter
+  platform         "windows" shows its key names (Ctrl, Alt, Win, Enter, Backspace)
   source, checked  where the keys come from, and the version they were checked against
   [[section]]      id (its link, never changed), name, aliases (optional)
   [[section.shortcut]]
-    keys           ["X", "⇧⌘Z"]: glyphs ⌃⌥⇧⌘, then the key. A space separates steps ("C-a c")
+    keys           ["X", "⇧⌘Z"]: glyphs ⌃⌥⇧⌘, then the key. A space separates steps ("C-a c");
+                   Arrows, with a modifier, is any arrow key
     command        instead of keys: something typed
     action         what it does; `names` has one per key when they differ
     label          its name on the keyboard picture; needed for a key with no modifier
@@ -67,7 +68,8 @@ SPOKEN = {"⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "
                      "Vertical bar,Tilde,Underscore,Plus,Exclamation mark,At sign,Number sign,Dollar sign,Percent,"
                      "Caret,Ampersand,Asterisk,Left parenthesis,Right parenthesis".split(",")))}
 SHOWN = {"⎋": "Esc", "⇥": "Tab", "↩": "Return", "⇪": "Caps"}  # clearer than their glyphs
-WINDOWS_SHOWN = {**SHOWN, **WINDOWS, "↩": "Enter", "⌫": "Backspace"}
+WINDOWS_KEYS = {**WINDOWS, "↩": "Enter", "⌫": "Backspace"}
+WINDOWS_SHOWN, WINDOWS_SPOKEN = {**SHOWN, **WINDOWS_KEYS}, {**SPOKEN, **WINDOWS_KEYS}
 # The keyboard picture (US): the keys of each row, "=2" its width when not 1. "" is a gap.
 BOARD = [r.split(" ") for r in (
     "⎋ F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Del=2 Home", "` 1 2 3 4 5 6 7 8 9 0 - + ⌫=2 PgUp",
@@ -235,6 +237,8 @@ def shortcut_problems(s, where):
         plain = any(needs_label(k) for k in s["keys"])
     except ValueError as e:
         return out + [f"{where}{e}"]
+    if any(p["key"] == "Arrows" and not p["mods"] for k in s["keys"] for p in parse_keys(k)):
+        out.append(f"{where}Arrows needs a modifier; list ← ↑ ↓ → to show them on the keyboard picture")
     if plain and "label" not in s:
         out.append(f"{where}needs a label for the keyboard picture")
     if "label" in s and not label_fits(s["label"]):
@@ -500,9 +504,8 @@ def caps(steps, windows=False):
     out, spoken = [], []
     for step in steps:
         pressed = [*(["Hyper"] if step["mods"] == MODS else step["mods"]), step["key"]]
-        shown = [legend(c, windows) for c in pressed]
-        out += shown
-        spoken += [s if windows and c in WINDOWS_SHOWN else SPOKEN.get(c, c) for c, s in zip(pressed, shown)]
+        out += [legend(c, windows) for c in pressed]
+        spoken += [(WINDOWS_SPOKEN if windows else SPOKEN).get(c, c) for c in pressed]
     return "".join(f"<kbd>{esc(c)}</kbd>" for c in out), " ".join(spoken)
 
 
